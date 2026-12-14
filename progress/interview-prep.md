@@ -1,6 +1,6 @@
 # Interview prep progress
 
-**Status:** Currently preparing Web3 / Blockchain and Solidity (`topics/11`, answers in `technical_qa.html#web3`). Topic-based prep is the main track; experience-based prep comes later.
+**Status:** Currently preparing Python (`topics/01-python.md`, page: `topics.html#s01`). Topic-based prep is the main track; experience-based prep comes later.
 
 Tick a box (`[x]`) and push. The *Track interview prep progress* workflow recounts the boxes and updates the Progress block in the README.
 
@@ -14,16 +14,16 @@ Last updated: 2026-12-14
 - [x] Software-topic prep written (`topics/`, 11 sections x 20 topics)
 - [x] Study pages built (`topics.html`, `prep.html`)
 
-## Current focus: Web3 / Blockchain and Solidity
-- [ ] Read all 22 questions (Solidity basics: storage/memory/calldata, view/pure, events, overflow)
-- [ ] Security set: reentrancy, tx.origin, access control, front-running, Sybil attacks
-- [ ] Advanced set: proxies/upgradeability, gas optimisation, oracles, consensus/finality
-- [ ] Write my own DAO/voting contract answer: voting flow, double-vote protection, real numbers
-- [ ] Write the reentrancy fix (checks-effects-interactions) from memory
-- [ ] Answer all 22 aloud without notes
+## Current focus: Python
+- [ ] Language basics: types and mutability, collections, comprehensions, functions and scope (topics 1-7)
+- [ ] Internals: generators, iterators, decorators, context managers, dunder methods (topics 4, 5, 8, 9, 11)
+- [ ] OOP and errors: MRO, class/static/property methods, exceptions (topics 10, 12, 13)
+- [ ] Runtime: memory management, copying, `is` vs `==`, GIL, asyncio (topics 14-18)
+- [ ] Write from memory: a decorator with arguments, a generator that reads in chunks, a context manager
+- [ ] Answer all 35 Python questions aloud without notes
 
 ## Software topics (`topics/`, each: study, practise, say it aloud)
-### 1. Python
+### 1. Python <- in progress
 - [ ] Study all 20 topics
 - [ ] Write or run code for each
 - [ ] Answer aloud
@@ -73,7 +73,7 @@ Last updated: 2026-12-14
 - [ ] Write a Dockerfile and a CI workflow
 - [ ] Answer aloud
 
-### 11. Blockchain and smart contracts <- in progress
+### 11. Blockchain and smart contracts
 - [ ] Study all 20 topics
 - [ ] Deploy a small contract to a testnet
 - [ ] Answer aloud

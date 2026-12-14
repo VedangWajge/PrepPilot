@@ -17,7 +17,7 @@ Updated automatically by GitHub Actions when the tracker files in [progress/](pr
 <!-- progress:interview-prep:start -->
 **Interview prep**: 6/58 tasks (10%)  
 `██░░░░░░░░░░░░░░░░░░`  
-Status: Currently preparing Web3 / Blockchain and Solidity (`topics/11`, answers in `technical_qa.html#web3`). Topic-based prep is the main track; experience-based prep comes later.  
+Status: Currently preparing Python (`topics/01-python.md`, page: `topics.html#s01`). Topic-based prep is the main track; experience-based prep comes later.  
 [Open tracker](progress/interview-prep.md)
 
 <details>
@@ -26,8 +26,8 @@ Status: Currently preparing Web3 / Blockchain and Solidity (`topics/11`, answers
 | Section | Done | Progress |
 |---|---|---|
 | Setup | done | `██████████` |
-| Current focus: Web3 / Blockchain and Solidity | 0/6 | `░░░░░░░░░░` |
-| 1. Python | 0/3 | `░░░░░░░░░░` |
+| Current focus: Python | 0/6 | `░░░░░░░░░░` |
+| 1. Python (in progress) | 0/3 | `░░░░░░░░░░` |
 | 2. Data structures and algorithms | 0/3 | `░░░░░░░░░░` |
 | 3. OOP and design principles | 0/3 | `░░░░░░░░░░` |
 | 4. DBMS and SQL | 0/3 | `░░░░░░░░░░` |
@@ -37,7 +37,7 @@ Status: Currently preparing Web3 / Blockchain and Solidity (`topics/11`, answers
 | 8. OS, networking and concurrency | 0/3 | `░░░░░░░░░░` |
 | 9. Frontend: JavaScript, React, TypeScript | 0/3 | `░░░░░░░░░░` |
 | 10. DevOps, Git, testing, cloud | 0/3 | `░░░░░░░░░░` |
-| 11. Blockchain and smart contracts (in progress) | 0/3 | `░░░░░░░░░░` |
+| 11. Blockchain and smart contracts | 0/3 | `░░░░░░░░░░` |
 | Later: experience-based prep (`prep/`, `prep.html`) | 0/10 | `░░░░░░░░░░` |
 | Mock interviews | 0/3 | `░░░░░░░░░░` |
 
