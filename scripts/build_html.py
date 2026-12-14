@@ -2,7 +2,7 @@
 
     python scripts/build_html.py
 
-topics/*.md -> topics.html  (software topics, one tab per section)
+interview-prep/topics/*.md -> interview-prep/site/topics.html  (one tab per section)
 
 The page is one self-contained file: tabs, search, questions with answers, a "done"
 checkbox per topic (saved in the browser), progress counts and dark mode.
@@ -18,8 +18,8 @@ ROOT = Path(__file__).resolve().parent.parent
 
 PAGES = [
     {
-        "out": "topics.html",
-        "folder": "topics",
+        "out": "interview-prep/site/topics.html",
+        "folder": "interview-prep/topics",
         "title": "Software topics: interview prep",
         "intro": "Pure software topics. Tick a topic when you can explain it aloud.",
     },

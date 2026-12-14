@@ -14,10 +14,10 @@ Parse `key=value` pairs from the arguments. Use these defaults for anything miss
 |---|---|---|
 | `mode` | `auto` | `auto`: the `interviewer` and `vedang` agents talk to each other. `live`: the `interviewer` interviews the user, who answers in chat. |
 | `rounds` | `12` | Maximum number of exchanges (one question plus one answer). Clamp to 3-30. |
-| `topics` | `1,2,4,6,7` | Topic numbers from `topics/` (1 Python, 2 DSA, 3 OOP, 4 SQL, 5 NoSQL, 6 backend, 7 system design, 8 OS and networking, 9 frontend, 10 DevOps, 11 blockchain). |
+| `topics` | `1,2,4,6,7` | Topic numbers from `interview-prep/topics/` (1 Python, 2 DSA, 3 OOP, 4 SQL, 5 NoSQL, 6 backend, 7 system design, 8 OS and networking, 9 frontend, 10 DevOps, 11 blockchain). |
 | `model` | the model in each agent file (`sonnet`) | Optional override passed to every agent you start. Use `haiku` to save usage. |
 
-Find the files with Glob (`topics/NN-*.md`). Then say in **one line** what you are about to run, for example: "Auto mode, 12 rounds, topics 1,2,4,6,7, model sonnet (about 24 agent turns, counted against your Claude usage)". In live mode the count is about one agent turn per round. Do not ask for confirmation unless an argument is invalid.
+Find the files with Glob (`interview-prep/topics/NN-*.md`). Then say in **one line** what you are about to run, for example: "Auto mode, 12 rounds, topics 1,2,4,6,7, model sonnet (about 24 agent turns, counted against your Claude usage)". In live mode the count is about one agent turn per round. Do not ask for confirmation unless an argument is invalid.
 
 ## 2. Start the interviewer
 Start the `interviewer` agent with the Agent tool (`subagent_type: "interviewer"`, and `model` if overridden). Give it:
@@ -32,7 +32,7 @@ Repeat until the interviewer's reply contains `[END_INTERVIEW]`:
 
 **Auto mode**
 1. Show the interviewer's turn to the user, prefixed `**Ananya:**`.
-2. Send it, word for word, to the `vedang` agent. The first time, start it with the Agent tool (`subagent_type: "vedang"`) and tell it to read `data/candidate_profile.md` and the topic files listed above; afterwards continue it with SendMessage.
+2. Send it, word for word, to the `vedang` agent. The first time, start it with the Agent tool (`subagent_type: "vedang"`) and tell it to read `interview-prep/candidate_profile.md` and the topic files listed above; afterwards continue it with SendMessage.
 3. Show its answer, prefixed `**Vedang:**`.
 4. Send that answer, word for word, back to the interviewer, with the counter appended: `[Round k of N]`.
 
@@ -48,7 +48,7 @@ Rules for relaying:
 - When round N is reached, send the interviewer `[Round N of N] This is the last round: close the interview and give the scorecard.`
 
 ## 4. Save the transcript
-When the interviewer ends (its reply contains `[END_INTERVIEW]`, followed by the scorecard), write the transcript to `transcripts/<YYYY-MM-DD>-<mode>-interview.md`. If the file exists, add `-2`, `-3`, and so on. Never overwrite another file. Format:
+When the interviewer ends (its reply contains `[END_INTERVIEW]`, followed by the scorecard), write the transcript to `interview-prep/transcripts/<YYYY-MM-DD>-<mode>-interview.md`. If the file exists, add `-2`, `-3`, and so on. Never overwrite another file. Format:
 
 - A title, then a line with the mode, topics, rounds used, and model.
 - Every turn in order, labelled **Ananya Iyer** and **Vedang Wajge** (auto) or **You** (live).

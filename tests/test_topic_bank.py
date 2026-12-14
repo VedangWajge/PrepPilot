@@ -3,7 +3,7 @@
 import re
 from pathlib import Path
 
-TOPICS = Path(__file__).resolve().parent.parent / "topics"
+TOPICS = Path(__file__).resolve().parent.parent / "interview-prep" / "topics"
 ROW = re.compile(r"^\|\s*(\d+)\s*\|", re.MULTILINE)
 
 
