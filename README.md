@@ -12,55 +12,31 @@ PrepPilot turns a resume into three things: a topic-wise technical Q&A bank, a r
 
 ## Progress
 
-Updated automatically by GitHub Actions when the tracker files in [progress/](progress/) change.
+Progress is tracked with [GitHub Milestones](https://github.com/VedangWajge/PrepPilot/milestones). Each milestone groups issues, and its bar fills as the issues are closed. Close an issue when its topic is studied, practised and said aloud.
 
-<!-- progress:interview-prep:start -->
-**Interview prep**: 6/64 tasks (9%)  
-`██░░░░░░░░░░░░░░░░░░`  
-Status: Currently preparing Python (`topics/01-python.md`, page: `topics.html#s01`). Topic-based prep is the main track; experience-based prep comes later.  
-[Open tracker](progress/interview-prep.md)
+**Current focus:** Python ([Prep M1](https://github.com/VedangWajge/PrepPilot/milestone/1)).
 
-<details>
-<summary>Breakdown by section</summary>
+**Interview prep** ([all issues](https://github.com/VedangWajge/PrepPilot/issues?q=label%3Ainterview-prep))
 
-| Section | Done | Progress |
-|---|---|---|
-| Setup | done | `██████████` |
-| Milestones (tick one when every topic in it is done: studied, practised, said aloud) | 0/6 | `░░░░░░░░░░` |
-| Current focus: Python | 0/6 | `░░░░░░░░░░` |
-| 1. Python (in progress) | 0/3 | `░░░░░░░░░░` |
-| 2. Data structures and algorithms | 0/3 | `░░░░░░░░░░` |
-| 3. OOP and design principles | 0/3 | `░░░░░░░░░░` |
-| 4. DBMS and SQL | 0/3 | `░░░░░░░░░░` |
-| 5. NoSQL: MongoDB and Redis | 0/3 | `░░░░░░░░░░` |
-| 6. Backend, APIs and security | 0/3 | `░░░░░░░░░░` |
-| 7. System design and messaging | 0/3 | `░░░░░░░░░░` |
-| 8. OS, networking and concurrency | 0/3 | `░░░░░░░░░░` |
-| 9. Frontend: JavaScript, React, TypeScript | 0/3 | `░░░░░░░░░░` |
-| 10. DevOps, Git, testing, cloud | 0/3 | `░░░░░░░░░░` |
-| 11. Blockchain and smart contracts | 0/3 | `░░░░░░░░░░` |
-| Later: experience-based prep (`prep/`, `prep.html`) | 0/10 | `░░░░░░░░░░` |
-| Mock interviews | 0/3 | `░░░░░░░░░░` |
+| Milestone | Scope |
+|---|---|
+| [Prep M1: Python](https://github.com/VedangWajge/PrepPilot/milestone/1) | Topic 1, all 35 questions aloud |
+| [Prep M2: Core CS](https://github.com/VedangWajge/PrepPilot/milestone/2) | DSA, OOP, DBMS and SQL |
+| [Prep M3: Data and backend](https://github.com/VedangWajge/PrepPilot/milestone/3) | NoSQL, APIs and security, system design |
+| [Prep M4: Fundamentals and delivery](https://github.com/VedangWajge/PrepPilot/milestone/4) | OS and networking, frontend, DevOps |
+| [Prep M5: Blockchain](https://github.com/VedangWajge/PrepPilot/milestone/5) | Solidity and smart contracts |
+| [Prep M6: Mock interview](https://github.com/VedangWajge/PrepPilot/milestone/6) | Full simulated interview and review |
 
-</details>
-<!-- progress:interview-prep:end -->
+**Job application automation** ([all issues](https://github.com/VedangWajge/PrepPilot/issues?q=label%3Ajob-automation)). Structure only so far: the plan is written (`docs/PLAN-prep-app-and-job-tracker.md`), no code yet.
 
-<!-- progress:job-automation:start -->
-**Job application automation**: 1/9 tasks (11%)  
-`██░░░░░░░░░░░░░░░░░░`  
-Status: Structure only. The plan is written (`docs/PLAN-prep-app-and-job-tracker.md`); no code yet.  
-[Open tracker](progress/job-automation.md)
-
-<details>
-<summary>Breakdown by section</summary>
-
-| Section | Done | Progress |
-|---|---|---|
-| Planning | 1/3 | `███░░░░░░░` |
-| Milestones | 0/6 | `░░░░░░░░░░` |
-
-</details>
-<!-- progress:job-automation:end -->
+| Milestone | Scope |
+|---|---|
+| [Job M0: Email parsers](https://github.com/VedangWajge/PrepPilot/milestone/7) | LinkedIn and Indeed parsers in the Apps Script |
+| [Job M1: Chrome extension](https://github.com/VedangWajge/PrepPilot/milestone/8) | Extension plus Apps Script endpoint |
+| [Job M2: App shell](https://github.com/VedangWajge/PrepPilot/milestone/9) | FastAPI and React shell, prep screen |
+| [Job M3: Live mock interview screen](https://github.com/VedangWajge/PrepPilot/milestone/10) | Streaming, transcripts, take-over mode |
+| [Job M4: Applications dashboard](https://github.com/VedangWajge/PrepPilot/milestone/11) | Dashboard over the Sheet, quick-add |
+| [Job M5: Deploy and polish](https://github.com/VedangWajge/PrepPilot/milestone/12) | Deploy and frontend CI |
 
 ---
 
@@ -226,19 +202,13 @@ PrepPilot/
 ├── data/candidate_profile.md   # resume as text (no contact details)
 ├── transcripts/                # saved interviews
 ├── docs/PLAN-prep-app-and-job-tracker.md   # web app + job-tracker plan
-├── progress/                   # trackers you edit: tick boxes, push, README updates
-│   ├── interview-prep.md
-│   └── job-automation.md
-├── scripts/progress.py         # counts ticked boxes and rewrites the README Progress block
 ├── scripts/build_html.py       # builds topics.html and prep.html from the markdown banks
 ├── tests/                      # unit tests with a fake API client
 ├── .github/
 │   └── workflows/
 │       ├── ci.yml                      # lint + tests on push/PR
 │       ├── mock-interview.yml          # manual interview run
-│       ├── build-study-pages.yml       # rebuilds topics.html and prep.html from the markdown
-│       ├── track-interview-prep.yml    # updates README progress for interview prep
-│       └── track-job-automation.yml    # updates README progress for job automation
+│       └── build-study-pages.yml       # rebuilds topics.html and prep.html from the markdown
 ├── pyproject.toml  requirements.txt  requirements-dev.txt
 └── .env.example
 ```
@@ -303,8 +273,8 @@ Replace `data/candidate_profile.md` with another person's profile (text only, no
 | [`ci.yml`](.github/workflows/ci.yml) | Push to `main`, every PR | Installs dependencies, runs `ruff check`, runs `pytest` on Python 3.11 and 3.12. Makes no API calls. |
 | [`mock-interview.yml`](.github/workflows/mock-interview.yml) | Manual (**Actions → Run mock interview**) | Runs an interview with the chosen rounds and effort, then uploads the transcript as a build artifact. Needs the `ANTHROPIC_API_KEY` repository secret. |
 | [`build-study-pages.yml`](.github/workflows/build-study-pages.yml) | Push that changes `topics/`, `prep/` or the build script (or manual) | Runs `scripts/build_html.py` and commits the regenerated `topics.html` and `prep.html`. |
-| [`track-interview-prep.yml`](.github/workflows/track-interview-prep.yml) | Push that changes `progress/interview-prep.md` (or manual) | Recounts ticked tasks and commits the updated Progress block to the README. |
-| [`track-job-automation.yml`](.github/workflows/track-job-automation.yml) | Push that changes `progress/job-automation.md` (or manual) | Same, for the job-automation tracker. |
+
+Progress tracking is not an Action: it lives in [GitHub Milestones](#progress).
 
 The manual workflow passes its inputs through environment variables rather than interpolating them into the shell script, to avoid script injection.
 

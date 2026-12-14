@@ -15,7 +15,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: track-progress
+  group: build-study-pages
   cancel-in-progress: false
 
 jobs:
