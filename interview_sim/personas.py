@@ -17,7 +17,7 @@ class InterviewSchedule:
         default=(
             "1. Introductions (5 min)",
             "2. Resume deep-dive: Sciative work (15 min)",
-            "3. Coding: one medium DSA problem, talk through approach, write code, complexity (20 min)",
+            "3. Coding: one medium DSA problem: approach, code, complexity (20 min)",
             "4. CS fundamentals: DBMS/indexing, Node.js or Python runtime, caching (10 min)",
             "5. Mini system design tied to the candidate's experience (15 min)",
             "6. Behavioural (5 min)",
