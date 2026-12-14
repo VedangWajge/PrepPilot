@@ -1,12 +1,11 @@
-"""Build the two study pages from the markdown banks.
+"""Build the study page from the markdown topic bank.
 
     python scripts/build_html.py
 
 topics/*.md -> topics.html  (software topics, one tab per section)
-prep/*.md   -> prep.html    (experience-based prep, one tab per section)
 
-Each page is one self-contained file: tabs, search, a "done" checkbox per topic
-(saved in the browser), progress counts and dark mode.
+The page is one self-contained file: tabs, search, questions with answers, a "done"
+checkbox per topic (saved in the browser), progress counts and dark mode.
 """
 
 from __future__ import annotations
@@ -23,12 +22,6 @@ PAGES = [
         "folder": "topics",
         "title": "Software topics: interview prep",
         "intro": "Pure software topics. Tick a topic when you can explain it aloud.",
-    },
-    {
-        "out": "prep.html",
-        "folder": "prep",
-        "title": "Experience-based interview prep",
-        "intro": "Sections an interviewer may pick from the resume. Tick a topic when you are ready.",
     },
 ]
 

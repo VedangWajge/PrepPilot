@@ -5,7 +5,7 @@ One web app where I can (a) work through the prep question bank, (b) run and rep
 
 ## What exists today
 - Google Sheet + Apps Script that reads Gmail and logs applications (works for Wellfound and other sites that send emails).
-- This repo: question bank (`prep/`) and the two-agent interview simulator (`interview_sim/`).
+- This repo: software-topic bank (`topics/`) and the two Claude Code interview agents (`.claude/agents/`, run with `/interview`).
 
 ## The LinkedIn / Indeed gap: fix it in this order
 | Step | Approach | Effort | Notes |
@@ -18,7 +18,7 @@ One web app where I can (a) work through the prep question bank, (b) run and rep
 
 ## Web app
 - **Frontend:** React + TypeScript + Tailwind + Zustand (same stack as RV Foods).
-- **Backend:** FastAPI, reusing `interview_sim` directly.
+- **Backend:** FastAPI that reuses the prompts in `.claude/agents/` and calls the Claude API. A hosted app cannot use a Claude subscription, so this is the one place an API key (and per-token cost) would be needed.
 - **Data:** Google Sheet remains the source of truth for applications (via the Sheets API), so the Apps Script and the extension keep working untouched. A small SQLite/Postgres DB holds prep progress and transcripts.
 - **Auth:** single user, Google OAuth (the same account as the Sheet).
 - **Hosting:** Render, as for RV Foods. The API key and Google credentials live in Render environment variables.

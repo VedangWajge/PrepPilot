@@ -1,12 +1,11 @@
 # PrepPilot
 
-**AI-powered interview prep that runs a full mock interview between two Claude agents.**
+**AI-powered interview prep: a software-topic question bank with answers, and agentic mock interviews run by two Claude Code agents.**
 
-PrepPilot turns a resume into three things: a topic-wise technical Q&A bank, a resume-driven question list, and an **agentic mock interview** in which an *interviewer agent* and a *candidate agent* talk to each other turn by turn until the interview is complete. The output is a readable transcript you can study.
+PrepPilot gives you two things. First, a bank of 11 software topics (220 topics, with questions and written answers) that you read as a web page. Second, an **interviewer agent** and a **candidate agent** that can run a full Jr SDE technical interview with each other, or the interviewer can interview you live. Everything runs inside Claude Code on your own subscription: no API key and no server.
 
 [![CI](https://github.com/VedangWajge/PrepPilot/actions/workflows/ci.yml/badge.svg)](https://github.com/VedangWajge/PrepPilot/actions/workflows/ci.yml)
-![Python](https://img.shields.io/badge/python-3.10%2B-blue)
-![Model](https://img.shields.io/badge/model-claude--opus--5--5-orange)
+![Claude Code](https://img.shields.io/badge/runs%20in-Claude%20Code-orange)
 
 ---
 
@@ -25,7 +24,7 @@ Progress is tracked with [GitHub Milestones](https://github.com/VedangWajge/Prep
 | [Prep M3: Data and backend](https://github.com/VedangWajge/PrepPilot/milestone/3) | NoSQL, APIs and security, system design |
 | [Prep M4: Fundamentals and delivery](https://github.com/VedangWajge/PrepPilot/milestone/4) | OS and networking, frontend, DevOps |
 | [Prep M5: Blockchain](https://github.com/VedangWajge/PrepPilot/milestone/5) | Solidity and smart contracts |
-| [Prep M6: Mock interview](https://github.com/VedangWajge/PrepPilot/milestone/6) | Full simulated interview and review |
+| [Prep M6: Mock interview](https://github.com/VedangWajge/PrepPilot/milestone/6) | Mock interviews with the agents, and review |
 
 **Job application automation** ([all issues](https://github.com/VedangWajge/PrepPilot/issues?q=label%3Ajob-automation)). Structure only so far: the plan is written (`docs/PLAN-prep-app-and-job-tracker.md`), no code yet.
 
@@ -42,18 +41,17 @@ Progress is tracked with [GitHub Milestones](https://github.com/VedangWajge/Prep
 
 ## Contents
 1. [What it does](#what-it-does)
-2. [How it works (flow)](#how-it-works-flow)
-3. [Architecture](#architecture)
-4. [The two agents](#the-two-agents)
-5. [Repository layout](#repository-layout)
-6. [Getting started](#getting-started)
-7. [Usage](#usage)
-8. [GitHub Actions](#github-actions)
-9. [Testing](#testing)
-10. [Design decisions](#design-decisions)
-11. [Privacy and cost](#privacy-and-cost)
-12. [Roadmap](#roadmap)
-13. [Status and limitations](#status-and-limitations)
+2. [How the interview works](#how-the-interview-works)
+3. [The two agents](#the-two-agents)
+4. [Repository layout](#repository-layout)
+5. [Getting started](#getting-started)
+6. [Usage](#usage)
+7. [GitHub Actions](#github-actions)
+8. [Testing](#testing)
+9. [Design decisions](#design-decisions)
+10. [Privacy and cost](#privacy-and-cost)
+11. [Roadmap](#roadmap)
+12. [Status and limitations](#status-and-limitations)
 
 ---
 
@@ -61,125 +59,78 @@ Progress is tracked with [GitHub Milestones](https://github.com/VedangWajge/Prep
 
 | Capability | Where | Description |
 |---|---|---|
-| **Technical Q&A bank** | [technical_qa.html](technical_qa.html) | One self-contained page, 15 technical topics (Python, DSA, SQL, Redis, Kafka, system design, ...), about 120 questions with answers, difficulty tags, search, expand/collapse |
-| **Software-topic prep** | [topics/](topics/README.md), page: [topics.html](topics.html) | 11 pure software topics (Python, DSA, OOP, SQL, NoSQL, backend and security, system design, OS and networking, frontend, DevOps, blockchain), 20 topics each with must-know points and expected questions. Not tied to any resume. |
-| **Experience-based prep** | [prep/](prep/README.md), page: [prep.html](prep.html) | The 10 resume sections an interviewer is most likely to probe, 20 topics each with expected questions, plus a 14-day study plan |
-| **Agentic mock interview** | [interview_sim/](interview_sim/) | Two Claude agents run a scheduled Jr SDE interview end to end and save a transcript |
-| **Sample transcript** | [transcripts/](transcripts/2026-12-16-jr-sde-mock-interview.md) | A complete 7-round interview with the interviewer's scorecard |
-| **Automation** | [.github/](.github/workflows) | CI on every push and PR, and a manual workflow that runs a new interview and uploads the transcript |
-| **Product plan** | [docs/](docs/PLAN-prep-app-and-job-tracker.md) | Plan for a web UI and LinkedIn/Indeed application tracking |
+| **Software-topic bank** | [topics/](topics/README.md), page: [topics.html](topics.html) | 11 software topics (Python, DSA, OOP, SQL, NoSQL, backend and security, system design, OS and networking, frontend, DevOps, blockchain), 20 topics each with must-know points, expected questions and written answers. The page has tabs, search, click-to-reveal answers and a tick box per topic. |
+| **Extra Q&A** | [technical_qa.html](technical_qa.html) | A separate single-page Q&A across 15 topics with difficulty tags, including a longer Web3 section. |
+| **Agentic mock interview** | [.claude/agents/](.claude/agents), [.claude/commands/interview.md](.claude/commands/interview.md) | An interviewer agent and a candidate agent, run by the `/interview` command. |
+| **Sample transcript** | [transcripts/](transcripts/2026-12-16-jr-sde-mock-interview.md) | An example interview with a scorecard (written by hand, see limitations). |
+| **Automation** | [.github/](.github/workflows) | CI on every push and PR, and a workflow that rebuilds `topics.html` from the markdown. |
+| **Product plan** | [docs/](docs/PLAN-prep-app-and-job-tracker.md) | Plan for a web UI and LinkedIn/Indeed application tracking. |
 
 ---
 
-## How it works (flow)
+## How the interview works
+
+Agents in Claude Code cannot message each other directly. The `/interview` command therefore turns your main Claude Code session into a **moderator** that relays every message.
 
 ```mermaid
 flowchart TD
-    A[Resume PDF] -->|text, contact details removed| B[data/candidate_profile.md]
-    B --> C[personas.py<br/>builds the two system prompts<br/>+ interview schedule]
-    C --> D[Interviewer agent<br/>Ananya Iyer, SDE-3]
-    C --> E[Candidate agent<br/>Vedang Wajge]
+    U[You: /interview mode rounds topics model] --> M[Moderator: the main Claude Code session]
+    T[(topics/*.md<br/>questions + answers)] --> I
+    T --> V
+    P[data/candidate_profile.md] --> V
 
-    subgraph LOOP [Interview loop: run_interview in simulator.py]
-        direction TB
-        D -- asks one question --> F{Contains<br/>END_INTERVIEW?}
-        F -- no --> E
-        E -- answers --> G[Append answer<br/>add time check near the end]
-        G --> D
-    end
+    M -->|opening message + round counter| I[Interviewer agent<br/>Ananya Iyer, SDE-3]
+    I -->|one question| M
+    M -->|auto mode: question, verbatim| V[Vedang agent<br/>candidate stand-in]
+    V -->|answer| M
+    M -->|live mode: question shown to you| U
+    U -->|your answer| M
+    M -->|answer, verbatim| I
 
-    F -- yes --> H[Stop]
-    H --> I[render_markdown]
-    I --> J[transcripts/date-mock-interview.md]
-    J --> K[You: review, find weak spots,<br/>study with technical_qa.html]
+    I -->|END_INTERVIEW + scorecard| M
+    M --> X[transcripts/date-mode-interview.md]
 ```
+
+### Two modes
+- **Auto** (`mode=auto`): the interviewer and the Vedang agent talk to each other while you watch. Useful to see what a good interview and good answers look like.
+- **Live** (`mode=live`): the interviewer interviews **you**. You type the answers. This is the real practice mode, and it costs about half as much usage as auto.
 
 ### One interview, step by step
-1. **Load the profile.** `data/candidate_profile.md` is the resume as text, without phone number or email.
-2. **Build the personas.** `personas.py` writes a system prompt for each agent, including the agenda (7 rounds) and the profile.
-3. **Interviewer opens.** It receives a kickoff message ("the candidate has joined") and asks the first question.
-4. **Alternate turns.** The interviewer's message is sent to the candidate as a *user* message, and the candidate's reply goes back to the interviewer the same way. Each agent keeps its own conversation history, where its own lines are `assistant` turns.
-5. **Wrap-up.** A few rounds before the cap, a bracketed time check is appended to the candidate's message so the interviewer moves to closing.
-6. **End.** The interviewer ends its final turn with the token `[END_INTERVIEW]`, or the round cap is reached.
-7. **Save.** The transcript is rendered to Markdown under `transcripts/`.
+1. **Settings.** The moderator reads your arguments (mode, rounds, topics, model) and says in one line what it is about to run.
+2. **Start the interviewer** once with the chosen topic files and the round cap. It stays alive, so it remembers everything said.
+3. **Question.** The interviewer asks one question drawn from the topic tables, using the Answers section as a private marking guide.
+4. **Answer.** In auto mode the moderator passes the question word for word to the Vedang agent. In live mode it shows the question to you and waits.
+5. **Relay back.** The answer goes back to the interviewer word for word, with a counter such as `[Round 4 of 12]`.
+6. **Follow up or move on.** The interviewer probes vague answers, then continues through the format below.
+7. **End.** On the last round, or when the interviewer is done, it ends with `[END_INTERVIEW]` and a scorecard.
+8. **Save.** The moderator writes the transcript to `transcripts/`.
 
-### Interview agenda (Wed 16 Dec 2026, 11:00 IST)
-| # | Round | Time |
+### Interview format
+| # | Part | What happens |
 |---|---|---|
-| 1 | Introductions | 5 min |
-| 2 | Resume deep-dive: Sciative work | 15 min |
-| 3 | Coding: one medium DSA problem, approach, code, complexity | 20 min |
-| 4 | CS fundamentals: DBMS/indexing, runtime, caching | 10 min |
-| 5 | Mini system design tied to the candidate's experience | 15 min |
-| 6 | Behavioural | 5 min |
-| 7 | Candidate's questions and close | 5 min |
-
----
-
-## Architecture
-
-```mermaid
-flowchart LR
-    subgraph Inputs
-        P[data/candidate_profile.md]
-        S[InterviewSchedule<br/>company, role, time, rounds]
-    end
-
-    subgraph Core [interview_sim package]
-        PE[personas.py<br/>Persona, interviewer, candidate]
-        SI[simulator.py<br/>Agent, run_interview, render_markdown]
-        CLI[__main__.py<br/>CLI]
-    end
-
-    subgraph External
-        API[(Anthropic Messages API<br/>claude-opus-5-5)]
-        FB[[Server-side fallback<br/>if a turn is declined]]
-    end
-
-    subgraph Outputs
-        T[transcripts/*.md]
-        ART[GitHub Actions artifact]
-    end
-
-    P --> PE
-    S --> PE
-    CLI --> PE
-    CLI --> SI
-    PE --> SI
-    SI <-->|one request per turn| API
-    API -.-> FB
-    SI --> T
-    T --> ART
-```
-
-### Components
-| Module | Responsibility |
-|---|---|
-| [`interview_sim/personas.py`](interview_sim/personas.py) | `InterviewSchedule` (the scheduled interview), `Persona`, and the two system-prompt builders. All behaviour of the agents lives in these prompts. |
-| [`interview_sim/simulator.py`](interview_sim/simulator.py) | `Agent` wraps one persona plus its message history and makes one API call per turn. `run_interview` runs the loop. `render_markdown` produces the transcript. |
-| [`interview_sim/__main__.py`](interview_sim/__main__.py) | CLI entry point (`python -m interview_sim`) with options for model, effort, max rounds, and output path. |
-| [`data/candidate_profile.md`](data/candidate_profile.md) | Single source of facts about the candidate, shared by both agents. |
-
-### How a single turn calls the API
-Each agent turn is one `messages.create` request with:
-- `system`: the persona prompt, marked with `cache_control` so it is cached after the first turn.
-- `messages`: that agent's own history (alternating `user` and `assistant`).
-- `output_config.effort`: controls how much the model thinks (`medium` by default).
-- Server-side `fallbacks`: if the model declines a turn (`stop_reason == "refusal"`), the API retries on a fallback model. If it still refuses, `RefusalError` is raised.
+| 1 | Introduction | Greeting and a short self-introduction |
+| 2 | Language and fundamentals | 2-3 questions from the chosen topics |
+| 3 | Coding | One medium problem: approach, code, edge cases, complexity |
+| 4 | Design discussion | One scaled-down design question suitable for a junior |
+| 5 | Close | Candidate's questions, wrap-up, scorecard |
 
 ---
 
 ## The two agents
 
+Both are plain Markdown files with a short header (name, tools, model) and a prompt. Edit them to change the personality, difficulty or format.
+
 | | Interviewer | Candidate |
 |---|---|---|
+| **File** | [`.claude/agents/interviewer.md`](.claude/agents/interviewer.md) | [`.claude/agents/vedang.md`](.claude/agents/vedang.md) |
 | **Name** | Ananya Iyer | Vedang Wajge |
-| **Role** | Senior Software Engineer (SDE-3), Backend Platform at the fictional Nimbus Labs | Junior SDE candidate |
-| **Sees** | The resume and the agenda | Only the resume (its only source of facts) |
-| **Behaviour** | Warm but rigorous. One question per turn. Probes every claim: "how did you measure that?", "what breaks at 10x?". Gives a coding problem and a small system design. Ends with `[END_INTERVIEW]`. | Answers in STAR format with specifics. In the coding round: clarify, brute force, optimise, code, dry-run, complexity. Does not invent employers, awards or metrics. |
-| **Why two agents** | Realistic follow-up pressure instead of a fixed question list | A baseline "model answer" to compare yourself against |
+| **Role** | Senior Software Engineer (SDE-3) at the fictional Nimbus Labs | Junior SDE candidate |
+| **Reads** | The topic files you choose | `data/candidate_profile.md` and the topic files |
+| **Behaviour** | Warm but rigorous. One question per turn. Probes vague answers. Gives a coding problem and a small design. Ends with `[END_INTERVIEW]` and a scorecard. | First person, concise, honest. STAR for experience, structured answers for technical questions, full approach for coding. Says "I don't know" instead of bluffing. |
+| **Tools** | Read, Glob, Grep (read-only) | Read, Glob, Grep (read-only) |
+| **Model** | `sonnet` | `sonnet` |
 
-The persona prompts are plain text in `personas.py`, so changing the company, role, interviewer style, difficulty, or round structure is an edit to that file.
+The agents can only read files. The moderator writes the transcript, so an agent can never change your repo.
 
 ---
 
@@ -187,37 +138,35 @@ The persona prompts are plain text in `personas.py`, so changing the company, ro
 
 ```
 PrepPilot/
-├── interview_sim/              # the agentic mock-interview package
-│   ├── personas.py             #   schedule + the two agent system prompts
-│   ├── simulator.py            #   Agent class, interview loop, transcript renderer
-│   └── __main__.py             #   CLI: python -m interview_sim
-├── topics/                     # software-topic bank (11 sections x 20 topics), no resume content
+├── .claude/
+│   ├── agents/
+│   │   ├── interviewer.md      # Ananya Iyer, the interviewer agent
+│   │   └── vedang.md           # Vedang, the candidate agent
+│   └── commands/
+│       └── interview.md        # /interview: the moderator that relays between the agents
+├── topics/                     # software-topic bank (11 sections x 20 topics, with answers)
 │   ├── README.md               #   index
 │   └── 01-... to 11-...md
-├── prep/                       # experience-based bank (10 sections x 20 topics)
-│   ├── README.md               #   ranking, 14-day plan, behavioural questions
-│   └── 01-... to 10-...md
-├── topics.html  prep.html      # generated reading pages (tabs, search, tick-off); do not edit
-├── technical_qa.html           # topic-wise Q&A with answers, open directly in a browser
-├── data/candidate_profile.md   # resume as text (no contact details)
+├── topics.html                 # generated reading page; do not edit by hand
+├── technical_qa.html           # separate Q&A page with a longer Web3 section
+├── data/candidate_profile.md   # resume as text (no contact details), read by the Vedang agent
 ├── transcripts/                # saved interviews
 ├── docs/PLAN-prep-app-and-job-tracker.md   # web app + job-tracker plan
-├── scripts/build_html.py       # builds topics.html and prep.html from the markdown banks
-├── tests/                      # unit tests with a fake API client
-├── .github/
-│   └── workflows/
-│       ├── ci.yml                      # lint + tests on push/PR
-│       ├── mock-interview.yml          # manual interview run
-│       └── build-study-pages.yml       # rebuilds topics.html and prep.html from the markdown
-├── pyproject.toml  requirements.txt  requirements-dev.txt
-└── .env.example
+├── scripts/build_html.py       # builds topics.html from topics/*.md
+├── tests/                      # topic-bank and page-builder tests
+├── .github/workflows/
+│   ├── ci.yml                  # lint + tests on push/PR
+│   └── build-study-pages.yml   # rebuilds topics.html when topics/ changes
+└── pyproject.toml  requirements-dev.txt
 ```
 
 ---
 
 ## Getting started
 
-**Requirements:** Python 3.10+, Git, and access to the Claude API.
+**To run interviews:** [Claude Code](https://claude.com/claude-code) signed in with your Claude subscription. Nothing else.
+
+**To change the topic bank or run the tests:** Python 3.10+ and Git.
 
 ```powershell
 git clone https://github.com/VedangWajge/PrepPilot.git
@@ -227,42 +176,36 @@ python -m venv .venv
 pip install -r requirements-dev.txt
 ```
 
-**Authentication** (either one):
-```powershell
-ant auth login                      # browser sign-in, no key to manage
-# or
-$env:ANTHROPIC_API_KEY = "sk-ant-..."   # see .env.example
-```
-
 ---
 
 ## Usage
 
 ### Run a mock interview
-```powershell
-python -m interview_sim
-python -m interview_sim --max-rounds 20 --effort low
-python -m interview_sim --out transcripts/my-run.md
+Open the repo in Claude Code and type:
+
+```text
+/interview                                   # auto mode, 12 rounds, topics 1,2,4,6,7
+/interview mode=live                         # the interviewer interviews you
+/interview mode=live rounds=8 topics=1,2     # short Python + DSA practice
+/interview mode=auto rounds=6 model=haiku    # a cheap trial run
 ```
 
-| Option | Default | Meaning |
+| Setting | Default | Meaning |
 |---|---|---|
-| `--profile` | `data/candidate_profile.md` | Resume text given to both agents |
-| `--out` | `transcripts/<date>-mock-interview.md` | Where the transcript is saved |
-| `--max-rounds` | `30` | Cap on interviewer/candidate exchanges |
-| `--model` | `claude-opus-5-5` | Model for both agents |
-| `--effort` | `medium` | `low`, `medium`, `high`, `xhigh`, `max` |
+| `mode` | `auto` | `auto`: the two agents talk to each other. `live`: you answer the interviewer. |
+| `rounds` | `12` | Round limit (one question plus one answer), from 3 to 30. |
+| `topics` | `1,2,4,6,7` | Topic numbers: 1 Python, 2 DSA, 3 OOP, 4 SQL, 5 NoSQL, 6 backend, 7 system design, 8 OS and networking, 9 frontend, 10 DevOps, 11 blockchain. |
+| `model` | `sonnet` (set in each agent file) | Override for both agents. `haiku` is cheaper. |
 
-The conversation prints live as it happens and is saved when it ends.
+In live mode you can type `skip` to move on, `end` to finish early, or `model answer` to see how the Vedang agent would have answered.
 
-### Study from the question banks
-- Open [topics.html](topics.html) in a browser: one tab per software topic, search, and a tick box per topic (saved in your browser).
-- Open [technical_qa.html](technical_qa.html) for written answers to common questions.
-- Open [prep.html](prep.html) for the experience-based sections, and see [prep/README.md](prep/README.md) for the 14-day plan.
-- To change content, edit the markdown in `topics/` or `prep/` and push; the *Build study pages* workflow regenerates the HTML.
+### Study from the topic bank
+- Open [topics.html](topics.html) in a browser: one tab per topic, search, click-to-reveal answers, and a tick box per topic (saved in your browser).
+- Open [technical_qa.html](technical_qa.html) for the longer Web3 Q&A and other quick questions.
+- To change content, edit the markdown in `topics/` and push. The *Build study pages* workflow regenerates the HTML. Or run `python scripts/build_html.py` locally.
 
 ### Use it for someone else
-Replace `data/candidate_profile.md` with another person's profile (text only, no contact details), and adjust `InterviewSchedule` in `personas.py`.
+Replace `data/candidate_profile.md` with another person's profile (text only, no contact details), and edit the company and role in the two agent files.
 
 ---
 
@@ -270,13 +213,10 @@ Replace `data/candidate_profile.md` with another person's profile (text only, no
 
 | Workflow | Trigger | What it does |
 |---|---|---|
-| [`ci.yml`](.github/workflows/ci.yml) | Push to `main`, every PR | Installs dependencies, runs `ruff check`, runs `pytest` on Python 3.11 and 3.12. Makes no API calls. |
-| [`mock-interview.yml`](.github/workflows/mock-interview.yml) | Manual (**Actions → Run mock interview**) | Runs an interview with the chosen rounds and effort, then uploads the transcript as a build artifact. Needs the `ANTHROPIC_API_KEY` repository secret. |
-| [`build-study-pages.yml`](.github/workflows/build-study-pages.yml) | Push that changes `topics/`, `prep/` or the build script (or manual) | Runs `scripts/build_html.py` and commits the regenerated `topics.html` and `prep.html`. |
+| [`ci.yml`](.github/workflows/ci.yml) | Push to `main`, every PR | Installs dependencies, runs `ruff check`, runs `pytest` on Python 3.11 and 3.12. |
+| [`build-study-pages.yml`](.github/workflows/build-study-pages.yml) | Push that changes `topics/` or the build script (or manual) | Runs `scripts/build_html.py` and commits the regenerated `topics.html`. |
 
-Progress tracking is not an Action: it lives in [GitHub Milestones](#progress).
-
-The manual workflow passes its inputs through environment variables rather than interpolating them into the shell script, to avoid script injection.
+Interviews do not run in Actions: they use your Claude Code subscription, which is not available to a workflow. Progress tracking is not an Action either; it lives in [GitHub Milestones](#progress).
 
 ---
 
@@ -289,10 +229,10 @@ pytest -q
 
 | Test file | Covers |
 |---|---|
-| [`tests/test_simulator.py`](tests/test_simulator.py) | Stops on `[END_INTERVIEW]`; the two histories alternate and mirror each other; the round cap and time check; the request shape (model, effort, fallbacks, cached system prompt, no `thinking` param); refusal handling; transcript rendering |
-| [`tests/test_prep_bank.py`](tests/test_prep_bank.py) | Exactly 10 resume sections, each with topics numbered 1 to 20, all linked from the index |
+| [`tests/test_topic_bank.py`](tests/test_topic_bank.py) | Exactly 11 topic files, topics numbered 1 to 20, four columns per row, every topic has an answer section with at least one answered question, all linked from the index |
+| [`tests/test_build_html.py`](tests/test_build_html.py) | One tab per section, one card per topic, answers and code blocks render, markdown is escaped and converted |
 
-Tests use a scripted fake client, so they are free, fast, and need no credentials.
+The agent and command files are prompts, not code, so they are not unit tested. Check them by running a short interview.
 
 ---
 
@@ -300,24 +240,24 @@ Tests use a scripted fake client, so they are free, fast, and need no credential
 
 | Decision | Reason |
 |---|---|
-| **Plain Messages API loop, not a hosted agent platform** | The agents only exchange text and use no tools, so a small loop is easier to read, test, and run in CI. |
-| **One history per agent** | Each agent is only ever told what the other said, like two real people. Neither sees the other's instructions. |
-| **Interviewer ends the interview** | A sentinel token (`[END_INTERVIEW]`) lets the conversation finish naturally, with a hard `--max-rounds` cap as a safety net. |
-| **Persona logic lives in prompts** | Changing difficulty, company, or style needs no code change. |
-| **Resume reduced to a text profile** | Both agents get clean facts, and phone number and email never reach the API or the repo. |
-| **No `temperature` or thinking-budget parameters** | `claude-opus-5-5` always thinks and rejects those settings. Depth is controlled with `effort`. |
-| **Prompt caching on the system prompt** | The persona prompt is identical every turn, so later turns reuse it. |
-| **Server-side refusal fallback** | A declined turn is retried automatically instead of ending the interview. |
-| **Manual-only API workflow** | Calls are billed, so they never run on push or PR. |
+| **Agents are Markdown files in `.claude/agents/`** | No code, no API key, nothing to host. Changing the personality or difficulty is an edit to a text file. |
+| **A moderator relays between the agents** | Claude Code agents cannot message each other. A relay in the main session keeps each agent's memory and lets you step in at any turn. |
+| **Two modes** | Auto mode shows a model interview; live mode is real practice and uses about half the usage. |
+| **Questions from the topic bank, not the resume** | The interview tests software knowledge. The resume is used only by the candidate agent. |
+| **The interviewer reads answers but never reveals them** | It can mark answers accurately without leaking hints. |
+| **Agents are read-only** | Only Read, Glob and Grep. The moderator writes the transcript, so an agent cannot edit the repo. |
+| **Round limit and model setting** | A hard cap and a cheaper model keep each interview within your Claude usage limits. |
+| **Generated HTML, markdown as source** | Content is easy to diff and edit; the page is rebuilt automatically. |
+| **Milestones for progress** | GitHub shows milestone progress natively, so no workflow has to rewrite the README. |
 
 ---
 
 ## Privacy and cost
 
 - The resume PDF is excluded by `.gitignore`. Only the text profile, without phone or email, is committed.
-- `.env` files are ignored. Keep keys in environment variables or GitHub secrets.
-- The sample transcript and the profile contain education and work history, so keep the repository **private** unless you are comfortable sharing that.
-- Every interview makes about **2 × rounds** API calls and is billed. Use `--effort low` and a lower `--max-rounds` while experimenting.
+- The profile and the sample transcript contain education and work history, so keep the repository **private** unless you are comfortable sharing that.
+- Interviews run in Claude Code on your **Claude subscription**, so there is no per-token bill. They count against your usage limits. Auto mode makes about two agent turns per round, live mode about one, and each turn re-reads the conversation so far.
+- To save usage: use live mode, lower `rounds`, name fewer `topics`, or set `model=haiku`.
 
 ---
 
@@ -334,14 +274,14 @@ flowchart LR
     M4 --> M5[M5: deploy + CI for frontend]
 ```
 
-- **Take-over mode:** you answer as the candidate while the interviewer agent scores each answer.
-- **Job tracker:** confirmation-email parsing plus a browser extension so LinkedIn and Indeed applications are logged next to the ones your Gmail script already finds.
+The web app would need an API key to run interviews from a server, because a Claude subscription cannot be used by a hosted app.
 
 ---
 
 ## Status and limitations
 
-- The code, workflows, and tests have been written but **not yet executed**: Python was not installed on the development machine when this was built. Run `pytest -q` and one short interview (`--max-rounds 3 --effort low`) before relying on it.
-- The sample transcript in `transcripts/` was **written by Claude playing both roles**, not generated by the simulator. Numbers inside it that are not on the resume (such as time per phase of the 25 to 7 minute story) are placeholders. Replace them with your real figures.
-- The candidate agent knows only the resume. It improvises plausible details, so treat its answers as study material and not as facts about your work.
-- The Q&A answers are concise study notes. Check version-specific details against official documentation before an interview.
+- The two agents and the `/interview` command have **not been run end to end yet**. Try `/interview mode=auto rounds=3 model=haiku` first and adjust the prompts if anything behaves oddly.
+- The sample transcript in `transcripts/` was **written by Claude playing both roles** under an earlier, resume-based format. Numbers inside it that are not on the resume are placeholders.
+- The candidate agent improvises plausible details when asked about something not in the profile. Treat its answers as study material, not as facts about your work.
+- The written answers are concise study notes. Check version-specific details against official documentation before an interview.
+- The DAO answer in `technical_qa.html` is generic; replace it with how you actually built it.

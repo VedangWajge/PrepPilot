@@ -1,9 +1,9 @@
 [project]
 name = "preppilot"
 version = "0.1.0"
-description = "AI-powered interview prep with agentic mock interviews: two Claude agents (interviewer and candidate) run a full technical interview"
+description = "AI-powered interview prep: a software-topic question bank and agentic mock interviews run by two Claude Code agents (interviewer and candidate)"
 requires-python = ">=3.10"
-dependencies = ["anthropic>=1.0,<2"]
+dependencies = []
 
 [project.optional-dependencies]
 dev = ["pytest>=8", "ruff>=0.6"]

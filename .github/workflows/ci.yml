@@ -33,5 +33,5 @@ jobs:
       - name: Lint (ruff)
         run: ruff check .
 
-      - name: Unit tests + question-bank checks (no API calls)
+      - name: Topic-bank and page-builder tests
         run: pytest -q
