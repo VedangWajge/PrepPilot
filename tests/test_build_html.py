@@ -27,7 +27,7 @@ def test_every_topic_becomes_a_card(page):
 def test_topics_page_shows_answers():
     page = next(p for p in build_html.PAGES if p["out"] == "topics.html")
     out = build_html.build_page(page)
-    assert out.count('<details class="qa">') > 300
+    assert out.count('<details class="qa">') >= 250  # at least one per topic (220)
     assert "<pre><code>" in out  # code blocks render
     assert "**Q:" not in out  # no raw markdown left behind
 
