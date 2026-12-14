@@ -15,9 +15,9 @@ PrepPilot turns a resume into three things: a topic-wise technical Q&A bank, a r
 Updated automatically by GitHub Actions when the tracker files in [progress/](progress/) change.
 
 <!-- progress:interview-prep:start -->
-**Interview prep**: 3/51 tasks (6%)  
+**Interview prep**: 4/58 tasks (7%)  
 `█░░░░░░░░░░░░░░░░░░░`  
-Status: Question bank written. Currently preparing Module 1 (Sciative audit report optimisation).  
+Status: Currently preparing Web3 / Blockchain and Solidity (`technical_qa.html#web3`, 22 questions). Studying the Q&A first, then TrustForge answers.  
 [Open tracker](progress/interview-prep.md)
 <!-- progress:interview-prep:end -->
 
