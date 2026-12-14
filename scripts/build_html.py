@@ -60,12 +60,28 @@ def questions(cell: str) -> str:
     return "<ul>" + "".join(f"<li>{inline(p)}</li>" for p in parts) + "</ul>"
 
 
-def topic_card(key: str, header: list[str], cells: list[str]) -> str:
+def qa_block(pairs: list[tuple[str, str]]) -> str:
+    items = "".join(
+        f'<details class="qa"><summary>{inline(q)}</summary><div class="ans">{a}</div></details>'
+        for q, a in pairs
+    )
+    return f'<div class="blk"><h4>Questions and answers</h4>{items}</div>'
+
+
+def topic_card(
+    key: str,
+    header: list[str],
+    cells: list[str],
+    qa: list[tuple[str, str]] | None = None,
+) -> str:
     number, name = cells[0], cells[1]
     blocks = []
     for label, value in zip(header[2:], cells[2:], strict=True):
-        body = questions(value) if "question" in label.lower() else f"<p>{inline(value)}</p>"
-        blocks.append(f'<div class="blk"><h4>{html.escape(label)}</h4>{body}</div>')
+        if "question" in label.lower():
+            blocks.append(qa_block(qa) if qa else
+                          f'<div class="blk"><h4>{html.escape(label)}</h4>{questions(value)}</div>')
+        else:
+            blocks.append(f'<div class="blk"><h4>{html.escape(label)}</h4><p>{inline(value)}</p></div>')
     return (
         f'<article class="card" data-key="{key}">'
         f'<label class="head"><input type="checkbox" class="done" data-key="{key}">'
@@ -74,14 +90,29 @@ def topic_card(key: str, header: list[str], cells: list[str]) -> str:
     )
 
 
-def render_block(lines: list[str], tab_id: str, *, skip_index_table: bool = False) -> str:
+def render_block(
+    lines: list[str],
+    tab_id: str,
+    *,
+    skip_index_table: bool = False,
+    answers: dict[str, list[tuple[str, str]]] | None = None,
+) -> str:
     """Render markdown lines. Topic tables become cards."""
+    answers = answers or {}
     out: list[str] = []
     i = 0
     while i < len(lines):
         line = lines[i]
         if not line.strip():
             i += 1
+        elif line.startswith("```"):
+            code = []
+            i += 1
+            while i < len(lines) and not lines[i].startswith("```"):
+                code.append(lines[i])
+                i += 1
+            i += 1  # closing fence
+            out.append("<pre><code>" + html.escape("\n".join(code), quote=False) + "</code></pre>")
         elif line.startswith("|"):
             table = []
             while i < len(lines) and lines[i].startswith("|"):
@@ -96,7 +127,8 @@ def render_block(lines: list[str], tab_id: str, *, skip_index_table: bool = Fals
                 for r in rows:
                     cells = split_row(r)
                     if len(cells) == len(header):
-                        cards.append(topic_card(f"{tab_id}:{cells[0]}", header, cells))
+                        key = f"{tab_id}:{cells[0]}"
+                        cards.append(topic_card(key, header, cells, answers.get(key)))
                 out.append('<div class="cards">' + "".join(cards) + "</div>")
             else:
                 head = "".join(f"<th>{inline(h)}</th>" for h in header)
@@ -126,7 +158,7 @@ def render_block(lines: list[str], tab_id: str, *, skip_index_table: bool = Fals
         else:
             para = []
             while i < len(lines) and lines[i].strip() and not re.match(
-                r"^(\||#|>|\s*([-*]|\d+\.)\s)", lines[i]
+                r"^(\||#|>|```|\s*([-*]|\d+\.)\s)", lines[i]
             ):
                 para.append(lines[i].strip())
                 i += 1
@@ -135,6 +167,51 @@ def render_block(lines: list[str], tab_id: str, *, skip_index_table: bool = Fals
                 i += 1
             out.append(f"<p>{inline(' '.join(para))}</p>")
     return "\n".join(out)
+
+
+# ---------- answers ----------
+
+ANSWERS_HEADING = "## Answers"
+TOPIC_HEADING = re.compile(r"^###\s+(\d+)\.")
+QUESTION_LINE = re.compile(r"^\*\*Q:\s*(.*?)\*\*\s*$")
+
+
+def split_answers(lines: list[str]) -> tuple[list[str], list[str]]:
+    """Split a section file into (table and intro lines, answers lines)."""
+    for idx, line in enumerate(lines):
+        if line.strip() == ANSWERS_HEADING:
+            return lines[:idx], lines[idx + 1 :]
+    return lines, []
+
+
+def parse_answers(lines: list[str], tab_id: str) -> dict[str, list[tuple[str, str]]]:
+    """Return {"s01:3": [(question, answer_html), ...]} from the Answers section."""
+    result: dict[str, list[tuple[str, str]]] = {}
+    topic: str | None = None
+    question: str | None = None
+    body: list[str] = []
+    in_fence = False
+
+    def flush() -> None:
+        if topic and question is not None:
+            answer = render_block(body, tab_id)
+            result.setdefault(f"{tab_id}:{topic}", []).append((question, answer))
+
+    for line in lines:
+        if line.startswith("```"):
+            in_fence = not in_fence
+        heading = None if in_fence else TOPIC_HEADING.match(line)
+        asked = None if in_fence else QUESTION_LINE.match(line)
+        if heading:
+            flush()
+            topic, question, body = heading.group(1), None, []
+        elif asked:
+            flush()
+            question, body = asked.group(1), []
+        elif question is not None:
+            body.append(line)
+    flush()
+    return result
 
 
 # ---------- page assembly ----------
@@ -146,13 +223,15 @@ def load_sections(folder: Path) -> list[dict]:
             continue
         lines = path.read_text(encoding="utf-8").splitlines()
         title = re.sub(r"^#\s*", "", lines[0]).strip()
-        tab_id = path.stem[:2]
+        tab_id = f"s{path.stem[:2]}"
+        main_lines, answer_lines = split_answers(lines[1:])
+        answers = parse_answers(answer_lines, tab_id)
         sections.append(
             {
-                "id": f"s{tab_id}",
+                "id": tab_id,
                 "title": title,
                 "short": re.sub(r"^\d+\.\s*", "", title).split(":")[0].strip(),
-                "html": render_block(lines[1:], f"s{tab_id}"),
+                "html": render_block(main_lines, tab_id, answers=answers),
             }
         )
     return sections
@@ -203,6 +282,13 @@ code{background:var(--code);padding:.05rem .3rem;border-radius:4px;font-size:.88
 blockquote{margin:1rem 0;padding:.4rem .9rem;border-left:3px solid var(--acc);background:var(--card)}
 .tbl{overflow-x:auto}table{border-collapse:collapse;width:100%;background:var(--card)}
 th,td{border:1px solid var(--bd);padding:.4rem .6rem;text-align:left;vertical-align:top}
+details.qa{margin:.25rem 0;border:1px solid var(--bd);border-radius:6px;background:var(--bg)}
+details.qa summary{cursor:pointer;padding:.35rem .6rem;font-weight:500}
+details.qa[open] summary{border-bottom:1px solid var(--bd)}
+.ans{padding:.4rem .8rem}
+.ans p{margin:.3rem 0}
+pre{background:var(--code);padding:.6rem .8rem;border-radius:6px;overflow-x:auto;margin:.4rem 0}
+pre code{background:none;padding:0}
 .hide{display:none}
 @media(max-width:600px){.body{padding-left:.9rem}}
 """

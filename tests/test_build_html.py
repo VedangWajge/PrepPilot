@@ -24,6 +24,32 @@ def test_every_topic_becomes_a_card(page):
     assert out.count('<article class="card"') == 20 * len(sections)
 
 
+def test_topics_page_shows_answers():
+    page = next(p for p in build_html.PAGES if p["out"] == "topics.html")
+    out = build_html.build_page(page)
+    assert out.count('<details class="qa">') > 300
+    assert "<pre><code>" in out  # code blocks render
+    assert "**Q:" not in out  # no raw markdown left behind
+
+
+def test_parse_answers_groups_by_topic():
+    lines = [
+        "### 1. First",
+        "**Q: Why?**",
+        "Because.",
+        "```python",
+        "### 2. not a heading inside a fence",
+        "```",
+        "### 2. Second",
+        "**Q: How?**",
+        "Like this.",
+    ]
+    result = build_html.parse_answers(lines, "s01")
+    assert set(result) == {"s01:1", "s01:2"}
+    assert result["s01:1"][0][0] == "Why?"
+    assert "<pre><code>" in result["s01:1"][0][1]
+
+
 def test_inline_markdown_is_escaped_and_converted():
     assert build_html.inline("`a < b` and **bold**") == "<code>a &lt; b</code> and <b>bold</b>"
     assert build_html.inline("[x](y.md)") == "x"
