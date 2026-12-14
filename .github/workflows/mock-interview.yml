@@ -40,7 +40,7 @@ jobs:
           OUT: transcripts/run-${{ github.run_number }}.md
         run: python -m interview_sim --max-rounds "$MAX_ROUNDS" --effort "$EFFORT" --out "$OUT"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: interview-transcript-${{ github.run_number }}
           path: transcripts/run-${{ github.run_number }}.md
