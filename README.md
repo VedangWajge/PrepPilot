@@ -10,6 +10,20 @@ PrepPilot turns a resume into three things: a topic-wise technical Q&A bank, a r
 
 ---
 
+## Progress
+
+Updated automatically by GitHub Actions when the tracker files in [progress/](progress/) change.
+
+<!-- progress:interview-prep:start -->
+_Waiting for the first update._
+<!-- progress:interview-prep:end -->
+
+<!-- progress:job-automation:start -->
+_Waiting for the first update._
+<!-- progress:job-automation:end -->
+
+---
+
 ## Contents
 1. [What it does](#what-it-does)
 2. [How it works (flow)](#how-it-works-flow)
@@ -167,11 +181,17 @@ PrepPilot/
 ├── data/candidate_profile.md   # resume as text (no contact details)
 ├── transcripts/                # saved interviews
 ├── docs/PLAN-prep-app-and-job-tracker.md   # web app + job-tracker plan
+├── progress/                   # trackers you edit: tick boxes, push, README updates
+│   ├── interview-prep.md
+│   └── job-automation.md
+├── scripts/progress.py         # counts ticked boxes and rewrites the README Progress block
 ├── tests/                      # unit tests with a fake API client
 ├── .github/
 │   └── workflows/
 │       ├── ci.yml                      # lint + tests on push/PR
-│       └── mock-interview.yml          # manual interview run
+│       ├── mock-interview.yml          # manual interview run
+│       ├── track-interview-prep.yml    # updates README progress for interview prep
+│       └── track-job-automation.yml    # updates README progress for job automation
 ├── pyproject.toml  requirements.txt  requirements-dev.txt
 └── .env.example
 ```
@@ -233,6 +253,9 @@ Replace `data/candidate_profile.md` with another person's profile (text only, no
 |---|---|---|
 | [`ci.yml`](.github/workflows/ci.yml) | Push to `main`, every PR | Installs dependencies, runs `ruff check`, runs `pytest` on Python 3.11 and 3.12. Makes no API calls. |
 | [`mock-interview.yml`](.github/workflows/mock-interview.yml) | Manual (**Actions → Run mock interview**) | Runs an interview with the chosen rounds and effort, then uploads the transcript as a build artifact. Needs the `ANTHROPIC_API_KEY` repository secret. |
+| [`track-interview-prep.yml`](.github/workflows/track-interview-prep.yml) | Push that changes `progress/interview-prep.md` (or manual) | Recounts ticked tasks and commits the updated Progress block to the README. |
+| [`track-job-automation.yml`](.github/workflows/track-job-automation.yml) | Push that changes `progress/job-automation.md` (or manual) | Same, for the job-automation tracker. |
+
 The manual workflow passes its inputs through environment variables rather than interpolating them into the shell script, to avoid script injection.
 
 ---
