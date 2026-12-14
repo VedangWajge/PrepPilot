@@ -15,7 +15,7 @@ PrepPilot turns a resume into three things: a topic-wise technical Q&A bank, a r
 Updated automatically by GitHub Actions when the tracker files in [progress/](progress/) change.
 
 <!-- progress:interview-prep:start -->
-**Interview prep**: 6/58 tasks (10%)  
+**Interview prep**: 6/64 tasks (9%)  
 `██░░░░░░░░░░░░░░░░░░`  
 Status: Currently preparing Python (`topics/01-python.md`, page: `topics.html#s01`). Topic-based prep is the main track; experience-based prep comes later.  
 [Open tracker](progress/interview-prep.md)
@@ -26,6 +26,7 @@ Status: Currently preparing Python (`topics/01-python.md`, page: `topics.html#s0
 | Section | Done | Progress |
 |---|---|---|
 | Setup | done | `██████████` |
+| Milestones (tick one when every topic in it is done: studied, practised, said aloud) | 0/6 | `░░░░░░░░░░` |
 | Current focus: Python | 0/6 | `░░░░░░░░░░` |
 | 1. Python (in progress) | 0/3 | `░░░░░░░░░░` |
 | 2. Data structures and algorithms | 0/3 | `░░░░░░░░░░` |

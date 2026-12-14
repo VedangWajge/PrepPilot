@@ -14,6 +14,14 @@ Last updated: 2026-12-14
 - [x] Software-topic prep written (`topics/`, 11 sections x 20 topics)
 - [x] Study pages built (`topics.html`, `prep.html`)
 
+## Milestones (tick one when every topic in it is done: studied, practised, said aloud)
+- [ ] M1 Python: topic 1 finished, all 35 questions answered aloud
+- [ ] M2 Core CS: DSA, OOP, DBMS and SQL (topics 2-4), 2 problems per pattern solved
+- [ ] M3 Data and backend: NoSQL, APIs and security, system design (topics 5-7), 3 designs said aloud
+- [ ] M4 Fundamentals and delivery: OS and networking, frontend, DevOps (topics 8-10)
+- [ ] M5 Blockchain: topic 11 finished, a small contract deployed to a testnet
+- [ ] M6 Mock interview: one full simulated interview run, scorecard reviewed, weak topics revisited
+
 ## Current focus: Python
 - [ ] Language basics: types and mutability, collections, comprehensions, functions and scope (topics 1-7)
 - [ ] Internals: generators, iterators, decorators, context managers, dunder methods (topics 4, 5, 8, 9, 11)
