@@ -2,7 +2,15 @@ from pathlib import Path
 
 import pytest
 
-from scripts.progress import ROOT, TRACKERS, bar, parse, render, update_readme
+from scripts.progress import (
+    ROOT,
+    TRACKERS,
+    bar,
+    parse,
+    parse_sections,
+    render,
+    update_readme,
+)
 
 SAMPLE = """# Tracker
 
@@ -35,6 +43,39 @@ def test_render_contains_counts_and_link():
     assert "5/20 tasks (25%)" in text
     assert "Status: On track" in text
     assert "progress/interview-prep.md" in text
+
+
+SECTIONED = """# T
+**Status:** go
+
+## Setup
+- [x] a
+- [ ] b
+
+## Topics
+### 1. Python
+- [x] study
+- [x] practise
+
+### 2. SQL <- in progress
+- [x] study
+- [ ] practise
+"""
+
+
+def test_parse_sections_counts_per_heading():
+    assert parse_sections(SECTIONED) == [
+        ("Setup", 1, 2, False),
+        ("1. Python", 2, 2, False),
+        ("2. SQL", 1, 2, True),
+    ]
+
+
+def test_render_includes_breakdown_table():
+    text = render("interview-prep", 4, 6, "go", parse_sections(SECTIONED))
+    assert "Breakdown by section" in text
+    assert "| 1. Python | done |" in text
+    assert "| 2. SQL (in progress) | 1/2 |" in text
 
 
 def test_update_readme_replaces_only_its_block():

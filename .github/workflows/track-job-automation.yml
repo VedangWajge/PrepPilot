@@ -5,7 +5,7 @@ name: Track job automation progress
 on:
   push:
     branches: [main]
-    paths: [progress/job-automation.md]
+    paths: [progress/job-automation.md, scripts/progress.py]
   workflow_dispatch:
 
 permissions:

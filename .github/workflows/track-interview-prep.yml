@@ -5,7 +5,7 @@ name: Track interview prep progress
 on:
   push:
     branches: [main]
-    paths: [progress/interview-prep.md]
+    paths: [progress/interview-prep.md, scripts/progress.py]
   workflow_dispatch:
 
 permissions:

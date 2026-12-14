@@ -34,19 +34,60 @@ def parse(text: str) -> tuple[int, int, str]:
     return done, len(boxes), match.group(1).strip() if match else "No status set"
 
 
+HEADING = re.compile(r"^(#{2,3})\s+(.*?)\s*$")
+IN_PROGRESS = re.compile(r"\s*<-\s*in progress.*$", re.IGNORECASE)
+
+
+def parse_sections(text: str) -> list[tuple[str, int, int, bool]]:
+    """Return (title, done, total, in_progress) for every ##/### heading that has tasks."""
+    sections: list[list] = []
+    for line in text.splitlines():
+        heading = HEADING.match(line)
+        if heading:
+            raw = heading.group(2)
+            title = IN_PROGRESS.sub("", raw).strip()
+            sections.append([title, 0, 0, bool(IN_PROGRESS.search(raw))])
+        elif sections:
+            box = CHECKBOX.match(line)
+            if box:
+                sections[-1][2] += 1
+                if box.group(1).lower() == "x":
+                    sections[-1][1] += 1
+    return [(t, d, n, p) for t, d, n, p in sections if n]
+
+
 def bar(done: int, total: int, width: int = 20) -> str:
     filled = round(width * done / total) if total else 0
     return "█" * filled + "░" * (width - filled)
 
 
-def render(name: str, done: int, total: int, status: str) -> str:
+def breakdown(sections: list[tuple[str, int, int, bool]]) -> str:
+    rows = ["| Section | Done | Progress |", "|---|---|---|"]
+    for title, done, total, in_progress in sections:
+        mark = " (in progress)" if in_progress and done < total else ""
+        state = "done" if done == total else f"{done}/{total}"
+        rows.append(f"| {title}{mark} | {state} | `{bar(done, total, 10)}` |")
+    table = "\n".join(rows)
+    return f"<details>\n<summary>Breakdown by section</summary>\n\n{table}\n\n</details>"
+
+
+def render(
+    name: str,
+    done: int,
+    total: int,
+    status: str,
+    sections: list[tuple[str, int, int, bool]] | None = None,
+) -> str:
     percent = round(100 * done / total) if total else 0
-    return (
+    block = (
         f"**{TRACKERS[name]}**: {done}/{total} tasks ({percent}%)  \n"
         f"`{bar(done, total)}`  \n"
         f"Status: {status}  \n"
         f"[Open tracker](progress/{name}.md)"
     )
+    if sections:
+        block += "\n\n" + breakdown(sections)
+    return block
 
 
 def update_readme(readme: str, name: str, block: str) -> str:
@@ -67,8 +108,9 @@ def main(argv: list[str] | None = None) -> int:
     tracker = ROOT / "progress" / f"{args.name}.md"
     readme_path = ROOT / "README.md"
 
-    done, total, status = parse(tracker.read_text(encoding="utf-8"))
-    block = render(args.name, done, total, status)
+    text = tracker.read_text(encoding="utf-8")
+    done, total, status = parse(text)
+    block = render(args.name, done, total, status, parse_sections(text))
     readme_path.write_text(
         update_readme(readme_path.read_text(encoding="utf-8"), args.name, block),
         encoding="utf-8",
