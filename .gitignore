@@ -1,0 +1,23 @@
+# Personal documents: the resume PDF has phone/email; the agents use data/candidate_profile.md
+Resume*.pdf
+*.pdf
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

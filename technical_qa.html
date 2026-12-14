@@ -1,0 +1,568 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Technical Interview Q&amp;A: Jr SDE</title>
+<style>
+  :root{--bg:#fafaf9;--fg:#1c1917;--muted:#78716c;--line:#e7e5e4;--card:#fff;--accent:#2563eb;--accent-bg:#eff6ff;--code:#f5f5f4}
+  @media(prefers-color-scheme:dark){:root{--bg:#141413;--fg:#e7e5e4;--muted:#a8a29e;--line:#2e2c2a;--card:#1c1b1a;--accent:#7aa2ff;--accent-bg:#1b2438;--code:#242220}}
+  *{box-sizing:border-box}
+  body{margin:0;font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--fg)}
+  .layout{display:flex;min-height:100vh}
+  nav{position:sticky;top:0;align-self:flex-start;height:100vh;overflow:auto;width:270px;flex:none;border-right:1px solid var(--line);padding:20px 14px}
+  nav h1{font-size:15px;margin:0 0 4px}
+  nav p{margin:0 0 12px;font-size:13px;color:var(--muted)}
+  nav input{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--fg);font:inherit;font-size:14px}
+  nav a{display:flex;justify-content:space-between;gap:8px;padding:6px 10px;margin-top:2px;border-radius:6px;color:var(--fg);text-decoration:none;font-size:14px}
+  nav a:hover,nav a.on{background:var(--accent-bg);color:var(--accent)}
+  nav a span{color:var(--muted);font-size:12px}
+  .tools{display:flex;gap:6px;margin:10px 0 8px}
+  button{font:inherit;font-size:13px;padding:5px 10px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--fg);cursor:pointer}
+  button:hover{border-color:var(--accent);color:var(--accent)}
+  main{flex:1;min-width:0;max-width:900px;padding:28px 32px 80px}
+  section{margin-bottom:44px;scroll-margin-top:16px}
+  section h2{font-size:22px;margin:0 0 2px}
+  .blurb{color:var(--muted);margin:0 0 14px;font-size:15px}
+  details{background:var(--card);border:1px solid var(--line);border-radius:10px;margin:8px 0}
+  summary{cursor:pointer;padding:12px 16px;font-weight:600;list-style:none;display:flex;gap:10px}
+  summary::-webkit-details-marker{display:none}
+  summary::before{content:"+";color:var(--accent);font-weight:700;width:12px;flex:none}
+  details[open] summary::before{content:"\2212"}
+  .lvl{margin-left:auto;flex:none;font-size:11px;font-weight:600;padding:2px 8px;border-radius:99px;align-self:center;background:var(--code);color:var(--muted)}
+  .ans{padding:0 16px 14px 38px;border-top:1px solid var(--line)}
+  .ans p{margin:10px 0}
+  .ans ul,.ans ol{margin:8px 0;padding-left:20px}
+  code{background:var(--code);padding:1px 5px;border-radius:4px;font:13px/1.4 ui-monospace,Consolas,monospace}
+  pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;margin:10px 0}
+  pre code{padding:0;background:none}
+  table{border-collapse:collapse;margin:10px 0;font-size:14px;width:100%}
+  th,td{border:1px solid var(--line);padding:6px 10px;text-align:left;vertical-align:top}
+  th{background:var(--code)}
+  .tip{border-left:3px solid var(--accent);background:var(--accent-bg);padding:8px 12px;border-radius:0 8px 8px 0;margin:10px 0;font-size:14px}
+  .hide{display:none}
+  #none{display:none;color:var(--muted);padding:30px 0}
+  @media(max-width:800px){.layout{display:block}nav{position:static;height:auto;width:auto;border:0;border-bottom:1px solid var(--line)}main{padding:20px 16px 60px}}
+</style>
+</head>
+<body>
+<div class="layout">
+<nav>
+  <h1>Technical Interview Q&amp;A</h1>
+  <p>Jr SDE / SDE-1 &middot; by topic</p>
+  <input id="q" type="search" placeholder="Search questions and answers..." autocomplete="off">
+  <div class="tools"><button id="openAll">Expand all</button><button id="closeAll">Collapse all</button></div>
+  <div id="toc"></div>
+</nav>
+<main id="main"><p id="none">No questions match your search.</p></main>
+</div>
+
+<script>
+// Answers are trusted, hand-written HTML. Levels: E = easy, M = medium, H = hard.
+const TOPICS = [
+
+{id:"python", title:"Python", blurb:"Language internals that come up in backend rounds.", qa:[
+["E","What is the difference between a list and a tuple?",
+ `<p>Lists are mutable, tuples are immutable. Because tuples never change, they are hashable (if their items are), so they can be dict keys or set members, and they are slightly smaller and faster. Use a tuple for a fixed record such as <code>(lat, lng)</code> and a list for a collection that grows.</p>`],
+["M","How does Python manage memory? What is reference counting and why is there also a garbage collector?",
+ `<p>CPython keeps a reference count on each object and frees it the moment the count hits zero. Reference counting cannot free <b>cycles</b> (A refers to B, B refers to A), so a generational cyclic garbage collector periodically finds and frees unreachable cycles.</p>`],
+["M","What is the GIL and when does it hurt?",
+ `<p>The Global Interpreter Lock lets only one thread execute Python bytecode at a time in CPython. It hurts <b>CPU-bound</b> multithreaded code, which gets no parallelism. It barely matters for <b>I/O-bound</b> work, since the lock is released while waiting on network or disk.</p>
+  <table><tr><th>Workload</th><th>Use</th></tr>
+  <tr><td>I/O-bound, few connections</td><td><code>threading</code> / <code>ThreadPoolExecutor</code></td></tr>
+  <tr><td>I/O-bound, thousands of connections</td><td><code>asyncio</code></td></tr>
+  <tr><td>CPU-bound</td><td><code>multiprocessing</code>, or native extensions such as NumPy</td></tr></table>`],
+["M","Explain generators and why you would use one.",
+ `<p>A function with <code>yield</code> returns a lazy iterator that produces values one at a time and keeps its local state between them. It lets you process huge or infinite sequences in O(1) memory, for example reading a multi-GB file line by line or streaming Mongo cursor results instead of building a list.</p>
+<pre><code>def read_chunks(f, size=1024*1024):
+    while chunk := f.read(size):
+        yield chunk</code></pre>`],
+["M","What are decorators? Write one that times a function.",
+ `<p>A decorator is a callable that takes a function and returns a replacement, usually wrapping it with extra behaviour. <code>functools.wraps</code> keeps the original name and docstring.</p>
+<pre><code>import time, functools
+def timed(fn):
+    @functools.wraps(fn)
+    def wrapper(*a, **kw):
+        t = time.perf_counter()
+        try:
+            return fn(*a, **kw)
+        finally:
+            print(f"{fn.__name__}: {time.perf_counter()-t:.3f}s")
+    return wrapper</code></pre>`],
+["E","What is the mutable default argument bug?",
+ `<p>Default values are evaluated once, at function definition, so a mutable default is shared between calls.</p>
+<pre><code>def add(x, bucket=[]):   # bug: same list every call
+    bucket.append(x); return bucket
+
+def add(x, bucket=None): # fix
+    if bucket is None: bucket = []
+    bucket.append(x); return bucket</code></pre>`],
+["M","What does <code>async</code>/<code>await</code> actually do? Does it make code faster?",
+ `<p>It enables cooperative concurrency on one thread: when a coroutine hits <code>await</code> on I/O, the event loop runs another coroutine. It makes I/O-heavy programs handle many tasks at once, but it does nothing for CPU-bound work, and one blocking call (such as <code>time.sleep</code> or a sync DB driver) stalls the whole loop.</p>`],
+["M","Shallow copy vs deep copy?",
+ `<p>A shallow copy (<code>list.copy()</code>, <code>copy.copy</code>) creates a new outer container but shares the inner objects. A deep copy (<code>copy.deepcopy</code>) recursively copies everything. With nested lists, mutating an inner list through a shallow copy changes the original too.</p>`],
+["H","How does a Python dict work and why is lookup O(1)?",
+ `<p>It is a hash table with open addressing. The key's <code>hash()</code> picks a slot; collisions are resolved by probing. Lookup is O(1) on average, O(n) in the worst case with many collisions. Since Python 3.7 dicts preserve insertion order. Keys must be hashable, and objects that compare equal must have equal hashes.</p>`],
+["E","What are <code>*args</code> and <code>**kwargs</code>?",
+ `<p><code>*args</code> collects extra positional arguments into a tuple, and <code>**kwargs</code> collects extra keyword arguments into a dict. They are also used in calls to unpack a sequence or mapping into arguments.</p>`],
+]},
+
+{id:"dsa", title:"Data Structures & Algorithms", blurb:"Concepts and patterns. Always state time and space complexity.", qa:[
+["E","Array vs linked list?",
+ `<table><tr><th></th><th>Array</th><th>Linked list</th></tr>
+ <tr><td>Index access</td><td>O(1)</td><td>O(n)</td></tr>
+ <tr><td>Insert/delete at known node</td><td>O(n) shift</td><td>O(1)</td></tr>
+ <tr><td>Memory / cache</td><td>Contiguous, cache friendly</td><td>Pointer overhead, scattered</td></tr></table>
+ <p>Arrays win in practice for most cases. Linked lists matter when you hold node references (LRU caches).</p>`],
+["M","Explain the sliding window pattern with an example.",
+ `<p>Keep a window <code>[l, r]</code> over a sequence, expand <code>r</code>, and shrink <code>l</code> while the window violates a condition. It turns O(n²) subarray/substring scans into O(n) because each index enters and leaves once.</p>
+<pre><code>def longest_unique(s):
+    seen, l, best = {}, 0, 0
+    for r, ch in enumerate(s):
+        if ch in seen and seen[ch] >= l:
+            l = seen[ch] + 1
+        seen[ch] = r
+        best = max(best, r - l + 1)
+    return best</code></pre>`],
+["M","When do you use binary search besides a sorted array?",
+ `<p>Whenever the answer space is monotonic: "smallest x such that <code>feasible(x)</code> is true". Examples: Koko eating bananas, capacity to ship packages, square root. Binary search on the answer, with a feasibility check that is O(n), gives O(n log range).</p>`],
+["M","BFS vs DFS: when do you use which?",
+ `<p><b>BFS</b> (queue) explores level by level, so it finds the shortest path in an unweighted graph. <b>DFS</b> (stack or recursion) goes deep first, and suits cycle detection, topological sort, connected components, and backtracking. Both are O(V+E). BFS can use more memory on wide graphs; DFS recursion can overflow the stack on deep ones.</p>`],
+["M","How does a heap work, and what is it used for?",
+ `<p>A binary heap is a complete binary tree stored in an array where each parent is ≤ its children (min-heap). Push and pop are O(log n); peek is O(1). Used for top-K problems, merging k sorted lists, Dijkstra, scheduling, and a running median (two heaps). Python: <code>heapq</code> (min-heap; negate values for a max-heap).</p>`],
+["M","Explain dynamic programming and how you recognise a DP problem.",
+ `<p>DP solves a problem by combining answers to overlapping subproblems, caching each result. Signals: "count the ways", "min/max cost", and a choice at each step where the future depends only on a small state. Method: define the state, write the recurrence, set base cases, then choose memoised recursion (top-down) or a table (bottom-up). Coin change: <code>dp[a] = min(dp[a-c]+1)</code> over coins <code>c</code>.</p>`],
+["M","How do you detect a cycle in a linked list?",
+ `<p>Floyd's tortoise and hare: a slow pointer moves 1 step and a fast one 2 steps. If they ever meet there is a cycle; if fast reaches <code>None</code> there is none. O(n) time, O(1) space (a hash set would use O(n) space).</p>`],
+["H","Design an LRU cache with O(1) get and put.",
+ `<p>A hash map from key to node, plus a doubly linked list ordered by recency. <code>get</code>: look up the node, move it to the tail, return it. <code>put</code>: update or insert at the tail; if over capacity, remove the head node and delete its key from the map (so nodes store their key). Dummy head and tail nodes remove edge cases. In Python you can also use <code>OrderedDict</code> with <code>move_to_end</code> and <code>popitem(last=False)</code>.</p>`],
+["M","Quicksort vs mergesort?",
+ `<table><tr><th></th><th>Quicksort</th><th>Mergesort</th></tr>
+ <tr><td>Average / worst</td><td>O(n log n) / O(n²)</td><td>O(n log n) / O(n log n)</td></tr>
+ <tr><td>Space</td><td>O(log n) in place</td><td>O(n)</td></tr>
+ <tr><td>Stable</td><td>No</td><td>Yes</td></tr></table>
+ <p>Python's <code>sorted</code> uses Timsort: a stable hybrid of merge and insertion sort, O(n log n) worst, O(n) on nearly sorted data.</p>`],
+["M","What is topological sort and where is it used?",
+ `<p>A linear ordering of a DAG's vertices so every edge goes from earlier to later: course prerequisites, build order, task scheduling. Kahn's algorithm: compute in-degrees, repeatedly take nodes with in-degree 0 and decrement their neighbours. If you cannot process all nodes, the graph has a cycle. O(V+E).</p>`],
+["E","What is a hash collision and how is it handled?",
+ `<p>Two keys map to the same bucket. <b>Chaining</b> stores a list per bucket; <b>open addressing</b> probes for another free slot. A good hash function and resizing at a load-factor threshold keep operations O(1) on average.</p>`],
+["M","What is amortised O(1)? Why is list append amortised O(1)?",
+ `<p>The average cost per operation over a sequence of operations. A dynamic array occasionally doubles its capacity and copies n items (expensive), but those copies are spread over the n cheap appends before it, giving O(1) per append on average.</p>`],
+]},
+
+{id:"oop", title:"OOP & Design Principles", blurb:"Concepts and the low-level-design questions.", qa:[
+["E","Explain the four pillars of OOP with examples.",
+ `<ul><li><b>Encapsulation</b>: bundle data with the methods that guard it (a <code>BankAccount</code> exposes <code>deposit()</code>, not a raw balance).</li>
+ <li><b>Abstraction</b>: expose what, hide how (<code>payment.pay()</code> without caring if it is UPI or card).</li>
+ <li><b>Inheritance</b>: a subclass reuses and extends a parent.</li>
+ <li><b>Polymorphism</b>: the same call behaves differently per type (<code>shape.area()</code>).</li></ul>`],
+["M","Composition vs inheritance: which do you prefer?",
+ `<p>Prefer composition ("has-a") because inheritance couples a subclass tightly to its parent's internals and makes hierarchies rigid. Use inheritance for a true "is-a" relation with a stable base, and compose behaviours (a <code>Car</code> has an <code>Engine</code>) otherwise.</p>`],
+["M","Explain SOLID with one line each.",
+ `<ul><li><b>S</b>: a class has one reason to change.</li>
+ <li><b>O</b>: open for extension, closed for modification (add a new strategy class instead of editing an if-chain).</li>
+ <li><b>L</b>: subtypes must be usable wherever the base type is expected.</li>
+ <li><b>I</b>: many small interfaces beat one fat one.</li>
+ <li><b>D</b>: depend on abstractions, not concrete classes (inject the repository).</li></ul>`],
+["M","Abstract class vs interface?",
+ `<p>An abstract class can hold state and partial implementation and models a shared base ("is-a"); a class extends only one in most languages. An interface defines a contract only (a "can-do" capability), and a class can implement many. In Python, use <code>abc.ABC</code> with <code>@abstractmethod</code>, or <code>typing.Protocol</code> for structural typing.</p>`],
+["M","What is method overloading vs overriding? Does Python support overloading?",
+ `<p>Overriding: a subclass redefines a parent method (runtime polymorphism). Overloading: the same method name with different parameter lists (compile-time, e.g. Java). Python has no true overloading since the last definition wins; use default arguments, <code>*args</code>, or <code>functools.singledispatch</code>.</p>`],
+["M","Name common design patterns and where you have used or would use them.",
+ `<ul><li><b>Singleton</b>: one shared instance (a DB client created once per process).</li>
+ <li><b>Factory</b>: create objects without exposing the concrete class (pick a notification sender by channel).</li>
+ <li><b>Strategy</b>: swap algorithms at runtime (pricing rules, payment methods).</li>
+ <li><b>Observer</b>: subscribers react to events (the idea behind event-driven notifications).</li>
+ <li><b>Adapter</b>: wrap a third-party API behind your own interface (Shopify/Zoho integrations).</li></ul>`],
+["H","Design a parking lot (low-level design). How do you start?",
+ `<p>Clarify requirements first (vehicle types, floors, pricing, entry/exit). Then identify entities and relationships: <code>ParkingLot</code> has <code>Floor</code>s, a floor has <code>Spot</code>s (typed: compact, large, handicapped), a <code>Vehicle</code> gets a <code>Ticket</code>, and a <code>PricingStrategy</code> computes the fee at exit. Keep spot allocation behind an interface so you can swap "nearest spot" for another policy, and mention concurrency (two cars taking the same spot) and how you would persist state.</p>`],
+]},
+
+{id:"sql", title:"SQL & DBMS", blurb:"Queries, indexes, transactions: the relational fundamentals.", qa:[
+["E","Explain INNER, LEFT, RIGHT and FULL joins.",
+ `<p><b>INNER</b>: only matching rows. <b>LEFT</b>: all left rows plus matches, with NULLs where nothing matches. <b>RIGHT</b>: the mirror image. <b>FULL</b>: all rows from both sides. To find "customers who never ordered": <code>LEFT JOIN orders ... WHERE orders.id IS NULL</code>.</p>`],
+["M","Write a query for the second highest salary.",
+ `<pre><code>-- Handles "no second salary" by returning NULL
+SELECT (SELECT DISTINCT salary FROM employee
+        ORDER BY salary DESC LIMIT 1 OFFSET 1) AS second_highest;
+
+-- General Nth with window functions
+SELECT salary FROM (
+  SELECT salary, DENSE_RANK() OVER (ORDER BY salary DESC) r FROM employee
+) t WHERE r = 2 LIMIT 1;</code></pre>`],
+["M","WHERE vs HAVING? What is the order of execution?",
+ `<p><code>WHERE</code> filters rows before grouping; <code>HAVING</code> filters groups after aggregation. Logical order: <code>FROM/JOIN → WHERE → GROUP BY → HAVING → SELECT → DISTINCT → ORDER BY → LIMIT</code>. That is why you cannot use a SELECT alias in WHERE.</p>`],
+["M","How does an index work, and when does it not help?",
+ `<p>Most indexes are B-trees: sorted keys pointing to rows, giving O(log n) lookup and efficient range scans. Costs: extra storage and slower writes. An index will not be used (or does not help) when: the column is wrapped in a function (<code>WHERE LOWER(email)=...</code>), you use a leading wildcard (<code>LIKE '%abc'</code>), the column has very low selectivity (a boolean), or the query selects most of the table. For composite indexes, remember the <b>leftmost-prefix</b> rule.</p>`],
+["M","Clustered vs non-clustered index?",
+ `<p>A clustered index defines the physical order of the table's rows (in InnoDB, the primary key is the clustered index, so there is only one). A non-clustered (secondary) index is a separate structure whose leaves hold the key plus a pointer; in InnoDB it stores the primary key, so a lookup may need a second hop to the row unless the index <i>covers</i> the query.</p>`],
+["E","Explain ACID.",
+ `<ul><li><b>Atomicity</b>: all statements in a transaction happen or none do.</li>
+ <li><b>Consistency</b>: a transaction moves the DB from one valid state to another (constraints hold).</li>
+ <li><b>Isolation</b>: concurrent transactions do not see each other's partial work.</li>
+ <li><b>Durability</b>: committed data survives a crash (write-ahead log).</li></ul>
+ <p>Example: transferring money must debit and credit together, or not at all.</p>`],
+["M","What are the isolation levels and the anomalies they prevent?",
+ `<table><tr><th>Level</th><th>Dirty read</th><th>Non-repeatable read</th><th>Phantom</th></tr>
+ <tr><td>Read Uncommitted</td><td>possible</td><td>possible</td><td>possible</td></tr>
+ <tr><td>Read Committed</td><td>prevented</td><td>possible</td><td>possible</td></tr>
+ <tr><td>Repeatable Read</td><td>prevented</td><td>prevented</td><td>possible (InnoDB largely prevents it)</td></tr>
+ <tr><td>Serializable</td><td>prevented</td><td>prevented</td><td>prevented</td></tr></table>
+ <p>MySQL InnoDB defaults to Repeatable Read; PostgreSQL defaults to Read Committed.</p>`],
+["M","What is normalisation? When would you denormalise?",
+ `<p>Organising tables to remove redundancy and update anomalies: 1NF (atomic values), 2NF (no partial dependency on part of a composite key), 3NF (no transitive dependency; non-key columns depend on the key only). Denormalise deliberately for read-heavy paths (reports, dashboards) where joins are too costly, accepting extra storage and the need to keep copies in sync.</p>`],
+["M","How do you diagnose a slow query?",
+ `<p>Run <code>EXPLAIN</code> (or <code>EXPLAIN ANALYZE</code>). Look for full table scans, a bad join order, filesort or temporary tables, and a large gap between estimated and actual rows. Then: add or reshape an index to match the filter and sort, select only needed columns, replace N+1 loops with a join or <code>IN</code>, and paginate with keyset instead of large <code>OFFSET</code>.</p>`],
+["M","What is the N+1 query problem?",
+ `<p>One query fetches N parent rows, then the code runs one more query per row (N extra queries). Fix it with a join, a batched <code>WHERE id IN (...)</code>, or the ORM's eager loading (<code>select_related</code> / <code>prefetch_related</code> in Django, <code>populate</code> or <code>$lookup</code> in Mongo).</p>`],
+["M","DELETE vs TRUNCATE vs DROP?",
+ `<p><code>DELETE</code> removes rows (can filter, fires triggers, logged, rollback-able). <code>TRUNCATE</code> empties the whole table quickly and resets auto-increment (DDL; usually not row-logged). <code>DROP</code> removes the table itself.</p>`],
+["H","What is a deadlock and how do you avoid it?",
+ `<p>Two transactions each hold a lock the other needs and wait forever; the DB detects it and aborts one. Avoid by acquiring locks in a consistent order, keeping transactions short, and retrying aborted ones. Application-level retry on a deadlock error is expected.</p>`],
+]},
+
+{id:"mongo", title:"MongoDB & NoSQL", blurb:"Modelling, indexing and aggregation, as used at Sciative and Mesdo.", qa:[
+["E","When would you choose MongoDB over a relational database?",
+ `<p>Flexible or evolving schemas, document-shaped data that is read together (a feed post with its metadata), and easy horizontal scaling via sharding. Prefer SQL when you need multi-table transactions, strict relationships, and complex ad hoc joins. Many systems use both, as in our stack (MySQL on RDS and MongoDB).</p>`],
+["M","Embedding vs referencing?",
+ `<p><b>Embed</b> when the child data is read with the parent, is bounded in size, and is owned by it (an address inside a user). <b>Reference</b> when the data is shared, large, or unbounded (comments on a popular post), because a document is limited to 16 MB and unbounded arrays hurt. The rule: model data around your queries.</p>`],
+["M","How do you design compound indexes? What is the ESR rule?",
+ `<p>Order index fields <b>E</b>quality, then <b>S</b>ort, then <b>R</b>ange. For <code>find({team:X, date:{$gte:..}}).sort({date:1})</code> the index <code>{team:1, date:1}</code> lets Mongo jump to one team and read dates in order. Check with <code>explain("executionStats")</code>: you want <code>IXSCAN</code> and <code>totalDocsExamined</code> close to <code>nReturned</code>, not <code>COLLSCAN</code>.</p>`],
+["M","Offset vs cursor pagination?",
+ `<p><code>skip(n)</code> still walks the first n entries, so it gets slower deeper in; results can also shift while paging. <b>Cursor (keyset)</b> pagination filters from the last seen value: <code>find({_id: {$lt: lastId}}).sort({_id:-1}).limit(20)</code>. It is stable and uses the index, so each page costs the same.</p>`],
+["M","What does <code>.lean()</code> and field projection do in Mongoose?",
+ `<p>Projection (<code>.select('name email')</code>) returns only the listed fields, shrinking payloads and network time. <code>.lean()</code> returns plain JS objects instead of full Mongoose documents (no getters, change tracking or methods), which cuts memory and CPU on read-heavy endpoints.</p>`],
+["M","How does the aggregation pipeline work?",
+ `<p>Documents flow through stages such as <code>$match → $group → $sort → $project → $lookup</code>. Put <code>$match</code> (and <code>$sort</code>) first so indexes are used and fewer documents flow downstream. Doing aggregation inside the database avoids transferring raw data to the application.</p>
+<pre><code>db.events.aggregate([
+  {$match: {tenant: "t1", ts: {$gte: start}}},
+  {$group: {_id: {$dateTrunc: {date: "$ts", unit: "week"}}, n: {$sum: 1}}},
+  {$sort: {_id: 1}}
+])</code></pre>`],
+["H","Explain replication and sharding in MongoDB.",
+ `<p>A <b>replica set</b> is one primary plus secondaries that copy its oplog; if the primary fails, an election picks a new one (high availability, optional read scaling). <b>Sharding</b> splits a collection across shards by a <b>shard key</b> to scale writes and storage. A poor key (monotonically increasing, such as a timestamp) creates a hot shard; a hashed or high-cardinality key distributes load.</p>`],
+["M","CAP theorem?",
+ `<p>During a network partition a distributed store must choose between <b>consistency</b> (every read sees the latest write) and <b>availability</b> (every request gets a response). Partition tolerance is not optional. MongoDB defaults towards consistency (reads and writes go to the primary); Cassandra-style stores lean towards availability.</p>`],
+]},
+
+{id:"redis", title:"Redis & Caching", blurb:"Used for caching and seat-allocation sync at Sciative.", qa:[
+["E","What is Redis and why is it fast?",
+ `<p>An in-memory data-structure store. It is fast because data lives in RAM, operations are simple, it uses an efficient event loop with I/O multiplexing, and command execution is single-threaded, which avoids locking overhead.</p>`],
+["M","Which Redis data structures do you know and when do you use each?",
+ `<table><tr><th>Type</th><th>Use</th></tr>
+ <tr><td>String</td><td>Cached values, counters (<code>INCR</code>), simple locks</td></tr>
+ <tr><td>Hash</td><td>An object's fields (a session, a seat map for a tenant)</td></tr>
+ <tr><td>List</td><td>Simple queues, recent-items lists</td></tr>
+ <tr><td>Set</td><td>Unique members, tags, membership checks</td></tr>
+ <tr><td>Sorted set</td><td>Leaderboards, rate limiting, delayed jobs</td></tr></table>`],
+["M","Explain cache-aside, write-through and write-behind.",
+ `<ul><li><b>Cache-aside</b>: the app reads the cache, on a miss reads the DB and fills the cache. Writes update the DB and invalidate the cache. Most common.</li>
+ <li><b>Write-through</b>: writes go to cache and DB together; the cache is always fresh but writes are slower.</li>
+ <li><b>Write-behind</b>: writes hit the cache and are flushed to the DB asynchronously; fast, but data can be lost if the cache dies.</li></ul>`],
+["M","What is cache invalidation and why is it hard?",
+ `<p>Deciding when cached data is no longer valid. Options: TTLs (simple, bounded staleness), explicit invalidation on write (precise, but you must find every dependent key), and versioned keys. The danger is a race: a reader fetches an old value from the DB, a writer updates the DB and deletes the key, then the reader writes the old value into the cache. A short TTL is a safety net.</p>`],
+["M","What is a cache stampede and how do you prevent it?",
+ `<p>When a hot key expires, many requests miss at once and all hit the database. Prevent with a per-key lock so only one request rebuilds, serving stale data meanwhile, adding random jitter to TTLs, or refreshing popular keys before they expire.</p>`],
+["M","How do you keep Redis and MongoDB consistent?",
+ `<p>The two writes are not atomic. Make one store the source of truth (Mongo), update Redis after it, and run an <b>idempotent reconciliation</b> that rewrites any Redis keys that differ from Mongo. For stronger guarantees, use the outbox pattern or MongoDB change streams so a single consumer applies changes to Redis with retries, instead of a dual write in the request path. TTLs cap how long a stale value can live.</p>`],
+["M","RDB vs AOF persistence? What are eviction policies?",
+ `<p><b>RDB</b> takes periodic snapshots (compact, fast restart, may lose minutes of data). <b>AOF</b> logs every write (more durable, larger, slower restart). Eviction when memory is full: <code>allkeys-lru</code> evicts the least recently used of any key; <code>volatile-ttl</code> evicts keys with the nearest expiry; <code>noeviction</code> returns errors.</p>`],
+["H","How would you use Redis to prevent two users from taking the same seat?",
+ `<p>Make the check-and-set atomic: <code>SET seat:42 user:7 NX EX 300</code> succeeds for only one caller (NX = only if absent), with an expiry so abandoned holds free themselves. For multi-key logic, use a Lua script or <code>MULTI/EXEC</code>. Then confirm the booking in the source-of-truth database.</p>`],
+]},
+
+{id:"kafka", title:"Kafka & Messaging", blurb:"Event-driven design, queues, delivery guarantees.", qa:[
+["E","Why use a message queue at all?",
+ `<p>It decouples producers from consumers, absorbs traffic spikes (back-pressure), lets work be retried, and allows consumers to scale independently. The cost is eventual consistency and more moving parts to monitor.</p>`],
+["M","Explain topic, partition, offset and consumer group.",
+ `<p>A <b>topic</b> is a named log. It is split into <b>partitions</b>, each an ordered, append-only sequence where every record has an <b>offset</b>. A <b>consumer group</b> shares a topic: each partition is read by exactly one consumer in the group, so parallelism is capped by the partition count. Different groups each get all the messages.</p>`],
+["M","How does Kafka guarantee ordering?",
+ `<p>Only <b>within a partition</b>. Records with the same key go to the same partition, so choosing a key such as <code>user_id</code> keeps one user's events in order. There is no global ordering across partitions.</p>`],
+["M","At-most-once, at-least-once, exactly-once?",
+ `<ul><li><b>At-most-once</b>: commit the offset before processing; a crash loses the message.</li>
+ <li><b>At-least-once</b>: process first, commit after; a crash causes reprocessing, so duplicates are possible. The usual default.</li>
+ <li><b>Exactly-once</b>: transactional/idempotent producers within Kafka; end-to-end you normally get "at-least-once plus an idempotent consumer".</li></ul>`],
+["M","How do you make a consumer idempotent?",
+ `<p>Give every message a unique ID and record processed IDs (a unique DB constraint, or Redis <code>SET NX</code> with a TTL) before applying side effects; or make the operation naturally idempotent (an upsert, "set status = X" rather than "increment").</p>`],
+["M","What happens when a consumer keeps failing on one message?",
+ `<p>It would block the partition (a "poison pill"). Retry with backoff, then route the message to a <b>retry topic</b> and finally a <b>dead-letter topic</b> for inspection, and alert on its depth, so healthy messages keep flowing.</p>`],
+["M","Kafka vs RabbitMQ?",
+ `<p>Kafka is a distributed, durable log: high throughput, retained messages that can be replayed, consumers track their own offsets. RabbitMQ is a broker with flexible routing (exchanges) where messages are removed once acknowledged, suited to task queues and complex routing. Choose Kafka for event streams and replay; RabbitMQ (or SQS) for simple job queues.</p>`],
+["M","What is consumer lag and why monitor it?",
+ `<p>The gap between the latest offset in a partition and the consumer group's committed offset. Growing lag means consumers cannot keep up (slow processing, too few consumers, or a stuck partition); it is the key health metric for a pipeline.</p>`],
+]},
+
+{id:"node", title:"Node.js & Express", blurb:"Runtime behaviour and API building from the Mesdo internship.", qa:[
+["M","Explain the Node.js event loop.",
+ `<p>Node runs your JavaScript on a single thread. Blocking I/O is delegated to the OS or libuv's thread pool, and when it finishes, its callback is queued for the loop. Phases include timers, pending callbacks, poll (I/O), check (<code>setImmediate</code>) and close. Between phases, <code>process.nextTick</code> and Promise microtasks run first. It excels at I/O concurrency, but a CPU-heavy synchronous task blocks every request.</p>`],
+["M","What happens if you run a CPU-heavy loop in an Express handler?",
+ `<p>The event loop is blocked, so every other request waits. Fix: move the work to a <code>worker_thread</code> or a child process, a job queue with a separate worker service, or break it into chunks that yield with <code>setImmediate</code>.</p>`],
+["E","What is middleware in Express?",
+ `<p>A function <code>(req, res, next)</code> that runs in order for matching requests. It can modify the request or response, end the cycle, or call <code>next()</code> to pass on. Examples: logging, body parsing, auth, rate limiting. Error-handling middleware has four arguments <code>(err, req, res, next)</code> and goes last.</p>
+<pre><code>const requireRole = (...roles) => (req, res, next) =>
+  roles.includes(req.user?.role) ? next() : res.status(403).json({error: "Forbidden"});
+
+app.delete("/employees/:id", auth, requireRole("SUPER_ADMIN","HR"), handler);</code></pre>`],
+["M","Callbacks, Promises, async/await?",
+ `<p>All handle asynchronous results. Callbacks nest into "callback hell" and make error handling awkward; Promises chain and centralise errors with <code>.catch</code>; <code>async/await</code> is syntax over Promises that reads like synchronous code. In Express 4, an async handler that throws will not reach the error middleware unless you catch and call <code>next(err)</code> (Express 5 handles rejected promises).</p>`],
+["M","How does Socket.IO differ from raw WebSockets? How did you reduce its memory use?",
+ `<p>Socket.IO adds rooms, namespaces, automatic reconnection, heartbeats, acknowledgements and fallbacks on top of WebSockets. Memory grows when per-connection state or event listeners are never cleaned up. Fixes: remove listeners and delete entries from user→socket maps in the <code>disconnect</code> handler, avoid creating closures per event, and keep per-socket state small. Verify with <code>process.memoryUsage()</code> or heap snapshots under a connection load test.</p>`],
+["H","How do you scale Socket.IO across multiple servers?",
+ `<p>A user connected to server A cannot receive an emit from server B by default. Use the <b>Redis adapter</b> (pub/sub) so emits are broadcast across instances, and enable sticky sessions at the load balancer if long-polling fallback is allowed.</p>`],
+["M","How would you implement cursor pagination for a feed?",
+ `<pre><code>app.get("/feed", async (req, res) => {
+  const limit = Math.min(Number(req.query.limit) || 20, 50);
+  const q = req.query.cursor ? { _id: { $lt: req.query.cursor } } : {};
+  const items = await Post.find(q).sort({ _id: -1 }).limit(limit + 1).lean();
+  const hasMore = items.length > limit;
+  if (hasMore) items.pop();
+  res.json({ items, nextCursor: hasMore ? items.at(-1)._id : null });
+});</code></pre>
+ <p>Fetching <code>limit+1</code> tells you whether another page exists without a count query.</p>`],
+["M","How do you handle errors centrally in Express?",
+ `<p>Throw or forward errors with <code>next(err)</code> and add one final error middleware that maps known error types to status codes, returns a consistent JSON shape, logs details, and never leaks stack traces in production.</p>`],
+]},
+
+{id:"django", title:"Django, DRF & FastAPI", blurb:"From Sciative and the XIRCLS internship.", qa:[
+["M","What happens in Django from request to response?",
+ `<p>The WSGI/ASGI server passes the request through middleware (top to bottom), the URL resolver matches a view, the view runs (touching models and the ORM), the response travels back through middleware (bottom to top), and the server returns it.</p>`],
+["M","<code>select_related</code> vs <code>prefetch_related</code>?",
+ `<p><code>select_related</code> performs a SQL JOIN and suits forward ForeignKey / OneToOne (single query). <code>prefetch_related</code> runs a separate query for the related objects and joins them in Python, which suits ManyToMany and reverse foreign keys. Both prevent N+1 queries.</p>`],
+["M","Are Django QuerySets lazy? Why does it matter?",
+ `<p>Yes: building a QuerySet does not hit the database; evaluation happens on iteration, slicing with a step, <code>len()</code>, <code>list()</code>, <code>bool()</code> and similar. Evaluated results are cached on the QuerySet object, so reusing the same object avoids a second query, while re-building the QuerySet runs another. Use <code>.exists()</code> and <code>.count()</code> rather than evaluating just to check.</p>`],
+["M","Serializer vs ModelSerializer in DRF? How do you add validation?",
+ `<p><code>Serializer</code> declares fields by hand; <code>ModelSerializer</code> generates fields and default <code>create/update</code> from a model. Validate with <code>validate_&lt;field&gt;(self, value)</code> for one field or <code>validate(self, attrs)</code> for cross-field rules, raising <code>serializers.ValidationError</code>.</p>`],
+["M","APIView vs GenericAPIView vs ViewSet?",
+ `<p><code>APIView</code>: you write each HTTP method. <code>GenericAPIView</code> + mixins: queryset, serializer and pagination are wired in. <code>ViewSet</code> with a <code>Router</code>: groups list/create/retrieve/update/delete under one class and auto-generates URLs. Use ViewSets for standard CRUD and APIView for custom endpoints.</p>`],
+["H","How do you handle a Shopify order webhook safely?",
+ `<ol><li>Verify the <code>X-Shopify-Hmac-Sha256</code> header: HMAC-SHA256 of the <b>raw body</b> with your secret, compared with <code>hmac.compare_digest</code> (constant time).</li>
+ <li>Store the event keyed by order/webhook ID with a unique constraint so retries are ignored (idempotency).</li>
+ <li>Return <code>200</code> quickly; do the heavy work in a background task or queue.</li>
+ <li>Log failures and reprocess later.</li></ol>`],
+["M","Why FastAPI, and how does it differ from Django?",
+ `<p>FastAPI is async-first and built on type hints: Pydantic validates requests and responses, and it generates OpenAPI docs automatically, with very good performance for I/O-bound APIs. Django is batteries-included (ORM, admin, auth, migrations) and ideal for full applications. Pick FastAPI for lean services/microservices and Django when you want the ecosystem.</p>`],
+["M","How do you call a rate-limited third-party API reliably?",
+ `<p>Respect <code>429</code> and <code>Retry-After</code>, retry transient errors (5xx, timeouts) with exponential backoff and jitter, cap attempts, set timeouts on every call, and use idempotency keys for non-idempotent requests.</p>`],
+["M","Explain the OAuth 2.0 authorization code flow (Zoho CRM).",
+ `<ol><li>The app redirects the user to the provider with <code>client_id</code>, scopes and a <code>state</code> value.</li>
+ <li>The user logs in and consents; the provider redirects back with a one-time <code>code</code> (check <code>state</code>).</li>
+ <li>The server exchanges the code plus its client secret for an <b>access token</b> and a <b>refresh token</b>.</li>
+ <li>API calls use the short-lived access token; when it expires, the refresh token gets a new one. Store tokens encrypted, server-side.</li></ol>`],
+]},
+
+{id:"api", title:"REST APIs, Auth & Security", blurb:"Design conventions and the security questions tied to RV Foods and Eyojana.", qa:[
+["E","What makes an API RESTful? Which HTTP methods are idempotent?",
+ `<p>Resources identified by URLs, standard HTTP methods, stateless requests, and meaningful status codes. <code>GET</code>, <code>PUT</code>, <code>DELETE</code> are idempotent (repeating gives the same server state); <code>POST</code> is not, and <code>PATCH</code> usually is not guaranteed to be.</p>`],
+["E","Which status codes do you use most?",
+ `<p><code>200</code> OK, <code>201</code> created, <code>202</code> accepted (async), <code>204</code> no content, <code>400</code> bad input, <code>401</code> unauthenticated, <code>403</code> forbidden, <code>404</code> not found, <code>409</code> conflict, <code>422</code> validation error, <code>429</code> too many requests, <code>500</code> server error, <code>503</code> unavailable.</p>`],
+["M","How does JWT authentication work? Where do you store the token?",
+ `<p>A JWT is <code>header.payload.signature</code>; the server signs the claims (user id, role, expiry) with a secret, and on later requests verifies the signature without a session lookup. Do not put secrets in the payload (it is only base64-encoded). Storage: <b>httpOnly + Secure + SameSite cookie</b> protects against XSS token theft but needs CSRF defences; <b>localStorage</b> is easy but readable by any injected script. Use short-lived access tokens plus a refresh token, and since JWTs are stateless, revoke by short expiry or a deny-list.</p>`],
+["M","Why bcrypt instead of SHA-256 for passwords?",
+ `<p>SHA-256 is designed to be fast, so attackers can try billions of guesses per second. bcrypt (like Argon2 and scrypt) is deliberately slow with a tunable cost factor and a built-in per-password salt, which defeats rainbow tables and makes brute force expensive. Hashing is one-way; encryption is reversible.</p>`],
+["M","Authentication vs authorization? How do you implement RBAC?",
+ `<p>Authentication is who you are; authorization is what you are allowed to do. RBAC: assign users roles (Super Admin, HR, Analyst), map roles to permissions, and enforce on the <b>server</b> in middleware on each route, never only in the UI. Take the role from the verified token or DB, never from client input.</p>`],
+["M","What are XSS, CSRF and SQL/NoSQL injection, and how do you prevent them?",
+ `<ul><li><b>XSS</b>: attacker script runs in your page. Escape output, use framework templating, set a CSP, use httpOnly cookies.</li>
+ <li><b>CSRF</b>: another site makes the browser send an authenticated request. SameSite cookies, CSRF tokens.</li>
+ <li><b>SQL injection</b>: untrusted input becomes SQL. Use parameterised queries/ORMs.</li>
+ <li><b>NoSQL injection</b>: <code>{"$gt": ""}</code> as a password. Validate types (Zod/Joi), never pass raw request objects into queries.</li></ul>`],
+["M","What is CORS?",
+ `<p>A browser rule that blocks a page from reading responses of another origin unless that server opts in with <code>Access-Control-Allow-Origin</code> headers. Non-simple requests trigger a <b>preflight</b> <code>OPTIONS</code> request first. It protects users, not your server; non-browser clients ignore it.</p>`],
+["M","How do you secure file uploads (Multer)?",
+ `<p>Limit size and number, allow-list MIME types and verify the actual content (magic bytes) rather than the filename, rename files, store outside the web root or in object storage, serve private documents via short-lived signed URLs, and scan for malware where needed.</p>`],
+["M","How do you implement rate limiting?",
+ `<p>Algorithms: fixed window (simple, but bursts at window edges), sliding window, token bucket (allows controlled bursts). Key by IP and/or user id; store counters in Redis when running multiple instances; return <code>429</code> with <code>Retry-After</code>. Stricter limits on login and OTP endpoints.</p>`],
+]},
+
+{id:"react", title:"React & TypeScript", blurb:"Frontend fundamentals from RV Foods and the Service Worker work.", qa:[
+["M","What triggers a re-render in React?",
+ `<p>A component re-renders when its state changes, its props change, a context it consumes changes, or its parent re-renders (children re-render by default). <code>React.memo</code>, <code>useMemo</code> and <code>useCallback</code> help avoid needless work, but measure before optimising.</p>`],
+["M","Why do list items need stable <code>key</code>s?",
+ `<p>Keys let React's reconciliation match old and new elements. Using the array index breaks identity when items are reordered, inserted or removed, causing wrong state to stick to the wrong item. Use a stable unique id.</p>`],
+["M","Explain <code>useEffect</code> and its dependency array pitfalls.",
+ `<p>It runs side effects after render, and re-runs when a dependency changes. An empty array runs once on mount. Pitfalls: stale closures from missing dependencies, infinite loops when an object/function dependency is re-created each render, and forgetting cleanup (return a function to remove listeners or cancel requests).</p>`],
+["M","<code>useMemo</code> vs <code>useCallback</code>?",
+ `<p><code>useMemo</code> caches a computed value; <code>useCallback</code> caches a function reference. They matter mainly when passing values to memoised children or as effect dependencies, not as a default everywhere.</p>`],
+["M","Why Zustand rather than Redux or Context?",
+ `<p>Zustand needs very little boilerplate: a store is a hook, and components subscribe to <b>slices</b> with selectors so only those re-render. Context re-renders every consumer on any change; Redux adds structure that is valuable in large teams but heavy for a small app like a cart and filters.</p>`],
+["M","Why use Zod when you already have TypeScript?",
+ `<p>TypeScript types vanish at runtime, so they cannot validate data coming from users or APIs. Zod validates at runtime and <code>z.infer</code> derives the TS type from the same schema, keeping one source of truth, and the schema can be shared between frontend and backend.</p>`],
+["M","<code>interface</code> vs <code>type</code>; <code>unknown</code> vs <code>any</code>?",
+ `<p>Both describe object shapes; <code>interface</code> can be extended and merged, while <code>type</code> also handles unions, intersections and mapped types. <code>any</code> turns off type checking; <code>unknown</code> is the safe version: you must narrow it before use.</p>`],
+["M","What is a Service Worker and how does web push use it?",
+ `<p>A script the browser runs in the background, separate from the page, with a lifecycle of install → activate → running. It can intercept fetches and receive <b>push events</b> even when the tab is closed. For FCM web push: the page asks permission and subscribes (with VAPID keys) to get a token, the server sends via FCM, and the Service Worker's <code>push</code> handler calls <code>showNotification</code>; <code>notificationclick</code> opens the app.</p>`],
+["M","How do you improve a React app's performance?",
+ `<p>Code-split routes with <code>React.lazy</code>, lazy-load and size images, virtualise long lists, avoid unnecessary re-renders (selectors, memoisation), keep bundles small, and check Lighthouse and the React Profiler.</p>`],
+]},
+
+{id:"system", title:"System Design & Scalability", blurb:"Fundamentals and a repeatable approach for a Jr-level design round.", qa:[
+["M","What framework do you follow in a system design interview?",
+ `<ol><li><b>Clarify</b> functional requirements and scale (users, QPS, data size, latency).</li>
+ <li><b>Estimate</b> back-of-envelope numbers (QPS, storage per day).</li>
+ <li><b>API</b> and <b>data model</b>.</li>
+ <li><b>High-level design</b>: clients, load balancer, services, DB, cache, queue.</li>
+ <li><b>Deep dive</b> on one or two bottlenecks.</li>
+ <li><b>Failure handling</b>, monitoring, and trade-offs.</li></ol>
+ <div class="tip">Say your assumptions out loud and state the trade-offs. The reasoning matters more than the "right" architecture.</div>`],
+["M","Horizontal vs vertical scaling?",
+ `<p>Vertical: a bigger machine (simple, but with a ceiling and a single point of failure). Horizontal: more machines behind a load balancer (needs stateless services, with sessions and files moved out to shared stores like Redis or object storage).</p>`],
+["M","Load balancing: algorithms and layers?",
+ `<p>Round robin, least connections, weighted, IP-hash/consistent hashing for stickiness. L4 balances at the TCP level (fast); L7 understands HTTP (route by path/header, terminate TLS). Health checks remove unhealthy nodes.</p>`],
+["M","Design a URL shortener (sketch).",
+ `<p><b>API</b>: <code>POST /shorten {url}</code> → short code; <code>GET /{code}</code> → 301/302 redirect. <b>Code</b>: base62 of an auto-increment ID or a counter/ID service (avoids collisions; hashing needs collision handling). <b>Storage</b>: key-value store, <code>code → url, created, expiry</code>. <b>Read-heavy</b>, so cache hot codes in Redis and use a CDN. <b>Scale</b>: shard by code, replicate reads. Add rate limiting and analytics asynchronously via a queue.</p>`],
+["M","Design a notification service (the one from your experience).",
+ `<p>API accepts a notification (returns <code>202</code>), validates and applies user preferences, writes it, and publishes to a Kafka topic keyed by user. Sender workers consume, look up device tokens (cached in Redis), and send through FCM. Handle permanent token errors by deactivating the device; retry transient errors with backoff via a retry topic, then a dead-letter topic. Deduplicate with an idempotency key. Use separate high-priority lanes for critical messages. Monitor consumer lag, success rate, and latency.</p>`],
+["M","Design a rate limiter.",
+ `<p>Choose an algorithm (token bucket is a good default) and a key (user/IP/API key). For multiple servers, keep counters in Redis with an atomic script (<code>INCR</code> + <code>EXPIRE</code>, or a Lua token-bucket). Return <code>429</code> + <code>Retry-After</code>. Decide fail-open vs fail-closed if Redis is down.</p>`],
+["M","What is a CDN and when do you use one?",
+ `<p>A network of edge servers that cache static (and some dynamic) content near users, cutting latency and origin load. Use it for images, JS/CSS and downloads; control freshness with <code>Cache-Control</code> headers and cache-busting file names.</p>`],
+["M","What is eventual consistency?",
+ `<p>If no new updates arrive, all replicas eventually converge to the same value, but reads may be stale in the meantime. It trades immediate consistency for availability and speed. Acceptable for feeds, counters and caches; not for account balances.</p>`],
+["H","What are the main reliability patterns you would apply?",
+ `<ul><li><b>Timeouts</b> on every remote call (never wait forever).</li>
+ <li><b>Retries</b> with backoff and jitter, only for idempotent operations.</li>
+ <li><b>Circuit breaker</b>: stop calling a failing dependency for a while.</li>
+ <li><b>Idempotency keys</b> so retries are safe.</li>
+ <li><b>Graceful degradation</b>: serve stale cache or a reduced feature instead of failing.</li></ul>`],
+]},
+
+{id:"devops", title:"Docker, Git & CI/CD", blurb:"Eyojana's containers plus everyday engineering workflow.", qa:[
+["E","Image vs container?",
+ `<p>An image is a read-only, layered template (code + dependencies + config). A container is a running instance of an image with its own writable layer and isolated processes, filesystem and network.</p>`],
+["M","How do containers differ from VMs?",
+ `<p>VMs virtualise hardware and each run a full guest OS (heavy, slower to start). Containers share the host kernel and isolate processes with Linux <b>namespaces</b> (what a process sees) and <b>cgroups</b> (how much CPU/memory it can use), so they are lighter and start in seconds, with weaker isolation than a VM.</p>`],
+["M","How do you make a Dockerfile build faster and smaller?",
+ `<pre><code>FROM node:22-alpine AS build
+WORKDIR /app
+COPY package*.json ./        # copied first so the install layer is cached
+RUN npm ci
+COPY . .
+RUN npm run build
+
+FROM node:22-alpine           # multi-stage: final image has no build tools
+WORKDIR /app
+COPY --from=build /app/dist ./dist
+COPY package*.json ./
+RUN npm ci --omit=dev
+USER node
+CMD ["node","dist/server.js"]</code></pre>
+ <p>Also add a <code>.dockerignore</code> (<code>node_modules</code>, <code>.git</code>, <code>.env</code>) and never bake secrets into the image.</p>`],
+["M","What is docker-compose for?",
+ `<p>Defining and running a multi-container app from one YAML file: for example the API, MongoDB and Redis, with a shared network, environment variables, ports and named <b>volumes</b> so database data survives container restarts.</p>`],
+["E","Explain <code>git merge</code> vs <code>git rebase</code>.",
+ `<p><b>Merge</b> joins histories with a merge commit and preserves what happened. <b>Rebase</b> replays your commits on top of another branch for a linear history, but rewrites commits, so never rebase commits others have already pulled.</p>`],
+["M","How do you undo things in Git?",
+ `<ul><li>Unstage: <code>git restore --staged file</code>.</li>
+ <li>Discard working changes: <code>git restore file</code>.</li>
+ <li>Undo a pushed commit safely: <code>git revert &lt;sha&gt;</code> (new commit).</li>
+ <li>Move a local branch back: <code>git reset --soft/--mixed/--hard &lt;sha&gt;</code>.</li>
+ <li>Recover "lost" commits: <code>git reflog</code>.</li></ul>`],
+["M","What is CI/CD? What does a basic pipeline do?",
+ `<p>Continuous Integration runs automated checks on every push or PR; Continuous Delivery/Deployment ships passing builds automatically. A basic pipeline: checkout → install (cached) → lint → unit tests → build → (on main) deploy. Fast feedback and consistent builds are the benefits. In GitHub Actions this is a workflow YAML under <code>.github/workflows</code>.</p>`],
+]},
+
+{id:"os-net", title:"Operating Systems & Networking", blurb:"The CS-fundamentals round.", qa:[
+["E","Process vs thread?",
+ `<p>A process has its own memory space; a thread is a unit of execution within a process that shares its memory (and so needs synchronisation). Processes are isolated and heavier; threads are lighter, and share state, which makes races possible.</p>`],
+["M","What are the four conditions for deadlock?",
+ `<p>Mutual exclusion, hold and wait, no preemption, and circular wait. Break any one to prevent it, for example by acquiring locks in a fixed global order (breaks circular wait).</p>`],
+["M","What is a race condition and how do you prevent it?",
+ `<p>Behaviour that depends on the timing of concurrent operations on shared state (two threads incrementing the same counter lose an update). Prevent with locks/mutexes, atomic operations, immutable data, or by avoiding shared state (message passing).</p>`],
+["M","What is virtual memory and paging?",
+ `<p>Each process sees its own contiguous address space, which the OS maps to physical memory in fixed-size pages, with a page table (and TLB cache) doing the translation. Pages not in RAM can live on disk; touching one causes a page fault, and heavy swapping (thrashing) kills performance.</p>`],
+["M","What happens when you type a URL into the browser?",
+ `<ol><li>DNS resolves the hostname to an IP (browser/OS/resolver caches first).</li>
+ <li>TCP three-way handshake with the server.</li>
+ <li>TLS handshake (certificate check, key exchange) for HTTPS.</li>
+ <li>The browser sends the HTTP request; the server (via load balancer/app/DB) responds.</li>
+ <li>The browser parses HTML, fetches CSS/JS/images, builds the DOM and renders.</li></ol>`],
+["M","TCP vs UDP?",
+ `<p>TCP is connection-oriented, reliable, ordered, with congestion control (web, databases). UDP is connectionless, with no delivery or ordering guarantees but low latency (DNS, video calls, gaming).</p>`],
+["M","HTTP/1.1 vs HTTP/2? What does HTTPS give you?",
+ `<p>HTTP/2 multiplexes many requests over one connection, compresses headers, and allows server push, fixing head-of-line blocking at the HTTP layer. HTTPS (TLS) gives encryption, integrity and server authentication.</p>`],
+["E","What is DNS?",
+ `<p>The system that maps domain names to IP addresses through a hierarchy (root → TLD → authoritative servers), with caching governed by TTLs. Record types include A/AAAA (IP), CNAME (alias), MX (mail), TXT.</p>`],
+]},
+
+{id:"web3", title:"Blockchain & Solidity", blurb:"TrustForge, the hackathon-winning dApp.", qa:[
+["E","What is a smart contract and why is it immutable?",
+ `<p>Code deployed to a blockchain address that executes deterministically when called, with its state stored on-chain. Deployed bytecode cannot be edited, which gives trust (rules cannot be changed secretly) but means bugs persist; upgradeable proxy patterns exist for that reason.</p>`],
+["M","What is gas and why does it matter when writing Solidity?",
+ `<p>Gas measures computation and storage cost; callers pay for it. Storage writes are the most expensive operations, and unbounded loops over growing arrays can exceed the block gas limit, so prefer mappings, keep data off-chain when possible, and use <code>memory</code>/<code>calldata</code> for temporary data.</p>`],
+["H","What is a reentrancy attack and how do you prevent it?",
+ `<p>A malicious contract's fallback function calls back into your contract before your state is updated (the 2016 DAO hack). Prevent with <b>checks-effects-interactions</b> (update balances <i>before</i> sending ether) and a <code>nonReentrant</code> guard.</p>
+<pre><code>function withdraw() external {
+    uint amount = balances[msg.sender];
+    require(amount > 0);
+    balances[msg.sender] = 0;                 // effect first
+    (bool ok, ) = msg.sender.call{value: amount}("");  // interaction last
+    require(ok);
+}</code></pre>`],
+["M","How does DAO voting on interest rates work in your contract?",
+ `<p>Describe your actual implementation. A typical shape: members create a proposal (new rate), vote within a time window (one member, one vote, tracked in a <code>mapping(address =&gt; bool)</code>), and once the window ends and a quorum/majority is met, anyone can execute it to update the rate. Mention how you stopped double-voting and what you did about fake accounts (Sybil attacks).</p>`],
+["M","How does a frontend talk to a contract?",
+ `<p>Through a library like ethers.js: a <b>provider</b> reads chain data, a <b>signer</b> (the user's wallet such as MetaMask) signs transactions, and the contract's <b>ABI</b> + address define the callable functions. Reads (<code>view</code>) are free; writes are transactions that cost gas and need confirmation. Listen for <b>events</b> to update the UI.</p>`],
+["M","What are the downsides of putting an application on a blockchain?",
+ `<p>Cost per write, slow finality, public data (privacy), hard-to-fix bugs, and a harder user experience (wallets, gas). It is worth it when you need trust without a central party.</p>`],
+]},
+
+];
+
+// ---------- rendering ----------
+const main = document.getElementById("main");
+const toc = document.getElementById("toc");
+const LV = {E:"Easy", M:"Medium", H:"Hard"};
+let total = 0;
+
+TOPICS.forEach(t => {
+  const sec = document.createElement("section");
+  sec.id = t.id;
+  sec.innerHTML = `<h2>${t.title}</h2><p class="blurb">${t.blurb}</p>`;
+  t.qa.forEach(([lvl, q, a]) => {
+    total++;
+    const d = document.createElement("details");
+    d.innerHTML = `<summary>${q}<span class="lvl">${LV[lvl]}</span></summary><div class="ans">${a}</div>`;
+    sec.appendChild(d);
+  });
+  main.insertBefore(sec, document.getElementById("none"));
+  const a = document.createElement("a");
+  a.href = "#" + t.id;
+  a.dataset.id = t.id;
+  a.innerHTML = `${t.title}<span>${t.qa.length}</span>`;
+  toc.appendChild(a);
+});
+document.querySelector("nav p").textContent += ` · ${total} questions`;
+
+// ---------- search ----------
+const input = document.getElementById("q");
+input.addEventListener("input", () => {
+  const term = input.value.trim().toLowerCase();
+  let shown = 0;
+  document.querySelectorAll("main section").forEach(sec => {
+    let any = false;
+    sec.querySelectorAll("details").forEach(d => {
+      const hit = !term || d.textContent.toLowerCase().includes(term);
+      d.classList.toggle("hide", !hit);
+      if (hit) { any = true; shown++; if (term) d.open = true; }
+    });
+    sec.classList.toggle("hide", !any);
+  });
+  document.getElementById("none").style.display = shown ? "none" : "block";
+});
+
+// ---------- expand / collapse ----------
+const setAll = open => document.querySelectorAll("details:not(.hide)").forEach(d => d.open = open);
+document.getElementById("openAll").onclick = () => setAll(true);
+document.getElementById("closeAll").onclick = () => setAll(false);
+
+// ---------- highlight current section in the sidebar ----------
+const links = [...toc.querySelectorAll("a")];
+const io = new IntersectionObserver(entries => {
+  entries.forEach(e => {
+    if (e.isIntersecting) links.forEach(l => l.classList.toggle("on", l.dataset.id === e.target.id));
+  });
+}, {rootMargin: "-10% 0px -80% 0px"});
+document.querySelectorAll("main section").forEach(s => io.observe(s));
+</script>
+</body>
+</html>
