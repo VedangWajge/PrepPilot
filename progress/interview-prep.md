@@ -12,7 +12,7 @@ Last updated: 2026-12-14
 - [x] Sample mock interview transcript written (`transcripts/`)
 - [x] Web3 Q&A expanded from 6 to 22 questions (`technical_qa.html#web3`)
 - [x] Software-topic prep written (`topics/`, 11 sections x 20 topics)
-- [ ] Study pages built (`topics.html`, `prep.html`)
+- [x] Study pages built (`topics.html`, `prep.html`)
 
 ## Current focus: Web3 / Blockchain and Solidity
 - [ ] Read all 22 questions (Solidity basics: storage/memory/calldata, view/pure, events, overflow)

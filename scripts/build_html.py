@@ -63,7 +63,7 @@ def questions(cell: str) -> str:
 def topic_card(key: str, header: list[str], cells: list[str]) -> str:
     number, name = cells[0], cells[1]
     blocks = []
-    for label, value in zip(header[2:], cells[2:]):
+    for label, value in zip(header[2:], cells[2:], strict=True):
         body = questions(value) if "question" in label.lower() else f"<p>{inline(value)}</p>"
         blocks.append(f'<div class="blk"><h4>{html.escape(label)}</h4>{body}</div>')
     return (
@@ -89,8 +89,8 @@ def render_block(lines: list[str], tab_id: str, *, skip_index_table: bool = Fals
                 i += 1
             header = split_row(table[0])
             rows = [r for r in table[2:]]
-            if skip_index_table and any(h.lower() == "file" for h in header):
-                continue
+            if skip_index_table and any(".md)" in r for r in rows):
+                continue  # index of section files: the tabs replace it
             if len(table) > 2 and ROW.match(table[2]):
                 cards = []
                 for r in rows:
