@@ -22,7 +22,10 @@ Status: Question bank written. Currently preparing Module 1 (Sciative audit repo
 <!-- progress:interview-prep:end -->
 
 <!-- progress:job-automation:start -->
-_Waiting for the first update._
+**Job application automation**: 1/9 tasks (11%)  
+`██░░░░░░░░░░░░░░░░░░`  
+Status: Structure only. The plan is written (`docs/PLAN-prep-app-and-job-tracker.md`); no code yet.  
+[Open tracker](progress/job-automation.md)
 <!-- progress:job-automation:end -->
 
 ---
