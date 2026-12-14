@@ -52,7 +52,8 @@ Status: Structure only. The plan is written (`docs/PLAN-prep-app-and-job-tracker
 | Capability | Where | Description |
 |---|---|---|
 | **Technical Q&A bank** | [technical_qa.html](technical_qa.html) | One self-contained page, 15 technical topics (Python, DSA, SQL, Redis, Kafka, system design, ...), about 120 questions with answers, difficulty tags, search, expand/collapse |
-| **Resume-driven prep** | [prep/](prep/README.md) | The 10 resume sections an interviewer is most likely to probe, 20 topics each with expected questions, plus a 14-day study plan |
+| **Software-topic prep** | [topics/](topics/README.md), page: [topics.html](topics.html) | 11 pure software topics (Python, DSA, OOP, SQL, NoSQL, backend and security, system design, OS and networking, frontend, DevOps, blockchain), 20 topics each with must-know points and expected questions. Not tied to any resume. |
+| **Experience-based prep** | [prep/](prep/README.md), page: [prep.html](prep.html) | The 10 resume sections an interviewer is most likely to probe, 20 topics each with expected questions, plus a 14-day study plan |
 | **Agentic mock interview** | [interview_sim/](interview_sim/) | Two Claude agents run a scheduled Jr SDE interview end to end and save a transcript |
 | **Sample transcript** | [transcripts/](transcripts/2026-12-16-jr-sde-mock-interview.md) | A complete 7-round interview with the interviewer's scorecard |
 | **Automation** | [.github/](.github/workflows) | CI on every push and PR, and a manual workflow that runs a new interview and uploads the transcript |
@@ -180,10 +181,14 @@ PrepPilot/
 │   ├── personas.py             #   schedule + the two agent system prompts
 │   ├── simulator.py            #   Agent class, interview loop, transcript renderer
 │   └── __main__.py             #   CLI: python -m interview_sim
-├── prep/                       # resume-driven question bank (10 sections x 20 topics)
+├── topics/                     # software-topic bank (11 sections x 20 topics), no resume content
+│   ├── README.md               #   index
+│   └── 01-... to 11-...md
+├── prep/                       # experience-based bank (10 sections x 20 topics)
 │   ├── README.md               #   ranking, 14-day plan, behavioural questions
 │   └── 01-... to 10-...md
-├── technical_qa.html           # topic-wise Q&A, open directly in a browser
+├── topics.html  prep.html      # generated reading pages (tabs, search, tick-off); do not edit
+├── technical_qa.html           # topic-wise Q&A with answers, open directly in a browser
 ├── data/candidate_profile.md   # resume as text (no contact details)
 ├── transcripts/                # saved interviews
 ├── docs/PLAN-prep-app-and-job-tracker.md   # web app + job-tracker plan
@@ -191,11 +196,13 @@ PrepPilot/
 │   ├── interview-prep.md
 │   └── job-automation.md
 ├── scripts/progress.py         # counts ticked boxes and rewrites the README Progress block
+├── scripts/build_html.py       # builds topics.html and prep.html from the markdown banks
 ├── tests/                      # unit tests with a fake API client
 ├── .github/
 │   └── workflows/
 │       ├── ci.yml                      # lint + tests on push/PR
 │       ├── mock-interview.yml          # manual interview run
+│       ├── build-study-pages.yml       # rebuilds topics.html and prep.html from the markdown
 │       ├── track-interview-prep.yml    # updates README progress for interview prep
 │       └── track-job-automation.yml    # updates README progress for job automation
 ├── pyproject.toml  requirements.txt  requirements-dev.txt
@@ -245,8 +252,10 @@ python -m interview_sim --out transcripts/my-run.md
 The conversation prints live as it happens and is saved when it ends.
 
 ### Study from the question banks
-- Open [technical_qa.html](technical_qa.html) in any browser and search or browse by topic.
-- Follow [prep/README.md](prep/README.md) for the 14-day plan.
+- Open [topics.html](topics.html) in a browser: one tab per software topic, search, and a tick box per topic (saved in your browser).
+- Open [technical_qa.html](technical_qa.html) for written answers to common questions.
+- Open [prep.html](prep.html) for the experience-based sections, and see [prep/README.md](prep/README.md) for the 14-day plan.
+- To change content, edit the markdown in `topics/` or `prep/` and push; the *Build study pages* workflow regenerates the HTML.
 
 ### Use it for someone else
 Replace `data/candidate_profile.md` with another person's profile (text only, no contact details), and adjust `InterviewSchedule` in `personas.py`.
@@ -259,6 +268,7 @@ Replace `data/candidate_profile.md` with another person's profile (text only, no
 |---|---|---|
 | [`ci.yml`](.github/workflows/ci.yml) | Push to `main`, every PR | Installs dependencies, runs `ruff check`, runs `pytest` on Python 3.11 and 3.12. Makes no API calls. |
 | [`mock-interview.yml`](.github/workflows/mock-interview.yml) | Manual (**Actions → Run mock interview**) | Runs an interview with the chosen rounds and effort, then uploads the transcript as a build artifact. Needs the `ANTHROPIC_API_KEY` repository secret. |
+| [`build-study-pages.yml`](.github/workflows/build-study-pages.yml) | Push that changes `topics/`, `prep/` or the build script (or manual) | Runs `scripts/build_html.py` and commits the regenerated `topics.html` and `prep.html`. |
 | [`track-interview-prep.yml`](.github/workflows/track-interview-prep.yml) | Push that changes `progress/interview-prep.md` (or manual) | Recounts ticked tasks and commits the updated Progress block to the README. |
 | [`track-job-automation.yml`](.github/workflows/track-job-automation.yml) | Push that changes `progress/job-automation.md` (or manual) | Same, for the job-automation tracker. |
 

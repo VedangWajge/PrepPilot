@@ -1,92 +1,94 @@
 # Interview prep progress
 
-**Status:** Currently preparing Web3 / Blockchain and Solidity (`technical_qa.html#web3`, 22 questions). Studying the Q&A first, then TrustForge answers.
+**Status:** Currently preparing Web3 / Blockchain and Solidity (`topics/11`, answers in `technical_qa.html#web3`). Topic-based prep is the main track; experience-based prep comes later.
 
 Tick a box (`[x]`) and push. The *Track interview prep progress* workflow recounts the boxes and updates the Progress block in the README.
 
 Last updated: 2026-12-14
 
 ## Setup
-- [x] Resume-driven question bank written (`prep/`, 10 modules x 20 topics)
-- [x] Topic-wise technical Q&A written (`technical_qa.html`)
+- [x] Experience-based question bank written (`prep/`, 10 sections x 20 topics)
+- [x] Topic-wise technical Q&A with answers written (`technical_qa.html`)
 - [x] Sample mock interview transcript written (`transcripts/`)
 - [x] Web3 Q&A expanded from 6 to 22 questions (`technical_qa.html#web3`)
+- [x] Software-topic prep written (`topics/`, 11 sections x 20 topics)
+- [ ] Study pages built (`topics.html`, `prep.html`)
 
-## Current focus: Web3 / Blockchain and Solidity (`technical_qa.html#web3`)
+## Current focus: Web3 / Blockchain and Solidity
 - [ ] Read all 22 questions (Solidity basics: storage/memory/calldata, view/pure, events, overflow)
 - [ ] Security set: reentrancy, tx.origin, access control, front-running, Sybil attacks
 - [ ] Advanced set: proxies/upgradeability, gas optimisation, oracles, consensus/finality
-- [ ] Write my own TrustForge answer: contracts, voting flow, double-vote protection, real numbers
+- [ ] Write my own DAO/voting contract answer: voting flow, double-vote protection, real numbers
 - [ ] Write the reentrancy fix (checks-effects-interactions) from memory
 - [ ] Answer all 22 aloud without notes
 
-## Resume modules (each module: study, write your own answers, say them aloud)
-### Module 1: Sciative audit report optimisation (72% runtime cut)
+## Software topics (`topics/`, each: study, practise, say it aloud)
+### 1. Python
 - [ ] Study all 20 topics
-- [ ] Write my own answers with real numbers (per-phase timings, how I measured)
-- [ ] Answer the questions aloud without notes
-
-### Module 2: Sciative real-time notifications (FCM, Service Workers, Kafka)
-- [ ] Study all 20 topics
-- [ ] Write my own answers
+- [ ] Write or run code for each
 - [ ] Answer aloud
 
-### Module 3: Sciative multi-tenant reporting and Redis/MongoDB sync
+### 2. Data structures and algorithms
 - [ ] Study all 20 topics
-- [ ] Write my own answers
+- [ ] Solve 2 problems per pattern
 - [ ] Answer aloud
 
-### Module 4: Mesdo: Node/Express, Socket.IO, MongoDB indexing, RBAC
+### 3. OOP and design principles
 - [ ] Study all 20 topics
-- [ ] Write my own answers
+- [ ] Do 2 low-level design exercises
 - [ ] Answer aloud
 
-### Module 5: XIRCLS: Django/DRF, webhooks, OAuth integrations
+### 4. DBMS and SQL
 - [ ] Study all 20 topics
-- [ ] Write my own answers
+- [ ] Write the classic queries by hand
 - [ ] Answer aloud
 
-### Module 6: RV Foods: React/TypeScript full-stack project
+### 5. NoSQL: MongoDB and Redis
 - [ ] Study all 20 topics
-- [ ] Write my own answers
+- [ ] Write 3 aggregation pipelines
 - [ ] Answer aloud
 
-### Module 7: Eyojana, auth, API security, Docker
+### 6. Backend, APIs and security
 - [ ] Study all 20 topics
-- [ ] Write my own answers
+- [ ] Design one API and one auth flow on paper
 - [ ] Answer aloud
 
-### Module 8: TrustForge: Solidity dApp <- in progress (see Current focus above)
+### 7. System design and messaging
 - [ ] Study all 20 topics
-- [ ] Write my own answers
+- [ ] Do 3 designs out loud (URL shortener, chat, rate limiter)
 - [ ] Answer aloud
 
-### Module 9: DSA and OOP
+### 8. OS, networking and concurrency
 - [ ] Study all 20 topics
-- [ ] Solve the "write in 10 minutes" problems
+- [ ] Write a producer-consumer and a deadlock example
 - [ ] Answer aloud
 
-### Module 10: DBMS, SQL, system design fundamentals
+### 9. Frontend: JavaScript, React, TypeScript
 - [ ] Study all 20 topics
-- [ ] Write the 5 SQL queries by hand
-- [ ] Do one system design out loud
+- [ ] Write debounce, a closure counter and a small component
+- [ ] Answer aloud
 
-## Technical Q&A topics (`technical_qa.html`)
-- [ ] Python
-- [ ] Data structures and algorithms
-- [ ] OOP and design principles
-- [ ] SQL and DBMS
-- [ ] MongoDB and NoSQL
-- [ ] Redis and caching
-- [ ] Kafka and messaging
-- [ ] Node.js and Express
-- [ ] Django, DRF and FastAPI
-- [ ] REST APIs, auth and security
-- [ ] React and TypeScript
-- [ ] System design and scalability
-- [ ] Docker, Git and CI/CD
-- [ ] OS and networking
-- [ ] Blockchain and Solidity <- in progress (`#web3`)
+### 10. DevOps, Git, testing, cloud
+- [ ] Study all 20 topics
+- [ ] Write a Dockerfile and a CI workflow
+- [ ] Answer aloud
+
+### 11. Blockchain and smart contracts <- in progress
+- [ ] Study all 20 topics
+- [ ] Deploy a small contract to a testnet
+- [ ] Answer aloud
+
+## Later: experience-based prep (`prep/`, `prep.html`)
+- [ ] Section 1: Sciative audit report optimisation
+- [ ] Section 2: Sciative real-time notifications
+- [ ] Section 3: Sciative multi-tenant reporting and Redis/MongoDB sync
+- [ ] Section 4: Mesdo (Node/Express, Socket.IO)
+- [ ] Section 5: XIRCLS (Django/DRF, integrations)
+- [ ] Section 6: RV Foods
+- [ ] Section 7: Eyojana, auth, Docker
+- [ ] Section 8: TrustForge
+- [ ] Section 9: DSA and OOP
+- [ ] Section 10: DBMS and system design
 
 ## Mock interviews
 - [ ] Run the simulator once (`python -m interview_sim --max-rounds 3 --effort low`)
