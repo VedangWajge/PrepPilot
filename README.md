@@ -169,9 +169,9 @@ PrepPilot/
 ├── docs/PLAN-prep-app-and-job-tracker.md   # web app + job-tracker plan
 ├── tests/                      # unit tests with a fake API client
 ├── .github/
-│   ├── workflows/ci.yml                # lint + tests on push/PR
-│   ├── workflows/mock-interview.yml    # manual interview run
-│   └── dependabot.yml                  # dependency updates
+│   └── workflows/
+│       ├── ci.yml                      # lint + tests on push/PR
+│       └── mock-interview.yml          # manual interview run
 ├── pyproject.toml  requirements.txt  requirements-dev.txt
 └── .env.example
 ```
@@ -233,8 +233,6 @@ Replace `data/candidate_profile.md` with another person's profile (text only, no
 |---|---|---|
 | [`ci.yml`](.github/workflows/ci.yml) | Push to `main`, every PR | Installs dependencies, runs `ruff check`, runs `pytest` on Python 3.11 and 3.12. Makes no API calls. |
 | [`mock-interview.yml`](.github/workflows/mock-interview.yml) | Manual (**Actions → Run mock interview**) | Runs an interview with the chosen rounds and effort, then uploads the transcript as a build artifact. Needs the `ANTHROPIC_API_KEY` repository secret. |
-| [`dependabot.yml`](.github/dependabot.yml) | Weekly / monthly | Opens PRs for pip and Actions updates. |
-
 The manual workflow passes its inputs through environment variables rather than interpolating them into the shell script, to avoid script injection.
 
 ---
