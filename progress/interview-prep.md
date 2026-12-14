@@ -1,6 +1,6 @@
 # Interview prep progress
 
-**Status:** Question bank written. Currently preparing Module 1 (Sciative audit report optimisation).
+**Status:** Currently preparing Web3 / Blockchain and Solidity (`technical_qa.html#web3`, 22 questions). Studying the Q&A first, then TrustForge answers.
 
 Tick a box (`[x]`) and push. The *Track interview prep progress* workflow recounts the boxes and updates the Progress block in the README.
 
@@ -10,9 +10,18 @@ Last updated: 2026-12-14
 - [x] Resume-driven question bank written (`prep/`, 10 modules x 20 topics)
 - [x] Topic-wise technical Q&A written (`technical_qa.html`)
 - [x] Sample mock interview transcript written (`transcripts/`)
+- [x] Web3 Q&A expanded from 6 to 22 questions (`technical_qa.html#web3`)
+
+## Current focus: Web3 / Blockchain and Solidity (`technical_qa.html#web3`)
+- [ ] Read all 22 questions (Solidity basics: storage/memory/calldata, view/pure, events, overflow)
+- [ ] Security set: reentrancy, tx.origin, access control, front-running, Sybil attacks
+- [ ] Advanced set: proxies/upgradeability, gas optimisation, oracles, consensus/finality
+- [ ] Write my own TrustForge answer: contracts, voting flow, double-vote protection, real numbers
+- [ ] Write the reentrancy fix (checks-effects-interactions) from memory
+- [ ] Answer all 22 aloud without notes
 
 ## Resume modules (each module: study, write your own answers, say them aloud)
-### Module 1: Sciative audit report optimisation (72% runtime cut) <- in progress
+### Module 1: Sciative audit report optimisation (72% runtime cut)
 - [ ] Study all 20 topics
 - [ ] Write my own answers with real numbers (per-phase timings, how I measured)
 - [ ] Answer the questions aloud without notes
@@ -47,7 +56,7 @@ Last updated: 2026-12-14
 - [ ] Write my own answers
 - [ ] Answer aloud
 
-### Module 8: TrustForge: Solidity dApp
+### Module 8: TrustForge: Solidity dApp <- in progress (see Current focus above)
 - [ ] Study all 20 topics
 - [ ] Write my own answers
 - [ ] Answer aloud
@@ -77,7 +86,7 @@ Last updated: 2026-12-14
 - [ ] System design and scalability
 - [ ] Docker, Git and CI/CD
 - [ ] OS and networking
-- [ ] Blockchain and Solidity
+- [ ] Blockchain and Solidity <- in progress (`#web3`)
 
 ## Mock interviews
 - [ ] Run the simulator once (`python -m interview_sim --max-rounds 3 --effort low`)
