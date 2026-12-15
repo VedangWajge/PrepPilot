@@ -8,7 +8,7 @@ import logging
 from contextlib import asynccontextmanager
 
 from fastapi import APIRouter, FastAPI, Request
-from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -28,8 +28,12 @@ PLACEHOLDER_PAGE = """<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><title>PrepPilot</title>
 <meta name="preppilot-token" content="{token}"></head>
 <body><h1>PrepPilot backend</h1>
-<p>The backend is running. The app screens arrive in a later milestone.</p></body></html>
+<p>The backend is running, but the app isn't built yet. From job-tracker/frontend, run
+<code>npm ci</code> and <code>npm run build</code>, then reload this page.</p></body></html>
 """
+
+# The built page (frontend/dist/index.html) carries this placeholder in its token <meta> tag.
+TOKEN_PLACEHOLDER = "__PREPPILOT_TOKEN__"
 
 
 class SettingsUpdate(BaseModel):
@@ -78,7 +82,20 @@ def create_app(
     @app.get("/", response_class=HTMLResponse, include_in_schema=False)
     def index() -> HTMLResponse:
         # The one place the token is handed out. The Host and Origin checks have already run.
+        built = settings.frontend_dist / "index.html"
+        if built.is_file():
+            page = built.read_text(encoding="utf-8").replace(TOKEN_PLACEHOLDER, html.escape(token))
+            return HTMLResponse(page)
         return HTMLResponse(PLACEHOLDER_PAGE.format(token=html.escape(token)))
+
+    @app.get("/assets/{name:path}", include_in_schema=False)
+    def asset(name: str):
+        # Only files inside frontend/dist/assets. resolve() + is_relative_to() stops ../ tricks.
+        root = (settings.frontend_dist / "assets").resolve()
+        target = (root / name).resolve()
+        if not target.is_relative_to(root) or not target.is_file():
+            return problem(404, "Not found.")
+        return FileResponse(target)
 
     api = APIRouter(prefix="/api")
 

@@ -13,7 +13,8 @@ cd job-tracker/backend
 ..\..\.venv\Scripts\python.exe -m app
 ```
 
-Then open <http://127.0.0.1:8765/>. Tests and lint, from the repository root:
+Then open <http://127.0.0.1:8765/>. The page is the built frontend: build it first (see
+[`../frontend/README.md`](../frontend/README.md)); without a build the page says so. Tests and lint, from the repository root:
 
 ```
 .venv\Scripts\python.exe -m pytest job-tracker/backend -q

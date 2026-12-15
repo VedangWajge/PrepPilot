@@ -1,0 +1,52 @@
+/*
+  Design tokens: spec section 11.6 (temporary working standard, decision C8).
+  Light is the default. Dark follows the OS unless the user picked a theme (data-theme on <html>).
+  The dark values appear twice (OS setting and manual choice); tokens.test.ts checks they match.
+*/
+:root {
+  --bg: #f7f7f9;
+  --surface: #ffffff;
+  --text: #1d1d22;
+  --text-muted: #666666;
+  --border: #e2e2e8;
+  --accent: #3b5bdb;
+  --chart-bar: #257de0;
+  --status-warning: #be8303;
+  --status-serious: #ed6625;
+  --status-critical: #dc3c3d;
+  --status-good: #0aac23;
+  --font: system-ui, -apple-system, "Segoe UI", sans-serif;
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #14151a;
+    --surface: #1d1f27;
+    --text: #e8e8ec;
+    --text-muted: #9a9aa5;
+    --border: #2c2f3a;
+    --accent: #8ea2ff;
+    --chart-bar: #338ced;
+    --status-warning: #fbb315;
+    --status-serious: #f18a59;
+    --status-critical: #dc3c3d;
+    --status-good: #0aac23;
+    color-scheme: dark;
+  }
+}
+
+:root[data-theme="dark"] {
+  --bg: #14151a;
+  --surface: #1d1f27;
+  --text: #e8e8ec;
+  --text-muted: #9a9aa5;
+  --border: #2c2f3a;
+  --accent: #8ea2ff;
+  --chart-bar: #338ced;
+  --status-warning: #fbb315;
+  --status-serious: #f18a59;
+  --status-critical: #dc3c3d;
+  --status-good: #0aac23;
+  color-scheme: dark;
+}

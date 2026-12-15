@@ -56,7 +56,9 @@ CLIENT_JSON = {"installed": {"client_id": "fake-client-id", "client_secret": "fa
 
 @pytest.fixture
 def settings(tmp_path: Path) -> Settings:
-    return Settings(data_dir=tmp_path / "data", sync_interval_seconds=0)
+    # frontend_dist points at an empty folder, so no test depends on a local `npm run build`.
+    return Settings(data_dir=tmp_path / "data", sync_interval_seconds=0,
+                    frontend_dist=tmp_path / "no-frontend")
 
 
 @pytest.fixture

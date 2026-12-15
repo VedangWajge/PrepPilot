@@ -25,6 +25,7 @@ venv/
 *.sqlite*
 job-tracker/**/data/
 node_modules/
+job-tracker/frontend/dist/
 
 # Editors / OS
 .vscode/
