@@ -1,5 +1,5 @@
 # Intent: personal job-search tracker with grounded AI follow-ups
-Author: Vedang Wajge. Status: draft (2026-12-14).
+Author: Vedang Wajge. Status: draft, updated 2026-12-15 (Open questions 1, 2, 3 and 7 decided).
 Sources: `docs/requirements/final_talk.md` (requirements interview, the latest decision wins), `job-tracker/apps-script/Code.js` (the live Apps Script), `docs/PLAN-prep-app-and-job-tracker.md` (earlier plan, now superseded where it disagrees with this file).
 
 How to read this file: **Confirmed** means decided in the requirements interview. **Proposed** means suggested but not yet decided. **Recommendation** is the author's suggested default for an open question and is not a requirement until it is accepted. A coding agent must not turn Proposed or Recommendation items into features without that sign-off.
@@ -199,9 +199,18 @@ AI-based follow-up scheduling, custom statuses, a dedicated Networking Dashboard
 - Not every email can be parsed, so the app must handle partial records gracefully.
 - The extension is never a prerequisite.
 
-**AI provider and cost**
-- I am on a Claude Pro subscription and do **not** want to use the Claude API. A hosted server cannot use a subscription.
-- Phase 1 must therefore work without an API key (see Open question 1).
+**AI provider and cost (Confirmed 2026-12-15, Open question 1)**
+- **No mandatory paid AI API in Phase 1.** All external AI use stays under my control. The app never switches to a paid API by itself.
+- AI sits behind a **provider-independent interface**. Phase 1 has two providers: **Gemini free tier** (the default) and **Claude Pro manual hand-off** (the fallback). Claude API, Ollama or other models can be added later without redesigning the app.
+- Generation flow:
+  1. Gather context from the six approved sources and build a structured prompt.
+  2. Try an eligible Gemini free-tier model.
+  3. On success, show the result as an editable draft.
+  4. If the quota is exhausted, a rate limit applies or the service is down, offer the Claude Pro hand-off. I copy the prepared prompt into Claude, then paste the reply back.
+  5. The reply is shown as an editable draft. I review it, edit it and send it myself.
+- Quota and rate-limit errors are handled quietly. When the quota is exhausted the app does **not** retry repeatedly; it goes straight to the hand-off.
+- **Before anything leaves the app**, I see exactly which communication context will be sent to the external provider, and I can remove sensitive or irrelevant parts first.
+- Free-tier terms can allow the provider to use submitted content to improve its products; check Google's current terms before sending real recruiter conversations. This is the reason for the preview-and-exclude rule above.
 
 **Privacy and security**
 - Keep the repository private, and never commit secrets or tokens.
@@ -214,28 +223,22 @@ AI-based follow-up scheduling, custom statuses, a dedicated Networking Dashboard
 - The data model must still allow them later: contacts are separate from applications, and the links between them are stored on their own.
 
 ## Open questions
-Each question has the author's recommended answer. These need a decision before the coding agent starts the related work.
+Each question has the author's recommended answer. Open ones need a decision before the coding agent starts the related work.
 
-1. **Which AI provider for Phase 1, given no Claude API?**
-   *Recommendation:* build an AI-provider interface whose default is a **"prompt hand-off"**:
-   - The app builds the grounded prompt from the six sources.
-   - I paste it into Claude (Pro) and paste the reply back.
-   - The app then shows the draft for editing.
+**Decided on 2026-12-15:** questions 1, 2, 3 and 7. They are now requirements. The rest are still open.
 
-   An API adapter can be switched on later without changing any screens. This also keeps the AI from reading anything except what the app put in the prompt.
-2. **Database and source of truth.**
-   *Recommendation:*
-   - **SQLite** for Phase 1, kept behind an ORM so it can move to Postgres later.
-   - The app's database owns the new entities: contacts, application–contact links, communications, follow-up history, resumes and review flags.
-   - The **Sheet stays the source of truth for the application fields in columns B–P** until migration.
-   - Each row gets a **stable App ID** in a new column R, because row numbers and the formula column A are not stable.
-3. **Status mapping and the Apps Script status logic.** Accept the mapping table above? *Recommendation:*
-   - Yes.
-   - Update `RANK`, `ACTIVE` and `LOCKED` in `Code.js` to the 14 statuses: On Hold, Technical Interview and HR Interview are never moved by automation; Interview emails set Interview Scheduled.
+1. **AI provider for Phase 1.** **DECIDED:** a hybrid, provider-independent design. Gemini free tier is the default, and the Claude Pro manual hand-off is the fallback. The full rules are under Constraints > AI provider and cost.
+2. **Database and source of truth.** **DECIDED:** all three recommendations accepted.
+   - **SQLite with the SQLAlchemy ORM** for Phase 1, so it can move to Postgres later.
+   - **Hybrid source of truth:** the Sheet owns the existing application fields (columns B–P). SQLite owns the new entities: contacts, application–contact links, communications, follow-up history, resumes and review flags.
+   - A **stable UUID-based App ID** in new column R of the Sheet, because row numbers and the formula column A are not stable.
+3. **Status mapping and the Apps Script status logic.** **DECIDED:** accepted.
+   - The mapping table above is final.
+   - Update `RANK`, `ACTIVE` and `LOCKED` in `Code.js` to the 14 statuses. On Hold, Technical Interview and HR Interview are never moved by automation; Interview emails set Interview Scheduled.
    - Rename the existing Sheet values in a single, backed-up migration pass.
 4. **Authentication and deployment.**
    *Recommendation:*
-   - **Run locally** for Phase 1, with FastAPI and React on my laptop. This means no hosting cost and no public endpoint, and it pairs naturally with the prompt hand-off.
+   - **Run locally** for Phase 1, with FastAPI and React on my laptop. This means no hosting cost and no public endpoint, and it fits the manual-fallback AI design.
    - Google OAuth is used only for Sheets and Gmail access.
    - Hosting (Render) and single-user Google sign-in can come once Phase 1 is stable.
 5. **Kanban moves and allowed status changes.**
@@ -247,8 +250,7 @@ Each question has the author's recommended answer. These need a decision before 
    *Recommendation:*
    - In Phase 1, add an Apps Script `doGet` endpoint, protected by a shared secret, that returns recent thread text for a given company or contact email. It reuses the script's existing Gmail access.
    - Phase 2 can move this to the Gmail API in FastAPI.
-7. **How the app and the Apps Script avoid writing over each other.**
-   *Recommendation:*
+7. **How the app and the Apps Script avoid writing over each other.** **DECIDED:** accepted.
    - The app writes to the Sheet **only through an Apps Script `doPost` endpoint that takes the same `LockService` lock** as `dailyRun`, so the two never write at the same moment.
    - Every write carries the App ID and the value I last read. The endpoint rejects the write if the cell has changed since.
 8. **One duplicate rule for all sources.** The script uses company + source + date ± 3 days; the old plan used company + title + date ± 1 day + URL.
