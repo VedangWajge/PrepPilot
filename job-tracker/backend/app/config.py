@@ -9,7 +9,7 @@ from __future__ import annotations
 import os
 import sys
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 HOST = "127.0.0.1"
@@ -40,12 +40,18 @@ def inside_git_repo(path: Path) -> bool:
     return any((folder / ".git").exists() for folder in (resolved, *resolved.parents))
 
 
+def default_frontend_dist() -> Path:
+    """job-tracker/frontend/dist, where `npm run build` puts the built app."""
+    return Path(__file__).resolve().parents[2] / "frontend" / "dist"
+
+
 @dataclass(frozen=True)
 class Settings:
     data_dir: Path
     host: str = HOST
     port: int = PORT
     sync_interval_seconds: float = 600  # spec D6: every 10 minutes while the app is open; 0 = off
+    frontend_dist: Path = field(default_factory=default_frontend_dist)
 
     @classmethod
     def from_env(cls, env: Mapping[str, str] | None = None) -> Settings:

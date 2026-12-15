@@ -59,6 +59,38 @@ jobs:
       - name: Backend tests (no live Google calls)
         run: pytest job-tracker/backend -q
 
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: job-tracker/frontend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: job-tracker/frontend/package-lock.json
+
+      - name: Install (exact versions from the lock file)
+        run: npm ci
+
+      - name: Lint (ESLint, including the no-HTML-injection rules)
+        run: npm run lint
+
+      - name: Type check
+        run: npm run typecheck
+
+      - name: Tests (Vitest, including the contrast checks)
+        run: npm test
+
+      - name: Build
+        run: npm run build
+
+      - name: Dependency audit (production packages)
+        run: npm audit --omit=dev
+
   apps-script:
     runs-on: ubuntu-latest
     steps:

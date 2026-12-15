@@ -1,0 +1,24 @@
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 10px 2px 8px;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid currentColor; /* replaced below by the status colour */
+  border-radius: 999px;
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+.icon { flex: none; }
+
+/* The border and the icon carry the colour; the label stays in --text. */
+.good { border-color: var(--status-good); }
+.warning { border-color: var(--status-warning); }
+.serious { border-color: var(--status-serious); }
+.critical { border-color: var(--status-critical); }
+.good .icon { color: var(--status-good); }
+.warning .icon { color: var(--status-warning); }
+.serious .icon { color: var(--status-serious); }
+.critical .icon { color: var(--status-critical); }
