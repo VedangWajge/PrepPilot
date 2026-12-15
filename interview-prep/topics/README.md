@@ -2,7 +2,7 @@
 
 Software topics only: nothing here depends on your resume, jobs or projects. Each file has 20 topics with the points to know and the questions an interviewer is likely to ask.
 
-Read it as a web page: [`topics.html`](../topics.html). Full written answers: [`technical_qa.html`](../technical_qa.html).
+Read it as a web page: [`topics.html`](../site/topics.html). Full written answers: [`technical_qa.html`](../site/technical_qa.html).
 
 | # | Section | Topics |
 |---|---|---|

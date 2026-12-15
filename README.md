@@ -59,12 +59,13 @@ Progress is tracked with [GitHub Milestones](https://github.com/VedangWajge/Prep
 
 | Capability | Where | Description |
 |---|---|---|
-| **Software-topic bank** | [topics/](topics/README.md), page: [topics.html](topics.html) | 11 software topics (Python, DSA, OOP, SQL, NoSQL, backend and security, system design, OS and networking, frontend, DevOps, blockchain), 20 topics each with must-know points, expected questions and written answers. The page has tabs, search, click-to-reveal answers and a tick box per topic. |
-| **Extra Q&A** | [technical_qa.html](technical_qa.html) | A separate single-page Q&A across 15 topics with difficulty tags, including a longer Web3 section. |
+| **Software-topic bank** | [interview-prep/topics/](interview-prep/topics/README.md), page: [topics.html](interview-prep/site/topics.html) | 11 software topics (Python, DSA, OOP, SQL, NoSQL, backend and security, system design, OS and networking, frontend, DevOps, blockchain), 20 topics each with must-know points, expected questions and written answers. The page has tabs, search, click-to-reveal answers and a tick box per topic. |
+| **Extra Q&A** | [technical_qa.html](interview-prep/site/technical_qa.html) | A separate single-page Q&A across 15 topics with difficulty tags, including a longer Web3 section. |
 | **Agentic mock interview** | [.claude/agents/](.claude/agents), [.claude/commands/interview.md](.claude/commands/interview.md) | An interviewer agent and a candidate agent, run by the `/interview` command. |
-| **Sample transcript** | [transcripts/](transcripts/2026-12-16-jr-sde-mock-interview.md) | An example interview with a scorecard (written by hand, see limitations). |
+| **Sample transcript** | [interview-prep/transcripts/](interview-prep/transcripts/2026-12-16-jr-sde-mock-interview.md) | An example interview with a scorecard (written by hand, see limitations). |
 | **Automation** | [.github/](.github/workflows) | CI on every push and PR, and a workflow that rebuilds `topics.html` from the markdown. |
-| **Product plan** | [docs/](docs/PLAN-prep-app-and-job-tracker.md) | Plan for a web UI and LinkedIn/Indeed application tracking. |
+| **Job tracker** | [INTENT.md](INTENT.md), [job-tracker/](job-tracker/) | Requirements for the job-search tracker app, and the live Google Apps Script ([Code.js](job-tracker/apps-script/Code.js)) that reads Gmail into the tracker Sheet every morning. |
+| **Product plan** | [docs/](docs/PLAN-prep-app-and-job-tracker.md) | Earlier plan for a web UI and LinkedIn/Indeed tracking; [INTENT.md](INTENT.md) supersedes it where they differ. The requirements interview behind INTENT.md is in [docs/requirements/](docs/requirements/final_talk.md). |
 
 ---
 
@@ -75,9 +76,9 @@ Agents in Claude Code cannot message each other directly. The `/interview` comma
 ```mermaid
 flowchart TD
     U[You: /interview mode rounds topics model] --> M[Moderator: the main Claude Code session]
-    T[(topics/*.md<br/>questions + answers)] --> I
+    T[(interview-prep/topics/*.md<br/>questions + answers)] --> I
     T --> V
-    P[data/candidate_profile.md] --> V
+    P[interview-prep/candidate_profile.md] --> V
 
     M -->|opening message + round counter| I[Interviewer agent<br/>Ananya Iyer, SDE-3]
     I -->|one question| M
@@ -88,7 +89,7 @@ flowchart TD
     M -->|answer, verbatim| I
 
     I -->|END_INTERVIEW + scorecard| M
-    M --> X[transcripts/date-mode-interview.md]
+    M --> X[interview-prep/transcripts/date-mode-interview.md]
 ```
 
 ### Two modes
@@ -103,7 +104,7 @@ flowchart TD
 5. **Relay back.** The answer goes back to the interviewer word for word, with a counter such as `[Round 4 of 12]`.
 6. **Follow up or move on.** The interviewer probes vague answers, then continues through the format below.
 7. **End.** On the last round, or when the interviewer is done, it ends with `[END_INTERVIEW]` and a scorecard.
-8. **Save.** The moderator writes the transcript to `transcripts/`.
+8. **Save.** The moderator writes the transcript to `interview-prep/transcripts/`.
 
 ### Interview format
 | # | Part | What happens |
@@ -125,7 +126,7 @@ Both are plain Markdown files with a short header (name, tools, model) and a pro
 | **File** | [`.claude/agents/interviewer.md`](.claude/agents/interviewer.md) | [`.claude/agents/vedang.md`](.claude/agents/vedang.md) |
 | **Name** | Ananya Iyer | Vedang Wajge |
 | **Role** | Senior Software Engineer (SDE-3) at the fictional Nimbus Labs | Junior SDE candidate |
-| **Reads** | The topic files you choose | `data/candidate_profile.md` and the topic files |
+| **Reads** | The topic files you choose | `interview-prep/candidate_profile.md` and the topic files |
 | **Behaviour** | Warm but rigorous. One question per turn. Probes vague answers. Gives a coding problem and a small design. Ends with `[END_INTERVIEW]` and a scorecard. | First person, concise, honest. STAR for experience, structured answers for technical questions, full approach for coding. Says "I don't know" instead of bluffing. |
 | **Tools** | Read, Glob, Grep (read-only) | Read, Glob, Grep (read-only) |
 | **Model** | `sonnet` | `sonnet` |
@@ -144,19 +145,27 @@ PrepPilot/
 │   │   └── vedang.md           # Vedang, the candidate agent
 │   └── commands/
 │       └── interview.md        # /interview: the moderator that relays between the agents
-├── topics/                     # software-topic bank (11 sections x 20 topics, with answers)
-│   ├── README.md               #   index
-│   └── 01-... to 11-...md
-├── topics.html                 # generated reading page; do not edit by hand
-├── technical_qa.html           # separate Q&A page with a longer Web3 section
-├── data/candidate_profile.md   # resume as text (no contact details), read by the Vedang agent
-├── transcripts/                # saved interviews
-├── docs/PLAN-prep-app-and-job-tracker.md   # web app + job-tracker plan
-├── scripts/build_html.py       # builds topics.html from topics/*.md
+├── INTENT.md                   # job-tracker requirements: the source of truth for building it
+├── interview-prep/
+│   ├── topics/                 # software-topic bank (11 sections x 20 topics, with answers)
+│   │   ├── README.md           #   index
+│   │   └── 01-... to 11-...md
+│   ├── site/
+│   │   ├── topics.html         # generated reading page; do not edit by hand
+│   │   └── technical_qa.html   # separate Q&A page with a longer Web3 section
+│   ├── candidate_profile.md    # resume as text (no contact details), read by the Vedang agent
+│   └── transcripts/            # saved interviews
+├── job-tracker/
+│   └── apps-script/Code.js     # live Google Apps Script: Gmail -> Sheet -> daily email
+├── docs/
+│   ├── PLAN-prep-app-and-job-tracker.md   # earlier plan (INTENT.md supersedes it)
+│   └── requirements/final_talk.md         # requirements interview behind INTENT.md
+├── scripts/build_html.py       # builds interview-prep/site/topics.html from the topic bank
 ├── tests/                      # topic-bank and page-builder tests
+├── private/                    # git-ignored: resume PDF and other personal files
 ├── .github/workflows/
 │   ├── ci.yml                  # lint + tests on push/PR
-│   └── build-study-pages.yml   # rebuilds topics.html when topics/ changes
+│   └── build-study-pages.yml   # rebuilds topics.html when the topic bank changes
 └── pyproject.toml  requirements-dev.txt
 ```
 
@@ -200,12 +209,12 @@ Open the repo in Claude Code and type:
 In live mode you can type `skip` to move on, `end` to finish early, or `model answer` to see how the Vedang agent would have answered.
 
 ### Study from the topic bank
-- Open [topics.html](topics.html) in a browser: one tab per topic, search, click-to-reveal answers, and a tick box per topic (saved in your browser).
-- Open [technical_qa.html](technical_qa.html) for the longer Web3 Q&A and other quick questions.
-- To change content, edit the markdown in `topics/` and push. The *Build study pages* workflow regenerates the HTML. Or run `python scripts/build_html.py` locally.
+- Open [topics.html](interview-prep/site/topics.html) in a browser: one tab per topic, search, click-to-reveal answers, and a tick box per topic (saved in your browser).
+- Open [technical_qa.html](interview-prep/site/technical_qa.html) for the longer Web3 Q&A and other quick questions.
+- To change content, edit the markdown in `interview-prep/topics/` and push. The *Build study pages* workflow regenerates the HTML. Or run `python scripts/build_html.py` locally.
 
 ### Use it for someone else
-Replace `data/candidate_profile.md` with another person's profile (text only, no contact details), and edit the company and role in the two agent files.
+Replace `interview-prep/candidate_profile.md` with another person's profile (text only, no contact details), and edit the company and role in the two agent files.
 
 ---
 
@@ -214,7 +223,7 @@ Replace `data/candidate_profile.md` with another person's profile (text only, no
 | Workflow | Trigger | What it does |
 |---|---|---|
 | [`ci.yml`](.github/workflows/ci.yml) | Push to `main`, every PR | Installs dependencies, runs `ruff check`, runs `pytest` on Python 3.11 and 3.12. |
-| [`build-study-pages.yml`](.github/workflows/build-study-pages.yml) | Push that changes `topics/` or the build script (or manual) | Runs `scripts/build_html.py` and commits the regenerated `topics.html`. |
+| [`build-study-pages.yml`](.github/workflows/build-study-pages.yml) | Push that changes `interview-prep/topics/` or the build script (or manual) | Runs `scripts/build_html.py` and commits the regenerated `interview-prep/site/topics.html`. |
 
 Interviews do not run in Actions: they use your Claude Code subscription, which is not available to a workflow. Progress tracking is not an Action either; it lives in [GitHub Milestones](#progress).
 
@@ -281,7 +290,7 @@ The web app would need an API key to run interviews from a server, because a Cla
 ## Status and limitations
 
 - The two agents and the `/interview` command have **not been run end to end yet**. Try `/interview mode=auto rounds=3 model=haiku` first and adjust the prompts if anything behaves oddly.
-- The sample transcript in `transcripts/` was **written by Claude playing both roles** under an earlier, resume-based format. Numbers inside it that are not on the resume are placeholders.
+- The sample transcript in `interview-prep/transcripts/` was **written by Claude playing both roles** under an earlier, resume-based format. Numbers inside it that are not on the resume are placeholders.
 - The candidate agent improvises plausible details when asked about something not in the profile. Treat its answers as study material, not as facts about your work.
 - The written answers are concise study notes. Check version-specific details against official documentation before an interview.
-- The DAO answer in `technical_qa.html` is generic; replace it with how you actually built it.
+- The DAO answer in `interview-prep/site/technical_qa.html` is generic; replace it with how you actually built it.

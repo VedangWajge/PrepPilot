@@ -1,12 +1,12 @@
 name: Build study pages
 
-# Regenerates topics.html whenever the markdown topic bank changes,
-# and commits the result back to main.
+# Regenerates interview-prep/site/topics.html whenever the markdown topic bank
+# changes, and commits the result back to main.
 on:
   push:
     branches: [main]
     paths:
-      - "topics/**"
+      - "interview-prep/topics/**"
       - "scripts/build_html.py"
   workflow_dispatch:
 
@@ -31,7 +31,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add topics.html
+          git add interview-prep/site/topics.html
           if git diff --cached --quiet; then
             echo "Pages already up to date."
             exit 0

@@ -5,7 +5,7 @@ One web app where I can (a) work through the prep question bank, (b) run and rep
 
 ## What exists today
 - Google Sheet + Apps Script that reads Gmail and logs applications (works for Wellfound and other sites that send emails).
-- This repo: software-topic bank (`topics/`) and the two Claude Code interview agents (`.claude/agents/`, run with `/interview`).
+- This repo: software-topic bank (`interview-prep/topics/`) and the two Claude Code interview agents (`.claude/agents/`, run with `/interview`).
 
 ## The LinkedIn / Indeed gap: fix it in this order
 | Step | Approach | Effort | Notes |

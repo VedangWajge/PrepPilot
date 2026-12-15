@@ -1,4 +1,6 @@
-# Personal documents: the resume PDF has phone/email; the agents use data/candidate_profile.md
+# Personal documents: the resume PDF has phone/email; the agents use
+# interview-prep/candidate_profile.md. Keep private files in private/.
+private/
 Resume*.pdf
 *.pdf
 
