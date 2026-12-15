@@ -1,8 +1,8 @@
 # PrepPilot job tracker: backend
 
 A local FastAPI app. It listens on `127.0.0.1:8765` only and keeps its data outside the repository.
-Design: [`spec.md`](../../spec.md) §5, §9 and §12. This is the skeleton (#28): settings, the
-local-API protections, and Google sign-in. Models, sync and the screens come in later PRs.
+Design: [`spec.md`](../../spec.md) §5, §9 and §12. This has the settings, the local-API
+protections, Google sign-in (#28) and the database models (#37). Sync and the screens come in later PRs.
 
 ## Run it
 From the repository root, with the repo's virtual environment (Windows shown):
@@ -19,6 +19,18 @@ Then open <http://127.0.0.1:8765/>. Tests and lint, from the repository root:
 .venv\Scripts\python.exe -m pytest job-tracker/backend -q
 .venv\Scripts\ruff.exe check .
 ```
+
+## The database
+SQLite, in the data directory as `preppilot.db`. The models are in `app/models.py` (spec §6.2) and
+the schema is changed only through Alembic migrations in `alembic/versions/`. The app applies any
+pending migration when it starts. To make a new one after changing a model, from `job-tracker/backend`:
+
+```
+..\..\.venv\Scripts\alembic.exe revision --autogenerate -m "describe the change"
+```
+
+Read the generated file before committing it: autogenerate misses CHECK constraints and some type
+changes. The tests fail if the models and the migrations disagree.
 
 ## Where the data lives
 `%LOCALAPPDATA%\PrepPilot\` on Windows, `~/.local/share/preppilot/` elsewhere. Set
