@@ -30,20 +30,13 @@ Progress is tracked with [GitHub Milestones](https://github.com/VedangWajge/Prep
 
 | Milestone | Scope |
 |---|---|
-| [Job J1: Apps Script foundation](https://github.com/VedangWajge/PrepPilot/milestone/7) | 14 statuses, App ID and Review columns, doPost/doGet endpoints, Indeed parser |
+| [Job J1: Apps Script foundation](https://github.com/VedangWajge/PrepPilot/milestone/7) | 14 statuses, App ID and Review columns, authenticated script functions via `scripts.run`, Indeed parser |
 | [Job J2: App backend and data](https://github.com/VedangWajge/PrepPilot/milestone/8) | FastAPI, SQLite + SQLAlchemy, idempotent Sheet sync, CI |
 | [Job J3: Dashboard and applications](https://github.com/VedangWajge/PrepPilot/milestone/9) | Table and Kanban views, Quick Add, Needs Review, application page |
 | [Job J4: Contacts and communication log](https://github.com/VedangWajge/PrepPilot/milestone/10) | Contacts directory, referral tracking, manual log with approved summaries |
 | [Job J5: Follow-ups with AI](https://github.com/VedangWajge/PrepPilot/milestone/11) | Scheduling, Gemini free tier plus Claude Pro hand-off, email/LinkedIn/WhatsApp drafts |
 | [Job J6: Chrome extension spike](https://github.com/VedangWajge/PrepPilot/milestone/12) | Time-boxed feasibility check and go/no-go |
 | [Job J7: Phase 2](https://github.com/VedangWajge/PrepPilot/milestone/13) | Interview prep, AI mock interviews, learning |
----|---|
-| [Job M0: Email parsers](https://github.com/VedangWajge/PrepPilot/milestone/7) | LinkedIn and Indeed parsers in the Apps Script |
-| [Job M1: Chrome extension](https://github.com/VedangWajge/PrepPilot/milestone/8) | Extension plus Apps Script endpoint |
-| [Job M2: App shell](https://github.com/VedangWajge/PrepPilot/milestone/9) | FastAPI and React shell, prep screen |
-| [Job M3: Live mock interview screen](https://github.com/VedangWajge/PrepPilot/milestone/10) | Streaming, transcripts, take-over mode |
-| [Job M4: Applications dashboard](https://github.com/VedangWajge/PrepPilot/milestone/11) | Dashboard over the Sheet, quick-add |
-| [Job M5: Deploy and polish](https://github.com/VedangWajge/PrepPilot/milestone/12) | Deploy and frontend CI |
 
 ---
 
