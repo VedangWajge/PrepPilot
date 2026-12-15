@@ -5,7 +5,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 
-const CODE_PATH = path.join(__dirname, '..', 'Code.js');
+// CODE_JS lets the same tests run against another copy, for example the pre-refactor file.
+const CODE_PATH = process.env.CODE_JS || path.join(__dirname, '..', 'Code.js');
 const TZ = 'Asia/Kolkata';
 const MY_EMAIL = 'me@example.com';
 

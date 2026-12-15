@@ -14,6 +14,10 @@
  *  - Never changes rows that are Offer / Accepted / Withdrawn.
  *  - Only moves a status "up" (Applied -> Assessment -> Interview). Never downgrades.
  *  - Emails it can't match to a row are listed under "Review" in the to-do instead of guessed.
+ *
+ * TESTS
+ *  The "PURE LOGIC" section uses no Google services. The tests in job-tracker/apps-script/tests
+ *  run this whole file in Node with fake Google services: node --test job-tracker/apps-script/tests
  */
 
 const CFG = {
@@ -68,6 +72,147 @@ function dailyRun() {
   }
 }
 
+/* ===================== PURE LOGIC: no Google services ===================== */
+// Plain functions of their arguments (and the constants above). Keep Google calls out of this
+// section so the tests can run it in Node. Days are day numbers (days since 1970-01-01).
+
+/** An application-confirmation subject -> { company, role, source }, or null. */
+function parseApplicationSubject(from, subject) {
+  if (/linkedin\.com/i.test(from)) {
+    let mt = subject.match(/your application was sent to (.+)$/i);
+    if (mt) return { company: mt[1].trim(), role: '', source: 'LinkedIn' };
+    mt = subject.match(/^Your application to (.+?) at (.+)$/i);
+    if (mt) return { company: mt[2].trim(), role: mt[1].trim(), source: 'LinkedIn' };
+    return null;
+  }
+  if (/wellfound\.com/i.test(from)) {
+    const mt = subject.match(/^Application to (.+?) successfully submitted/i);
+    if (mt) return { company: mt[1].trim(), role: '', source: 'Wellfound' };
+  }
+  return null;
+}
+
+/** A status email -> 'Offer' | 'Rejected' | 'Online Assessment' | 'Interview', or null to ignore it. */
+function classifyStatusEmail(from, subject, body) {
+  if (IGNORE_FROM_RE.test(from) || IGNORE_SUBJECT_RE.test(subject)) return null;
+  const text = subject + '\n' + body;
+  if (OFFER_RE.test(text)) return 'Offer';
+  if (REJECT_RE.test(text)) return 'Rejected';
+  if (ASSESS_RE.test(text)) return 'Online Assessment';
+  if (INTERVIEW_RE.test(text)) return 'Interview';
+  return null;
+}
+
+/** The single company named in a Wellfound "An update from X" subject, or null. */
+function wellfoundUpdateCompany(subject) {
+  const one = subject.match(/^An update from (.+)$/i);
+  return one && !/ and \d+ others?$/i.test(one[1]) && one[1].indexOf(',') < 0 ? one[1].trim() : null;
+}
+
+/** Parses Wellfound "applications have expired" digest bodies. */
+function parseWellfoundDigest(body) {
+  const lines = body.split('\n').map(s => s.trim());
+  const out = [];
+  for (let i = 0; i < lines.length; i++) {
+    if (!/^<https:\/\/wellfound\.com\/jobs\//.test(lines[i])) continue;
+    let role = '';
+    for (let k = i - 1; k >= 0; k--) if (lines[k]) { role = lines[k]; break; }
+    let company = null, daysAgo = null;
+    for (let j = i + 1; j < Math.min(i + 12, lines.length); j++) {
+      if (!company && lines[j].indexOf(' · ') > 0) company = lines[j].split(' · ')[0].trim();
+      const d = lines[j].match(/Expired, Applied (\d+) days? ago/i);
+      if (d) { daysAgo = parseInt(d[1], 10); break; }
+    }
+    if (company && daysAgo !== null) out.push({ company: company, role: role, daysAgo: daysAgo });
+  }
+  return out;
+}
+
+/** Duplicate rule: same normalised company and source, applied within 3 days. */
+function isDuplicate(rows, company, source, appliedDay) {
+  return rows.some(r => norm(r.company) === norm(company) && r.source === source &&
+                        r.applied !== null && Math.abs(r.applied - appliedDay) <= 3);
+}
+
+/** May automation move a row from `current` to `next`? Never touches locked or Rejected rows, never downgrades. */
+function canAutoSetStatus(current, next) {
+  if (LOCKED.indexOf(current) >= 0) return false;
+  if (current === next) return false;
+  if (current === 'Rejected') return false;
+  const up = (RANK[next] || 0) > (RANK[current] || 0);
+  const terminalMove = (next === 'Rejected') || (next === 'Ghosted' && current === 'Applied');
+  return up || terminalMove;
+}
+
+/** Notes after appending a stamped note. Keeps only the last 300 characters. */
+function appendNoteText(existing, stamp) {
+  let n = existing ? existing + '; ' + stamp : stamp;
+  if (n.length > 300) n = n.substring(n.length - 300);
+  return n;
+}
+
+/** An Applied row with no reply for `staleDays` days. */
+function isStale(r, todayDay, staleDays) {
+  return r.status === 'Applied' && r.applied !== null && todayDay - r.applied >= staleDays;
+}
+
+function displayName(from) {
+  const m = from.match(/^"?([^"<]+?)"?\s*</);
+  return (m ? m[1] : from).trim();
+}
+
+function senderDomainWord(from) {
+  const m = from.match(/@([a-z0-9.-]+)/i);
+  if (!m) return '';
+  const parts = m[1].toLowerCase().split('.');
+  const w = parts.length >= 2 ? parts[parts.length - 2] : parts[0];
+  return ATS_DOMAINS.test(w) ? '' : w;
+}
+
+function matchRow(rows, from, subject, body) {
+  const head = (displayName(from) + ' ' + senderDomainWord(from) + ' ' + subject).toLowerCase();
+  const bodyHead = body.substring(0, 250).toLowerCase();
+  let best = null, bestLen = 0;
+  rows.forEach(r => {
+    const c = r.company.toLowerCase();
+    if (c.length < 4 || c.charAt(0) === '(') return;
+    const rx = new RegExp('\\b' + c.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b');
+    const hit = rx.test(head) || (c.length >= 8 && rx.test(bodyHead)) ||
+                (senderDomainWord(from) && norm(r.company).indexOf(senderDomainWord(from)) === 0 && senderDomainWord(from).length >= 4);
+    if (!hit) return;
+    const score = c.length + (ACTIVE.indexOf(r.status) >= 0 ? 100 : 0);
+    if (score > bestLen) { best = r; bestLen = score; }
+  });
+  return best;
+}
+
+function norm(s) {
+  return String(s).toLowerCase().replace(/\b(private|pvt|ltd|limited|inc|llp|technologies|technology|solutions)\b/g, '')
+                  .replace(/[^a-z0-9]/g, '');
+}
+
+/** The to-do lists for day `t`. */
+function buildTodoData(rows, changes, review, t) {
+  const actionFor = r => r.status === 'Online Assessment' ? 'Confirm assessment done / reschedule'
+                      : r.status === 'Interview' ? 'Prep and confirm interview time'
+                      : 'Send follow-up (email recruiter / LinkedIn message)';
+  const due = rows.filter(r => ACTIVE.indexOf(r.status) >= 0 && r.next !== null && r.next <= t)
+                  .sort((a, b) => a.next - b.next)
+                  .map(r => ({ r: r, note: (t - r.next > 0 ? (t - r.next) + 'd overdue. ' : 'Due today. ') + actionFor(r) }));
+  const soon = rows.filter(r => ACTIVE.indexOf(r.status) >= 0 && r.next !== null && r.next > t && r.next <= t + CFG.UPCOMING_DAYS)
+                   .sort((a, b) => a.next - b.next)
+                   .map(r => ({ r: r, note: 'In ' + (r.next - t) + ' day(s). ' + actionFor(r) }));
+  const pending = rows.filter(r => r.status === 'Online Assessment' || r.status === 'Interview')
+                      .map(r => ({ r: r, note: r.status === 'Interview' ? 'In process. Prep and watch your inbox' : 'Check the deadline in the email and finish it' }));
+  const counts = {};
+  rows.forEach(r => counts[r.status] = (counts[r.status] || 0) + 1);
+  return { t: t, due: due, soon: soon, pending: pending, changes: changes, review: review, counts: counts, total: rows.length };
+}
+
+function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+
+function toSerial(day) { return day + 25569; }
+
 /* ============================== SHEET I/O ============================== */
 
 function readRows(sheet) {
@@ -100,17 +245,12 @@ function setCell(ctx, rowObj, col, value) {
 }
 
 function addNote(ctx, r, text) {
-  const stamp = '[auto ' + fmtDay(today()) + '] ' + text;
-  let n = r.notes ? r.notes + '; ' + stamp : stamp;
-  if (n.length > 300) n = n.substring(n.length - 300);
-  r.notes = n;
-  setCell(ctx, r, COL.NOTES, n);
+  r.notes = appendNoteText(r.notes, '[auto ' + fmtDay(today()) + '] ' + text);
+  setCell(ctx, r, COL.NOTES, r.notes);
 }
 
 function addApplication(ctx, company, role, source, appliedDay, status, note) {
-  const dup = ctx.rows.some(r => norm(r.company) === norm(company) && r.source === source &&
-                                 r.applied !== null && Math.abs(r.applied - appliedDay) <= 3);
-  if (dup) return;
+  if (isDuplicate(ctx.rows, company, source, appliedDay)) return;
   const row = lastDataRow(ctx) + 1;
   if (row > ctx.sheet.getMaxRows()) ctx.sheet.insertRowsAfter(ctx.sheet.getMaxRows(), 20);
   const r = { row: row, company: company, role: role || '', source: source, applied: appliedDay,
@@ -130,12 +270,7 @@ function addApplication(ctx, company, role, source, appliedDay, status, note) {
 }
 
 function setStatus(ctx, r, newStatus, msgDay, why) {
-  if (LOCKED.indexOf(r.status) >= 0) return false;
-  if (r.status === newStatus) return false;
-  if (r.status === 'Rejected') return false;
-  const up = (RANK[newStatus] || 0) > (RANK[r.status] || 0);
-  const terminalMove = (newStatus === 'Rejected') || (newStatus === 'Ghosted' && r.status === 'Applied');
-  if (!up && !terminalMove) return false;
+  if (!canAutoSetStatus(r.status, newStatus)) return false;
   const old = r.status;
   r.status = newStatus;
   setCell(ctx, r, COL.STATUS, newStatus);
@@ -174,32 +309,20 @@ function handleMessage(ctx, m) {
   const day = dayNum(m.getDate());
   if (day < today() - 5) return; // only recent messages inside older threads
 
-  // 1. LinkedIn application confirmations
-  if (/linkedin\.com/i.test(from)) {
-    let mt = subject.match(/your application was sent to (.+)$/i);
-    if (mt) return addApplication(ctx, mt[1].trim(), '', 'LinkedIn', day, 'Applied', '');
-    mt = subject.match(/^Your application to (.+?) at (.+)$/i);
-    if (mt) return addApplication(ctx, mt[2].trim(), mt[1].trim(), 'LinkedIn', day, 'Applied', '');
-    return;
-  }
+  // 1. LinkedIn and Wellfound application confirmations
+  const app = parseApplicationSubject(from, subject);
+  if (app) return addApplication(ctx, app.company, app.role, app.source, day, 'Applied', '');
+  if (/linkedin\.com/i.test(from)) return;
 
-  // 2. Wellfound
+  // 2. Other Wellfound emails
   if (/wellfound\.com/i.test(from)) {
-    let mt = subject.match(/^Application to (.+?) successfully submitted/i);
-    if (mt) return addApplication(ctx, mt[1].trim(), '', 'Wellfound', day, 'Applied', '');
     if (/^An update from/i.test(subject)) return handleWellfoundUpdate(ctx, m, subject, day);
     return;
   }
 
   // 3. Everything else: rejection / assessment / interview / offer
-  if (IGNORE_FROM_RE.test(from) || IGNORE_SUBJECT_RE.test(subject)) return;
   const body = (m.getPlainBody() || '').substring(0, 1500);
-  const text = subject + '\n' + body;
-  let kind = null;
-  if (OFFER_RE.test(text)) kind = 'Offer';
-  else if (REJECT_RE.test(text)) kind = 'Rejected';
-  else if (ASSESS_RE.test(text)) kind = 'Online Assessment';
-  else if (INTERVIEW_RE.test(text)) kind = 'Interview';
+  const kind = classifyStatusEmail(from, subject, body);
   if (!kind) return;
 
   const r = matchRow(ctx.rows, from, subject, body);
@@ -234,8 +357,7 @@ function handleWellfoundUpdate(ctx, m, subject, day) {
     return;
   }
   // single-company update (usually a rejection)
-  const one = subject.match(/^An update from (.+)$/i);
-  const company = one && !/ and \d+ others?$/i.test(one[1]) && one[1].indexOf(',') < 0 ? one[1].trim() : null;
+  const company = wellfoundUpdateCompany(subject);
   if (company) {
     const r = ctx.rows.find(x => norm(x.company) === norm(company) && x.source === 'Wellfound');
     if (r) { setStatus(ctx, r, 'Rejected', day, 'Wellfound update (treated as rejection)'); return; }
@@ -243,89 +365,19 @@ function handleWellfoundUpdate(ctx, m, subject, day) {
   ctx.review.push({ company: company || 'Wellfound', subject: subject, kind: 'Update', day: day });
 }
 
-/** Parses Wellfound "applications have expired" digest bodies. */
-function parseWellfoundDigest(body) {
-  const lines = body.split('\n').map(s => s.trim());
-  const out = [];
-  for (let i = 0; i < lines.length; i++) {
-    if (!/^<https:\/\/wellfound\.com\/jobs\//.test(lines[i])) continue;
-    let role = '';
-    for (let k = i - 1; k >= 0; k--) if (lines[k]) { role = lines[k]; break; }
-    let company = null, daysAgo = null;
-    for (let j = i + 1; j < Math.min(i + 12, lines.length); j++) {
-      if (!company && lines[j].indexOf(' · ') > 0) company = lines[j].split(' · ')[0].trim();
-      const d = lines[j].match(/Expired, Applied (\d+) days? ago/i);
-      if (d) { daysAgo = parseInt(d[1], 10); break; }
-    }
-    if (company && daysAgo !== null) out.push({ company: company, role: role, daysAgo: daysAgo });
-  }
-  return out;
-}
-
 function markStale(ctx) {
+  const t = today();
   ctx.rows.forEach(r => {
-    if (r.status === 'Applied' && r.applied !== null && today() - r.applied >= CFG.STALE_DAYS) {
+    if (isStale(r, t, CFG.STALE_DAYS)) {
       setStatus(ctx, r, 'Ghosted', null, 'No reply in ' + CFG.STALE_DAYS + '+ days');
     }
   });
 }
 
-/* ============================== MATCHING ============================== */
-
-function displayName(from) {
-  const m = from.match(/^"?([^"<]+?)"?\s*</);
-  return (m ? m[1] : from).trim();
-}
-
-function senderDomainWord(from) {
-  const m = from.match(/@([a-z0-9.-]+)/i);
-  if (!m) return '';
-  const parts = m[1].toLowerCase().split('.');
-  const w = parts.length >= 2 ? parts[parts.length - 2] : parts[0];
-  return ATS_DOMAINS.test(w) ? '' : w;
-}
-
-function matchRow(rows, from, subject, body) {
-  const head = (displayName(from) + ' ' + senderDomainWord(from) + ' ' + subject).toLowerCase();
-  const bodyHead = body.substring(0, 250).toLowerCase();
-  let best = null, bestLen = 0;
-  rows.forEach(r => {
-    const c = r.company.toLowerCase();
-    if (c.length < 4 || c.charAt(0) === '(') return;
-    const rx = new RegExp('\\b' + c.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b');
-    const hit = rx.test(head) || (c.length >= 8 && rx.test(bodyHead)) ||
-                (senderDomainWord(from) && norm(r.company).indexOf(senderDomainWord(from)) === 0 && senderDomainWord(from).length >= 4);
-    if (!hit) return;
-    const score = c.length + (ACTIVE.indexOf(r.status) >= 0 ? 100 : 0);
-    if (score > bestLen) { best = r; bestLen = score; }
-  });
-  return best;
-}
-
-function norm(s) {
-  return String(s).toLowerCase().replace(/\b(private|pvt|ltd|limited|inc|llp|technologies|technology|solutions)\b/g, '')
-                  .replace(/[^a-z0-9]/g, '');
-}
-
 /* ============================== TO-DO ============================== */
 
 function buildTodo(ctx) {
-  const t = today();
-  const rows = ctx.rows;
-  const actionFor = r => r.status === 'Online Assessment' ? 'Confirm assessment done / reschedule'
-                      : r.status === 'Interview' ? 'Prep and confirm interview time'
-                      : 'Send follow-up (email recruiter / LinkedIn message)';
-  const due = rows.filter(r => ACTIVE.indexOf(r.status) >= 0 && r.next !== null && r.next <= t)
-                  .sort((a, b) => a.next - b.next)
-                  .map(r => ({ r: r, note: (t - r.next > 0 ? (t - r.next) + 'd overdue. ' : 'Due today. ') + actionFor(r) }));
-  const soon = rows.filter(r => ACTIVE.indexOf(r.status) >= 0 && r.next !== null && r.next > t && r.next <= t + CFG.UPCOMING_DAYS)
-                   .sort((a, b) => a.next - b.next)
-                   .map(r => ({ r: r, note: 'In ' + (r.next - t) + ' day(s). ' + actionFor(r) }));
-  const pending = rows.filter(r => r.status === 'Online Assessment' || r.status === 'Interview')
-                      .map(r => ({ r: r, note: r.status === 'Interview' ? 'In process. Prep and watch your inbox' : 'Check the deadline in the email and finish it' }));
-  const counts = {};
-  rows.forEach(r => counts[r.status] = (counts[r.status] || 0) + 1);
-  return { t: t, due: due, soon: soon, pending: pending, changes: ctx.changes, review: ctx.review, counts: counts, total: rows.length };
+  return buildTodoData(ctx.rows, ctx.changes, ctx.review, today());
 }
 
 function writeTodoTab(todo) {
@@ -395,9 +447,7 @@ function sendEmail(todo) {
   MailApp.sendEmail({ to: Session.getEffectiveUser().getEmail(), subject: subject, htmlBody: html });
 }
 
-/* ============================== HELPERS ============================== */
-
-function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+/* ============================== HELPERS (Google) ============================== */
 
 /** Day number (days since 1970-01-01) of a Date in CFG.TZ. */
 function dayNum(d) {
@@ -406,7 +456,6 @@ function dayNum(d) {
 }
 function today() { return dayNum(new Date()); }
 function toDay(v) { return v instanceof Date ? dayNum(v) : (typeof v === 'number' && v > 20000 ? v - 25569 : null); }
-function toSerial(day) { return day + 25569; }
 function fmtDay(n) { return Utilities.formatDate(new Date(n * 86400000), 'UTC', 'dd-MMM-yy'); }
 
 function loadSeen() {
