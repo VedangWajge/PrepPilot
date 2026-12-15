@@ -26,10 +26,18 @@ Progress is tracked with [GitHub Milestones](https://github.com/VedangWajge/Prep
 | [Prep M5: Blockchain](https://github.com/VedangWajge/PrepPilot/milestone/5) | Solidity and smart contracts |
 | [Prep M6: Mock interview](https://github.com/VedangWajge/PrepPilot/milestone/6) | Mock interviews with the agents, and review |
 
-**Job application automation** ([all issues](https://github.com/VedangWajge/PrepPilot/issues?q=label%3Ajob-automation)). Structure only so far: the plan is written (`docs/PLAN-prep-app-and-job-tracker.md`), no code yet.
+**Job application tracker** ([all issues](https://github.com/VedangWajge/PrepPilot/issues?q=label%3Ajob-automation)). Requirements are in [INTENT.md](INTENT.md); no app code yet. Phase 1 is J1 to J6, Phase 2 is J7.
 
 | Milestone | Scope |
 |---|---|
+| [Job J1: Apps Script foundation](https://github.com/VedangWajge/PrepPilot/milestone/7) | 14 statuses, App ID and Review columns, doPost/doGet endpoints, Indeed parser |
+| [Job J2: App backend and data](https://github.com/VedangWajge/PrepPilot/milestone/8) | FastAPI, SQLite + SQLAlchemy, idempotent Sheet sync, CI |
+| [Job J3: Dashboard and applications](https://github.com/VedangWajge/PrepPilot/milestone/9) | Table and Kanban views, Quick Add, Needs Review, application page |
+| [Job J4: Contacts and communication log](https://github.com/VedangWajge/PrepPilot/milestone/10) | Contacts directory, referral tracking, manual log with approved summaries |
+| [Job J5: Follow-ups with AI](https://github.com/VedangWajge/PrepPilot/milestone/11) | Scheduling, Gemini free tier plus Claude Pro hand-off, email/LinkedIn/WhatsApp drafts |
+| [Job J6: Chrome extension spike](https://github.com/VedangWajge/PrepPilot/milestone/12) | Time-boxed feasibility check and go/no-go |
+| [Job J7: Phase 2](https://github.com/VedangWajge/PrepPilot/milestone/13) | Interview prep, AI mock interviews, learning |
+---|---|
 | [Job M0: Email parsers](https://github.com/VedangWajge/PrepPilot/milestone/7) | LinkedIn and Indeed parsers in the Apps Script |
 | [Job M1: Chrome extension](https://github.com/VedangWajge/PrepPilot/milestone/8) | Extension plus Apps Script endpoint |
 | [Job M2: App shell](https://github.com/VedangWajge/PrepPilot/milestone/9) | FastAPI and React shell, prep screen |
