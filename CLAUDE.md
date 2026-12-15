@@ -26,7 +26,7 @@ The *Build study pages* workflow commits the regenerated `topics.html` to `main`
 
 ## Verifying your work
 - Build: `python scripts/build_html.py`
-- Test: `pytest -q` and `node --check job-tracker/apps-script/Code.js` (never skip a failing test)
+- Test: `pytest -q`, `node --check job-tracker/apps-script/Code.js` and `node --test job-tracker/apps-script/tests` (never skip a failing test)
 - Lint: `ruff check .` (zero warnings)
 
 Run all three before reporting done, and paste the output. On this Windows machine, run the Python tools from the repo's virtual environment: `.venv\Scripts\python.exe`, `.venv\Scripts\ruff.exe`.
