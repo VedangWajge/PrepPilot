@@ -39,7 +39,7 @@ Each step is one issue and one PR. A **Gate** line means stop until the owner ha
 
 **J1: Apps Script foundation**
 1. Move the pure functions in `Code.js` into a section that Node can load. Add `node:test` tests and the `apps-script` CI job. Behaviour does not change.
-2. **#35:** App ID in R, Review in S, and the append-only `addNote` with no 300-character cap. (Q12: column S; Q8: the near-match rule, both decided.)
+2. **#35:** App ID in R, Review in S, and the append-only `addNote` with no 300-character cap. (Q12: column S; Q8: the refined duplicate rule, where a possible duplicate flags the existing row. Both decided.)
 3. **#34:** the 14 statuses, the lock rules, manual-change timestamps (`onEdit`, `manualStatusAt`), and the Ghosted count with `STALE_DAYS` and `manualAppliedAt`. Then the migration:
    1. The owner runs the dry run.
    2. Gate: the owner approves the report.

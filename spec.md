@@ -225,7 +225,7 @@ Every table has `id` (UUID), `owner_id` (FK to `user`; one row in Phase 1, [INTE
 | `user` | `display_name`, `timezone` (default `Asia/Kolkata`) | Phase 1 has a single row. |
 | `application` | `id` = **App ID**; `sheet_row_hint`; a cached copy of the Sheet fields (B–J, L, M, O) plus `sheet_synced_at`; `sheet_notes` (a read-only copy of P); `needs_review` (a synchronised copy of S [DECIDED C3]); `review_reason` and `review_set_at`; `job_description` (text); `resume_id`; `notes_long` (text, app-owned: new detailed notes [DECIDED C4]); `status_manual_at` (a copy of the script's last manual-change timestamp for the row [DECIDED C6]); `deleted_in_sheet_at` | The cached fields are **read-only copies**. They are changed only by sync, or by a successful script write that is then re-read. |
 | `resume` | `label` (unique per owner), `link` (optional URL or local path), `notes` | [DECIDED Q13] A label plus an optional local path or link. No file is uploaded to any server in Phase 1. |
-| `contact` | `name`, `email`, `phone_e164` (optional, with country code [DECIDED Q10]), `linkedin_url`, `company`, `designation`, `contact_type` (an enum of 5), `notes` | One row per real person. Duplicate suggestions match on email or LinkedIn URL. |
+| `contact` | `name`, `email`, `phone_e164` (optional, with country code [DECIDED Q10]: kept in local SQLite only, never in git, replaced with a placeholder before any AI request (§10.4); tests use made-up numbers), `linkedin_url`, `company`, `designation`, `contact_type` (an enum of 5), `notes` | One row per real person. Duplicate suggestions match on email or LinkedIn URL. |
 | `application_contact` | `application_id`, `contact_id`, `role_on_application`, `referral_status` (`none` / `requested` / `agreed` / `submitted` / `declined`), `connection_status` (`none` / `requested` / `connected`), `followup_interval_days`, `last_communication_at` | [INTENT] The fields specific to one application live on the link, not on the contact. |
 | `communication` | `application_id` (nullable), `contact_id` (nullable), `channel` (`email` / `linkedin` / `whatsapp` / `phone` / `in_person` / `other`), `direction` (`inbound` / `outbound` / `unknown`), `occurred_at`, `original_text` (**immutable**), `source` (`manual` / `gmail` / `extension`), `gmail_message_id` (unique when set) | At least one of `application_id` and `contact_id` must be set. A communication is **one row**, shown on both the application and the contact views [INTENT]. |
 | `communication_summary` | `communication_id`, `text`, `provider`, `state` (`pending` / `approved` / `rejected`), `approved_at` | [INTENT] Only `approved` summaries are used as AI context, and the UI always labels them "AI-generated". |
@@ -262,10 +262,17 @@ Wishlist · Applied · Referral Requested · Assessment · Shortlisted · Interv
 ### 6.4 Duplicate rule [DECIDED C9, Q8]
 **Decided (C9):** manual and automatic creation must not produce duplicates. The script (new rows from email) and the backend (manual add, extension, sync) apply **one shared rule**, so the same application cannot be created twice by different paths. Every create runs inside the script lock (§8.4), so a manual add and the daily run cannot both create the same row at the same moment.
 
-**The rule (Q8):**
-1. If the normalised job URL is equal, it is the **same** application.
-2. Otherwise, if `norm(company)` is equal, `norm(title)` is equal when both records have a title, and the applied dates are within 3 days, it is the **same** application.
-3. Otherwise, if `norm(company)` is equal and the applied dates are within 3 days but a title is missing on either side, it is a **near-match**. Create the record and set Needs Review with the reason `possible duplicate of <App ID>`.
+**The rule (Q8, refined 2026-12-15):** checked in order against existing rows. The first rule that matches decides.
+1. **Same job URL** (normalised): a **duplicate**. No new row.
+2. **Same company, same title, applied within ±3 days** (both records have a title; `norm()` on company and title): a **duplicate**. No new row.
+3. **Possible duplicate:** a title is missing on either side, the company is the same, the **source is the same**, and the applied dates are within 3 days. For example, a second LinkedIn "sent to Acme" email.
+   - **No new row is created**, so repeated confirmation emails don't multiply rows.
+   - **Nothing is silently discarded:** the **existing** row is flagged Needs Review with the reason `Possible duplicate: <source> confirmation "<subject>" on <date>`, and the email is listed in the Today tab's Review list. If it really was a different application, the owner adds it by hand (or with Quick Add).
+4. **Anything else is a new application:** different titles, a different source, or more than 3 days apart. Two applications to the same company are never assumed to be the same job.
+
+Compared with today's script (company + source within ±3 days, then silently skipped), rule 3 keeps the protection against repeated emails but makes the skip visible. Rule 2 catches duplicates across different sources when both have a title.
+
+Manual add (FR-3): rules 1 and 2 show the existing record with "Open existing" or "Create anyway". Rule 3 warns "Possible duplicate" and offers "Create anyway (flag for review)".
 
 `norm()` is the existing `Code.js` function: lower-case, strip legal suffixes, keep only letters and digits. It moves into a shared module (§8.6) so the Node tests and the backend use one definition. The Python version is ported and kept in step with a shared test-vector file.
 
@@ -287,7 +294,7 @@ Each requirement lists its acceptance criteria (AC) and the GitHub issue it belo
 
 ### 7.2 Needs Review (J1, J3: #35, #39)
 - **FR-6** Needs Review is a flag, separate from status. AC: a record can be `Applied` and `Needs Review` at once. Clearing the flag never changes the status.
-- **FR-7** [DECIDED C3] Sheet column S is the source of truth for the flag. The script sets Review = `Needs Review`, including while the app is closed, when it creates a row with a missing or uncertain field (a LinkedIn "sent to X" email with no title, an Indeed email with no title, a near-match duplicate), when automation sets Offer, and when a row's status is not one of the 14 (§8.1).
+- **FR-7** [DECIDED C3] Sheet column S is the source of truth for the flag. The script sets Review = `Needs Review`, including while the app is closed, when it creates a row with a missing or uncertain field (a LinkedIn "sent to X" email with no title, an Indeed email with no title), when a confirmation email is a **possible duplicate** of an existing row (the existing row is flagged and no row is created, §6.4 rule 3), when automation sets Offer, and when a row's status is not one of the 14 (§8.1).
 - **FR-8** The dashboard Needs Review list shows each record with its **reason**. Reasons: missing title, possible duplicate, offer to verify, unrecognised status, and so on. The script appends the reason as an automatic note in P (§8.2). Sync copies S into `needs_review` and the latest reason into `review_reason` in SQLite.
 - **FR-8a** [DECIDED C3] The app clears the flag **only** through `apiClearReview` (§8.4). It never sets S itself, and it never treats its SQLite copy as authoritative: if the script call fails, the flag stays set in the app too.
 
@@ -320,7 +327,7 @@ Each requirement lists its acceptance criteria (AC) and the GitHub issue it belo
 ### 7.6 Follow-ups (J5: #43)
 - **FR-19** The default interval is 7 days, and it can be overridden per application and per application–contact link. Settings has the global default. (The script still writes `applied + 7 days` to M on rows it creates. The app replaces it with the computed date at the next sync, per FR-20.)
 - **FR-20** Due states: `due` when `due_on` is on or before today in Asia/Kolkata time; overdue days are shown. The Sheet's column M is updated, through the script, to the earliest open `due_on`.
-- **FR-21** [DECIDED Q9] If an inbound communication from the linked contact (logged, or found in Gmail) is dated after the last outbound follow-up, the follow-up becomes `paused_reply_received`. The dashboard shows "Reply received: review". No reminder is shown while it is paused. **Dependency:** the "found in Gmail" part uses `apiGmailContext` (Q6), so it is subject to R1. Until #36 is cleared, replies are detected from logged communications only.
+- **FR-21** [DECIDED Q9] If an inbound communication from the linked contact (logged, or found in Gmail) is dated after the last outbound follow-up, the follow-up becomes `paused_reply_received`. The dashboard shows "Reply received: review". No reminder is shown while it is paused. **Until R1 passes (#36):** automatic reply detection from Gmail is **unavailable**; replies are detected only from communications logged by hand, which keep working. Authentication and security are not weakened to get around R1.
 - **FR-22** After a send, the user logs the interaction (pre-filled from the draft) and confirms or edits the next date. The history is kept.
 
 ### 7.7 AI follow-up drafts (J5: #44, #45)
@@ -376,7 +383,7 @@ All changes keep `dailyRun`, the 7 AM trigger, the Today tab and the email summa
 - Add headers `App ID` (R) and `Review` (S) if they are missing.
 - Change `readRows` to read 19 columns, not 17. Writes to A, N and Q stay impossible: `setCell` must reject them with a guard.
 - `ensureAppIds()`: give a `Utilities.getUuid()` App ID to every row that has a company and no ID. It runs inside the lock at the start of `dailyRun` and before every app call. Writing R on a row with no ID is the only change it makes.
-- `addApplication` writes R immediately. It writes S = `Needs Review` when the role is missing or on a near-match duplicate (§6.4), and appends the reason to P.
+- `addApplication` writes R immediately. It writes S = `Needs Review` when the role is missing, and appends the reason to P. On a possible duplicate (§6.4 rule 3) it creates no row: it flags the **existing** row instead (S and an appended reason in P) and lists the email in the Today tab's Review list.
 - **Notes (column P) [DECIDED C4]:**
   - **Remove the truncation in `addNote`** (today it keeps only the last 300 characters).
   - `addNote` only **appends** `; [auto <date>] <text>` after the existing content. It never removes, shortens or reorders what is already there, whether the owner or the script wrote it.
@@ -493,7 +500,7 @@ class Provider(Protocol):
 ### 10.2 Context builder (the six sources) [INTENT]
 | # | Source | Where from | Included when |
 |---|---|---|---|
-| 1 | Earlier Gmail threads | `apiGmailContext` (§8.4) | Gmail access is connected through `scripts.run` [DECIDED Q6; subject to R1] |
+| 1 | Earlier Gmail threads | `apiGmailContext` (§8.4) | Only after R1 passes; Gmail access through `scripts.run` [DECIDED Q6]. **Unavailable until then**; the other five sources still work. |
 | 2 | LinkedIn messages logged by hand | `communication` with channel `linkedin` and source `manual` | always |
 | 3 | LinkedIn messages captured by the extension | `communication` with source `extension` | if J6 is a "go" |
 | 4 | Application details and job description | `application` | always |
@@ -772,7 +779,7 @@ These do not change the architecture. Each one is checked where stated. If a che
 | **Q5** Manual status changes | Any status to any status; confirmation for Accepted, Rejected and Withdrawn; a timeline entry for every manual change | 2026-12-15 | §6.3 |
 | **Q6** Gmail context | `apiGmailContext` through authenticated `scripts.run`, **subject to R1** | 2026-12-15 | §8.4, §10.2 |
 | **Q7** Write coordination | All writes through the script, same lock, optimistic concurrency; transport `scripts.run` (C2) | 2026-12-15 | §8.4 |
-| **Q8** Duplicate rule | Same job URL = duplicate; otherwise normalised company + title + applied date within ±3 days; near-matches get Needs Review | 2026-12-15 | §6.4 |
+| **Q8** Duplicate rule | Same job URL, or same company + title within ±3 days = duplicate. Title missing + same company + same source within 3 days = possible duplicate: the existing row is flagged for review and no row is added. Anything else is a new application. (Refined 2026-12-15.) | 2026-12-15 | §6.4 |
 | **Q9** Reply detection | A reply after the last follow-up pauses it: "Reply received: review" | 2026-12-15 | FR-21 |
 | **Q10** Phone number | Optional, with country code, for WhatsApp links; sending stays manual | 2026-12-15 | §6.2, FR-27 |
 | **Q11** Indeed | Inspect the real Indeed emails first, then parse genuine application confirmations only | 2026-12-15 | §8.3 |
@@ -780,7 +787,7 @@ These do not change the architecture. Each one is checked where stated. If a che
 | **Q13** Resumes | Labels plus an optional local path or link; no server uploads in Phase 1 | 2026-12-15 | §6.2 |
 | **Q14** Ghosted days | 45 by default, configurable (through C9) | 2026-12-15 | §8.1 |
 | **Q15** Extension | A one-to-two-day feasibility spike; built in Phase 1 only if feasible and compliant | 2026-12-15 | FR-31 |
-| **Q16** Phase 2 scope | Interview Preparation, AI Mock Interviews and Learning & Progress accepted **provisionally**, as "Coming Soon" sections | 2026-12-15 | §3.2, FR-29 |
+| **Q16** Phase 2 scope | Interview Preparation, AI Mock Interviews and Learning & Progress accepted **provisionally**. Phase 1 shows them as "Coming Soon" only. No Phase 2 build until its requirements and technical design are approved separately. | 2026-12-15 | §3.2, FR-29 |
 
 ### 15.2 Owner checks that gate a component
 | Check | Gates | Recorded on |
