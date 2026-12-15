@@ -70,8 +70,10 @@ const REJECT_RE = /(unfortunately|not moving forward|other candidates|not been s
 const ASSESS_RE = /(assessment|coding test|online test|hackerrank|codility|take-home|aptitude test|screening call|coding round)/i;
 const INTERVIEW_RE = /(interview|shortlisted|next round|schedule a call|invite you to (a|an|the)|call with (our|the) (team|recruiter|hiring))/i;
 const OFFER_RE = /(offer letter|pleased to offer|delighted to offer|we would like to offer)/i;
-const IGNORE_FROM_RE = /(leetcode|steampowered|simplilearn|getjobcopilot|match\.indeed|medium\.com|substack|workafy|piripiricv|onwingspan|groww|newsletter)/i;
+const IGNORE_FROM_RE = /(leetcode|steampowered|simplilearn|getjobcopilot|match\.indeed|jobalert\.indeed|alert@indeed|medium\.com|substack|workafy|piripiricv|onwingspan|groww|newsletter)/i;
 const IGNORE_SUBJECT_RE = /(job alert|new jobs?|jobs? you might like|recommended|webinar|digest|reset password|welcome to|your copilot|weekly)/i;
+// Indeed Apply sends the application confirmations; match.indeed and jobalert.indeed only send job alerts.
+const INDEED_APPLY_FROM_RE = /indeedapply@indeed\.com/i;
 const ATS_DOMAINS = /^(greenhouse|lever|ashbyhq|smartrecruiters|myworkday|workday|wellfound|linkedin|gmail|google|recooty|workable|pinpoint|pinpointhq|icims|taleo|deel|hirevue|hackerrank|internshala|indeed|naukri|mail|email|noreply|no-reply|jobs|careers|talent)$/i;
 
 /* ============================== ENTRY POINTS ============================== */
@@ -155,6 +157,59 @@ function parseApplicationSubject(from, subject) {
     if (mt) return { company: mt[1].trim(), role: '', source: 'Wellfound' };
   }
   return null;
+}
+
+/**
+ * An Indeed Apply confirmation -> { company, role, location, link, source }, or null when the email
+ * is not a confirmation (for example a "Complete your application" reminder). The subject carries
+ * only the job title; the company and location are in the HTML body. company is '' when the body
+ * doesn't name one. link is the employer's job page when the email gives one, never Indeed's own
+ * tracking link (it carries account tokens).
+ */
+function parseIndeedConfirmation(subject, html) {
+  const mt = String(subject || '').match(/^Indeed Application:\s*(.*)$/i);
+  if (!mt) return null;
+  const role = mt[1].trim();
+  const lines = htmlToText(html);
+  const c = lines.join('\n').match(/items were sent to\s+([\s\S]+?)\.\s*Good luck/i);
+  const company = c ? c[1].replace(/\s+/g, ' ').trim() : '';
+  let location = '';
+  const at = company ? lines.indexOf(company) : -1;
+  if (at >= 0 && at + 1 < lines.length) {
+    const loc = lines[at + 1].match(/^-\s*(.+)$/);
+    if (loc) location = loc[1].trim();
+  }
+  return { company: company, role: role, location: location, link: indeedJobLink(html), source: 'Indeed' };
+}
+
+/** The employer's job URL inside Indeed's "view job" link (its next= parameter), or ''. */
+function indeedJobLink(html) {
+  const href = String(html || '').match(/href="([^"]*\/viewjob\?[^"]*)"/i);
+  if (!href) return '';
+  const next = decodeEntities(href[1]).match(/[?&]next=([^&]+)/);
+  if (!next) return '';
+  let url;
+  try { url = decodeURIComponent(next[1]); } catch (e) { return ''; }
+  return /^https?:\/\/[^\s"<>]+$/i.test(url) ? url : '';
+}
+
+/** The visible text of an HTML email as trimmed, non-empty lines, one per tag-separated block. */
+function htmlToText(html) {
+  const s = String(html || '')
+    .replace(/<(style|script|head|title)\b[\s\S]*?<\/\1>/gi, '')
+    .replace(/<!--[\s\S]*?-->/g, '')
+    .replace(/<[^>]*>/g, '\n');
+  return decodeEntities(s).split('\n')
+    .map(l => l.replace(/[\u00a0\u034f\u200b-\u200d\ufeff]/g, ' ').replace(/\s+/g, ' ').trim())
+    .filter(l => l !== '');
+}
+
+function decodeEntities(s) {
+  return String(s)
+    .replace(/&#(\d+);/g, (m, n) => String.fromCharCode(Number(n)))
+    .replace(/&#x([0-9a-f]+);/gi, (m, n) => String.fromCharCode(parseInt(n, 16)))
+    .replace(/&nbsp;/g, ' ').replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'")
+    .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
 }
 
 /** A status email -> 'Offer' | 'Rejected' | 'Assessment' | 'Interview Scheduled', or null to ignore it. */
@@ -442,8 +497,9 @@ function flagReview(ctx, r, reason) {
  * Adds an application row unless the duplicate rule (spec 6.4) says otherwise. A possible duplicate
  * adds no row: the existing row is flagged and the email is listed for review. Returns the new row, or null.
  */
-function addApplication(ctx, company, role, source, appliedDay, status, note, subject) {
-  const dup = duplicateCheck(ctx.rows, { company: company, role: role, link: '', applied: appliedDay });
+function addApplication(ctx, company, role, source, appliedDay, status, note, subject, more) {
+  const link = (more && more.link) || '', location = (more && more.location) || '';
+  const dup = duplicateCheck(ctx.rows, { company: company, role: role, link: link, applied: appliedDay });
   if (dup.kind === 'duplicate') return null;
   if (dup.kind === 'possible') {
     const what = source + ' confirmation "' + (subject || company) + '" on ' + fmtDay(appliedDay);
@@ -455,9 +511,11 @@ function addApplication(ctx, company, role, source, appliedDay, status, note, su
   const row = lastDataRow(ctx) + 1;
   if (row > ctx.sheet.getMaxRows()) ctx.sheet.insertRowsAfter(ctx.sheet.getMaxRows(), 20);
   const r = { row: row, appId: Utilities.getUuid(), company: company, role: role || '', source: source, applied: appliedDay,
-              status: status, last: null, next: null, notes: '', link: '', review: '' };
+              status: status, last: null, next: null, notes: '', link: link, review: '' };
   setCell(ctx, r, COL.COMPANY, company);
   if (role) setCell(ctx, r, COL.ROLE, role);
+  if (location) setCell(ctx, r, COL.LOC, location);
+  if (link) setCell(ctx, r, COL.LINK, link);
   setCell(ctx, r, COL.SRC, source);
   setCell(ctx, r, COL.APPLIED, toSerial(appliedDay));
   setCell(ctx, r, COL.STATUS, status);
@@ -626,8 +684,9 @@ function syncGmail(ctx) {
   const queries = [
     'from:jobs-noreply@linkedin.com (subject:"your application was sent" OR subject:"Your application to") ' + L,
     'from:hi.wellfound.com (subject:"successfully submitted" OR subject:"An update from") ' + L,
+    'from:indeedapply@indeed.com subject:"Indeed Application" ' + L,
     '(interview OR assessment OR "coding test" OR shortlisted OR "next round" OR hackerrank OR "offer letter" OR "pleased to offer" OR unfortunately OR "not moving forward" OR "other candidates" OR "regret to inform" OR "not selected") ' +
-      L + ' -in:sent -category:promotions -category:social -from:wellfound.com -from:linkedin.com'
+      L + ' -in:sent -category:promotions -category:social -from:wellfound.com -from:linkedin.com -from:indeedapply@indeed.com'
   ];
   queries.forEach(q => {
     GmailApp.search(q, 0, 100).forEach(th => {
@@ -647,7 +706,8 @@ function handleMessage(ctx, m) {
   const day = dayNum(m.getDate());
   if (day < today() - 5) return; // only recent messages inside older threads
 
-  // 1. LinkedIn and Wellfound application confirmations
+  // 1. Application confirmations: Indeed, then LinkedIn and Wellfound
+  if (INDEED_APPLY_FROM_RE.test(from)) return handleIndeedApply(ctx, m, subject, day);
   const app = parseApplicationSubject(from, subject);
   if (app) { addApplication(ctx, app.company, app.role, app.source, day, 'Applied', '', subject); return; }
   if (/linkedin\.com/i.test(from)) return;
@@ -677,6 +737,17 @@ function handleMessage(ctx, m) {
     return;
   }
   setStatusFromEmail(ctx, r, kind, m, kind + ' email: "' + subject.substring(0, 80) + '"');
+}
+
+function handleIndeedApply(ctx, m, subject, day) {
+  const p = parseIndeedConfirmation(subject, m.getBody() || '');
+  if (!p) return; // not a confirmation, for example "Complete your application"
+  if (!p.company) {
+    // A row without a company can't be matched or followed up, so list the email for you instead.
+    ctx.review.push({ company: 'Indeed', subject: subject, kind: 'Indeed confirmation: company not found', day: day });
+    return;
+  }
+  addApplication(ctx, p.company, p.role, p.source, day, 'Applied', '', subject, { link: p.link, location: p.location });
 }
 
 function handleWellfoundUpdate(ctx, m, subject, day) {

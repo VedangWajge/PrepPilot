@@ -31,6 +31,8 @@ const OPTIONAL_EXPORTS = [
   'parseStaleDays', 'setup', 'recordManualEdit', 'recordManualStatus', 'loadManual', 'ensureAppIds',
   // #34: status migration
   'planStatusMigration', 'fingerprintText', 'migrateStatuses', 'migrateStatusesDryRun', 'migrateStatusesApply',
+  // #24: Indeed parser
+  'parseIndeedConfirmation', 'htmlToText',
 ];
 
 /** Day number (days since 1970-01-01) of a calendar date. */
@@ -149,6 +151,7 @@ function message(env, m) {
     getSubject: () => m.subject,
     getDate: () => when,
     getPlainBody: () => m.body || '',
+    getBody: () => m.html || m.body || '',
   };
 }
 
@@ -192,7 +195,7 @@ function load(opts) {
   const context = {
     console,
     Date: FixedDate,
-    Math, JSON, String, Number, Array, Object, RegExp, parseInt,
+    Math, JSON, String, Number, Array, Object, RegExp, parseInt, decodeURIComponent,
     SpreadsheetApp: {
       getActive: () => ({
         id: 'ss',
@@ -243,12 +246,13 @@ function load(opts) {
   return env;
 }
 
-/** Which of Code.js's three Gmail queries a message would be found by. */
+/** Which of Code.js's Gmail queries a message would be found by. */
 function queryFits(q, m) {
   const from = m.getFrom().toLowerCase();
   if (q.indexOf('from:jobs-noreply@linkedin.com') === 0) return from.indexOf('jobs-noreply@linkedin.com') >= 0;
   if (q.indexOf('from:hi.wellfound.com') === 0) return from.indexOf('hi.wellfound.com') >= 0;
-  return from.indexOf('linkedin.com') < 0 && from.indexOf('wellfound.com') < 0;
+  if (q.indexOf('from:indeedapply@indeed.com') === 0) return from.indexOf('indeedapply@indeed.com') >= 0;
+  return from.indexOf('linkedin.com') < 0 && from.indexOf('wellfound.com') < 0 && from.indexOf('indeedapply@indeed.com') < 0;
 }
 
 /** Sheet1 data rows (without the header) as field objects, for assertions. */
