@@ -35,3 +35,18 @@ jobs:
 
       - name: Topic-bank and page-builder tests
         run: pytest -q
+
+  apps-script:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+
+      - name: Syntax check (Code.js)
+        run: node --check job-tracker/apps-script/Code.js
+
+      - name: Apps Script tests (fake Google services)
+        run: node --test job-tracker/apps-script/tests
