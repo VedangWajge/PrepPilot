@@ -12,8 +12,10 @@
  *  the onEdit trigger that records your hand edits to Status).
  *
  * SAFE BY DESIGN
- *  - Never writes to columns A, N, Q (your formulas). On existing rows it fills in only a missing
- *    App ID (column R), plus the status, dates and notes it changes.
+ *  - Never writes to columns A, N, Q (your formulas): setCell refuses them. On existing rows it fills
+ *    in only a missing App ID (column R), plus the status, dates, Review flag (S) and notes it changes.
+ *  - Notes (column P) are only ever appended to, never cut or overwritten.
+ *  - Rows that need your eye get Review = "Needs Review" in column S, with the reason added to Notes.
  *  - Never changes rows that are On Hold / Technical Interview / HR Interview / Offer / Accepted /
  *    Withdrawn. Emails about those rows are listed under "Review" instead.
  *  - Only moves a status "up" (Applied -> Assessment -> Interview Scheduled). Never downgrades.
@@ -41,7 +43,10 @@ const CFG = {
 };
 
 const COL = { COMPANY: 2, ROLE: 3, LOC: 4, MODE: 5, SRC: 6, LINK: 7, APPLIED: 8, STATUS: 9, RESUME: 10,
-              CONTACT: 11, LAST: 12, NEXT: 13, DAYS: 14, SAL: 15, NOTES: 16, FLAG: 17, APP_ID: 18 };
+              CONTACT: 11, LAST: 12, NEXT: 13, DAYS: 14, SAL: 15, NOTES: 16, FLAG: 17, APP_ID: 18, REVIEW: 19 };
+const FORMULA_COLS = [1, 14, 17];   // A, N, Q: never written
+const NEEDS_REVIEW = 'Needs Review';
+const NOTE_MAX = 50000;             // Google Sheets cell limit
 
 // The 14 statuses, in display order (spec 6.3).
 const STATUSES = ['Wishlist', 'Applied', 'Referral Requested', 'Assessment', 'Shortlisted', 'Interview Scheduled',
@@ -116,6 +121,7 @@ function dailyRun() {
   if (!lock.tryLock(30000)) return;
   try {
     const sheet = SpreadsheetApp.getActive().getSheetByName(CFG.SHEET);
+    ensureHeaders(sheet);
     ensureAppIds(sheet);
     const ctx = { sheet: sheet, rows: readRows(sheet), changes: [], review: [], seen: loadSeen(),
                   manual: loadManual(), staleDays: staleDays() };
@@ -187,10 +193,34 @@ function parseWellfoundDigest(body) {
   return out;
 }
 
-/** Duplicate rule: same normalised company and source, applied within 3 days. */
-function isDuplicate(rows, company, source, appliedDay) {
-  return rows.some(r => norm(r.company) === norm(company) && r.source === source &&
-                        r.applied !== null && Math.abs(r.applied - appliedDay) <= 3);
+/**
+ * The shared duplicate rule (spec 6.4, Q8). `cand` is {company, role, link, applied}. Checked in order:
+ *  1. same normalised job URL                                  -> 'duplicate'
+ *  2. same company and title (both present), within +-3 days     -> 'duplicate'
+ *  3. a title missing on either side, same company, within 3 days -> 'possible' (any source)
+ *  4. anything else                                              -> 'new'
+ * Returns {kind, row} where row is the matching existing row (null for 'new').
+ */
+function duplicateCheck(rows, cand) {
+  const url = normUrl(cand.link);
+  if (url) {
+    const r = rows.find(x => normUrl(x.link) === url);
+    if (r) return { kind: 'duplicate', row: r };
+  }
+  const near = rows.filter(x => norm(x.company) === norm(cand.company) && x.applied !== null &&
+                                Math.abs(x.applied - cand.applied) <= 3);
+  const same = near.find(x => x.role && cand.role && norm(x.role) === norm(cand.role));
+  if (same) return { kind: 'duplicate', row: same };
+  const possible = near.find(x => !x.role || !cand.role);
+  if (possible) return { kind: 'possible', row: possible };
+  return { kind: 'new', row: null };
+}
+
+/** A job URL reduced for comparison: no scheme, www, query, fragment or trailing slash; lower case. '' if none. */
+function normUrl(u) {
+  const s = String(u || '').trim().toLowerCase();
+  if (!s) return '';
+  return s.replace(/^https?:\/\//, '').replace(/^www\./, '').replace(/[?#].*$/, '').replace(/\/+$/, '');
 }
 
 /** A status cell -> one of the 14 (old names mapped to new), or the trimmed value as it is. */
@@ -223,11 +253,9 @@ function emailBlockReason(r, msgMs, manual) {
   return '';
 }
 
-/** Notes after appending a stamped note. Keeps only the last 300 characters. */
+/** Notes after appending a stamped note. Existing text is kept whole (C4); the caller checks NOTE_MAX. */
 function appendNoteText(existing, stamp) {
-  let n = existing ? existing + '; ' + stamp : stamp;
-  if (n.length > 300) n = n.substring(n.length - 300);
-  return n;
+  return existing ? existing + '; ' + stamp : stamp;
 }
 
 /**
@@ -331,10 +359,12 @@ function readRows(sheet) {
   let last = 0;
   for (let i = 0; i < colB.length; i++) if (String(colB[i][0]).trim() !== '') last = i + 1;
   if (!last) return [];
-  const v = sheet.getRange(2, 1, last, COL.APP_ID).getValues();
+  const v = sheet.getRange(2, 1, last, COL.REVIEW).getValues();
   return v.map((r, i) => ({
     row: i + 2,
     appId: String(r[COL.APP_ID - 1]).trim(),
+    link: String(r[COL.LINK - 1]).trim(),
+    review: String(r[COL.REVIEW - 1]).trim(),
     company: String(r[COL.COMPANY - 1]).trim(),
     role: String(r[COL.ROLE - 1]).trim(),
     source: String(r[COL.SRC - 1]).trim(),
@@ -346,9 +376,15 @@ function readRows(sheet) {
   }));
 }
 
-/** Adds the App ID header and gives every row with a company and no App ID a new one. Writes column R only. */
+/** Adds the App ID (R) and Review (S) headers if they are missing. */
+function ensureHeaders(sheet) {
+  [[COL.APP_ID, 'App ID'], [COL.REVIEW, 'Review']].forEach(h => {
+    if (String(sheet.getRange(1, h[0]).getValue()).trim() === '') sheet.getRange(1, h[0]).setValue(h[1]);
+  });
+}
+
+/** Gives every row with a company and no App ID a new one. Writes column R only. */
 function ensureAppIds(sheet) {
-  if (String(sheet.getRange(1, COL.APP_ID).getValue()).trim() === '') sheet.getRange(1, COL.APP_ID).setValue('App ID');
   const n = sheet.getMaxRows() - 1;
   if (n < 1) return;
   const b = sheet.getRange(2, COL.COMPANY, n, 1).getValues();
@@ -375,20 +411,51 @@ function lastDataRow(ctx) {
 }
 
 function setCell(ctx, rowObj, col, value) {
+  if (FORMULA_COLS.indexOf(col) >= 0) throw new Error('setCell: column ' + col + ' holds a formula and is never written');
   ctx.sheet.getRange(rowObj.row, col).setValue(value);
 }
 
+/**
+ * Appends a stamped note to column P. Never cuts existing text: if the cell would pass the 50,000
+ * character limit, P is left alone and the note goes to the Review list instead. Returns true if written.
+ */
 function addNote(ctx, r, text) {
-  r.notes = appendNoteText(r.notes, '[auto ' + fmtDay(today()) + '] ' + text);
+  const stamp = '[auto ' + fmtDay(today()) + '] ' + text;
+  const n = appendNoteText(r.notes, stamp);
+  if (n.length > NOTE_MAX) {
+    console.log('Notes full for App ID ' + r.appId + ': note sent to the Today tab');
+    ctx.review.push({ company: r.company, subject: stamp, kind: 'Note (Notes cell full)', day: today() });
+    return false;
+  }
+  r.notes = n;
   setCell(ctx, r, COL.NOTES, r.notes);
+  return true;
 }
 
-function addApplication(ctx, company, role, source, appliedDay, status, note) {
-  if (isDuplicate(ctx.rows, company, source, appliedDay)) return;
+/** Sets Review = Needs Review on row `r` and appends the reason to Notes (if a reason is given). */
+function flagReview(ctx, r, reason) {
+  if (r.review !== NEEDS_REVIEW) { r.review = NEEDS_REVIEW; setCell(ctx, r, COL.REVIEW, NEEDS_REVIEW); }
+  if (reason) addNote(ctx, r, 'Needs review: ' + reason);
+}
+
+/**
+ * Adds an application row unless the duplicate rule (spec 6.4) says otherwise. A possible duplicate
+ * adds no row: the existing row is flagged and the email is listed for review. Returns the new row, or null.
+ */
+function addApplication(ctx, company, role, source, appliedDay, status, note, subject) {
+  const dup = duplicateCheck(ctx.rows, { company: company, role: role, link: '', applied: appliedDay });
+  if (dup.kind === 'duplicate') return null;
+  if (dup.kind === 'possible') {
+    const what = source + ' confirmation "' + (subject || company) + '" on ' + fmtDay(appliedDay);
+    flagReview(ctx, dup.row, 'Possible duplicate: ' + what);
+    ctx.review.push({ company: dup.row.company, subject: (subject || company) + ' [possible duplicate of row ' + dup.row.row + ']',
+                      kind: 'Possible duplicate', day: appliedDay });
+    return null;
+  }
   const row = lastDataRow(ctx) + 1;
   if (row > ctx.sheet.getMaxRows()) ctx.sheet.insertRowsAfter(ctx.sheet.getMaxRows(), 20);
   const r = { row: row, appId: Utilities.getUuid(), company: company, role: role || '', source: source, applied: appliedDay,
-              status: status, last: null, next: null, notes: '' };
+              status: status, last: null, next: null, notes: '', link: '', review: '' };
   setCell(ctx, r, COL.COMPANY, company);
   if (role) setCell(ctx, r, COL.ROLE, role);
   setCell(ctx, r, COL.SRC, source);
@@ -400,8 +467,10 @@ function addApplication(ctx, company, role, source, appliedDay, status, note) {
   }
   if (note) addNote(ctx, r, note);
   setCell(ctx, r, COL.APP_ID, r.appId);
+  if (!role) flagReview(ctx, r, 'job title missing');
   ctx.rows.push(r);
   ctx.changes.push({ type: 'New application', company: company, detail: (role ? role + ' | ' : '') + source });
+  return r;
 }
 
 function setStatus(ctx, r, newStatus, msgDay, why) {
@@ -431,10 +500,11 @@ function setStatusFromEmail(ctx, r, newStatus, m, why, kind) {
   return setStatus(ctx, r, newStatus, day, why);
 }
 
-/** Lists every row whose status is not one of the 14 (after mapping old names). */
+/** Flags and lists every row whose status is not one of the 14 (after mapping old names). */
 function flagUnknownStatuses(ctx) {
   ctx.rows.forEach(r => {
     if (!isKnownStatus(r.status)) {
+      if (r.review !== NEEDS_REVIEW) flagReview(ctx, r, "Unrecognised status '" + r.status + "'");
       ctx.review.push({ company: r.company, subject: "Unrecognised status '" + r.status + "' in row " + r.row + ': fix it by hand',
                         kind: 'Status', day: today() });
     }
@@ -579,7 +649,7 @@ function handleMessage(ctx, m) {
 
   // 1. LinkedIn and Wellfound application confirmations
   const app = parseApplicationSubject(from, subject);
-  if (app) return addApplication(ctx, app.company, app.role, app.source, day, 'Applied', '');
+  if (app) { addApplication(ctx, app.company, app.role, app.source, day, 'Applied', '', subject); return; }
   if (/linkedin\.com/i.test(from)) return;
 
   // 2. Other Wellfound emails
@@ -601,6 +671,7 @@ function handleMessage(ctx, m) {
   if (kind === 'Offer') {
     // Offers are high-stakes: record it and flag for you to verify.
     if (setStatusFromEmail(ctx, r, 'Offer', m, 'Possible OFFER email: "' + subject + '" - verify')) {
+      flagReview(ctx, r, ''); // the note above carries the reason
       ctx.review.push({ company: r.company, subject: subject, kind: 'Offer (verify!)', day: day });
     }
     return;
@@ -615,9 +686,9 @@ function handleWellfoundUpdate(ctx, m, subject, day) {
       let r = ctx.rows.find(x => norm(x.company) === norm(e.company) && x.source === 'Wellfound' &&
                                  (x.applied === null || Math.abs(x.applied - (day - e.daysAgo)) <= 4));
       if (!r) {
-        addApplication(ctx, e.company, e.role, 'Wellfound', day - e.daysAgo, 'Ghosted', 'Wellfound: expired with no response');
-        const nr = ctx.rows[ctx.rows.length - 1];
-        if (nr) { nr.next = null; setCell(ctx, nr, COL.NEXT, ''); }
+        // A Ghosted row never gets a follow-up date. addApplication may add no row (a duplicate from
+        // another source), so nothing here touches "the last row".
+        addApplication(ctx, e.company, e.role, 'Wellfound', day - e.daysAgo, 'Ghosted', 'Wellfound: expired with no response', subject);
       } else {
         setStatusFromEmail(ctx, r, 'Ghosted', m, 'Wellfound: expired with no response');
       }

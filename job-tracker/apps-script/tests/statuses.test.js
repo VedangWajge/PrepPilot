@@ -78,7 +78,7 @@ test('a row whose status is not one of the 14 is listed for review and never cha
     emails: [REJECTION],
   });
   assert.equal(find(env, 'Acme Corp')[0].status, 'Pending');
-  assert.deepEqual(env.sheet1.writes, []);
+  assert.deepEqual(statusWrites(env), []);
   const text = todayText(env);
   assert.match(text, /Acme Corp\|Status\|.*Unrecognised status 'Pending' in row 2/);
   assert.match(text, /Globex\|Status\|.*Unrecognised status '' in row 3/);
