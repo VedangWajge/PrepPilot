@@ -64,7 +64,7 @@ The request was to make this spec conform to **brand guidelines, security polici
 
 **Skills applied:**
 - `dataviz`: used for §11.5 (form choice, colour jobs, status-colour reservation, legend and table-view rules).
-- Its palette validator (`validate_palette.js`) **was not run**, because Node.js is not installed on the authoring machine. The spec therefore uses no categorical palette: it uses one sequential hue plus the reserved status colours, taken unchanged from the skill's pre-validated reference palette. If a real brand palette replaces them, run the validator in CI or on any machine with Node (§11.6).
+- The spec uses no categorical palette: it uses one sequential hue plus the reserved status colours, taken unchanged from the skill's pre-validated reference palette. The skill's checks were run on 2026-12-15 (Node v26); §11.6 has the results. The palette validator tests categorical palettes only, so the contrast checks are the ones that apply here. If a real brand palette replaces these colours, re-run both (§11.6).
 - `security-review`: this reviews code changes, not a plan, so it is **required on every implementation PR** (§13.3) and was not applied to this document.
 
 **Owner decision (C8):** these are temporary working standards until real policies are supplied. Every "conforms to" in this spec means "meets the working standard named above", not verified compliance.
@@ -615,8 +615,26 @@ These are derived from the project's existing shipped styles (`scripts/build_htm
 | `--status-warning` / `serious` / `critical` / `good` | `#fbb315` / `#f18a59` / `#dc3c3d` / `#0aac23` | same | dataviz reference status palette (fixed) |
 | Font | `system-ui, -apple-system, "Segoe UI", sans-serif` | same | dataviz; matches the current site |
 
-- **Contrast:** on light surfaces, warning and serious are below 3:1 by design. They are therefore used only as chips with an icon and a dark text label, never as text colour.
-- **To verify:** check `--accent` `#3b5bdb` on `#ffffff` with a contrast tool in CI. It must reach at least 4.5:1 for link text. Run the dataviz validator if any token changes (it needs Node; see §2).
+- **Status chips are outlined, never filled:**
+  - A chip has the normal surface background (`--surface`).
+  - It has a status-coloured icon and a 1 px border in the status colour.
+  - Its label is in `--text`.
+  - A status colour is **never** used as text, or as a background behind text. This follows the `dataviz` rule that status colours are fixed and always paired with an icon and a label.
+  - Reason: no text colour reaches 4.5:1 on a filled critical chip (`#dc3c3d`): white measures 4.41:1 and dark 3.80:1.
+  - On light surfaces, the warning and serious icons are below 3:1 by design. The text label carries the meaning, so the icon is a redundant cue.
+- **Contrast measured 2026-12-15** with the `dataviz` skill's `contrast()` (WCAG 2.x ratio):
+
+  | Pair | Light | Dark | Needs |
+  |---|---|---|---|
+  | `--text` on `--surface` (also the chip label) | 16.79 | 13.45 | 4.5 |
+  | `--text-muted` on `--surface` | 5.74 | 5.90 | 4.5 |
+  | `--text-muted` on `--bg` | 5.37 | 6.55 | 4.5 |
+  | `--accent` link text on `--surface` | 5.67 | 6.86 | 4.5 |
+  | `--accent` focus ring on `--surface` | 5.67 | 6.86 | 3 |
+  | `--chart-bar` on `--surface` | 4.13 | 4.79 | 3 |
+
+  All pass. Running `validate_palette.js` on the status colours together fails its categorical checks; for example, red against green measures ΔE 4.0 for deuteranopia. That is expected, because they are not a categorical palette. It confirms why status is never shown by colour alone.
+- **Re-check:** if any token changes, re-run the contrast checks above (CI's `frontend` job can run them with Node). Run the palette validator only if a categorical palette is ever added.
 - **When the real brand guidelines exist:** replace this table and the `dataviz` parameters together, and re-validate.
 
 ### 11.7 Accessibility (target: WCAG 2.2 AA [DECIDED C8])
@@ -736,7 +754,7 @@ These do not change the architecture. Each one is checked where stated. If a che
 | **R9** | **Version drift.** `Code.js` is pasted by hand, so the live script can lag behind the repo. | C9, I7 | FR-32: Sheet writes are blocked until the deployed version is verified. The cost is that forgetting to paste `Code.js` pauses Sheet edits until it is pasted, so the PR checklist (§13.1) includes bumping `SCRIPT_VERSION` and pasting. |
 
 ### 14.3 Concerns that remain (no conflict)
-- **The `dataviz` palette validator has not been run**, because Node.js is not installed on the authoring machine. The spec uses only the skill's pre-checked colours, as C8 allows. Run the validator when Node is available, and in any case before J3.
+- **Colour checks: done 2026-12-15** (§11.6). Every text and mark pair passes. A filled critical chip failed 4.5:1, so status chips are now outlined, with the label in `--text`. The pre-J3 review (C8) still covers contrast against any real brand palette that arrives.
 - **The extension and LinkedIn's terms.** Automated reading of LinkedIn pages may break its User Agreement even when it is user-initiated. That is the first gate in the J6 spike (FR-31).
 
 ---
