@@ -20,6 +20,12 @@ venv/
 .ruff_cache/
 *.egg-info/
 
+# Job tracker: local databases and data directories must never be committed
+*.db
+*.sqlite*
+job-tracker/**/data/
+node_modules/
+
 # Editors / OS
 .vscode/
 .idea/

@@ -1,0 +1,46 @@
+# PrepPilot job tracker: backend
+
+A local FastAPI app. It listens on `127.0.0.1:8765` only and keeps its data outside the repository.
+Design: [`spec.md`](../../spec.md) §5, §9 and §12. This is the skeleton (#28): settings, the
+local-API protections, and Google sign-in. Models, sync and the screens come in later PRs.
+
+## Run it
+From the repository root, with the repo's virtual environment (Windows shown):
+
+```
+.venv\Scripts\python.exe -m pip install -r job-tracker/backend/requirements-dev.txt
+cd job-tracker/backend
+..\..\.venv\Scripts\python.exe -m app
+```
+
+Then open <http://127.0.0.1:8765/>. Tests and lint, from the repository root:
+
+```
+.venv\Scripts\python.exe -m pytest job-tracker/backend -q
+.venv\Scripts\ruff.exe check .
+```
+
+## Where the data lives
+`%LOCALAPPDATA%\PrepPilot\` on Windows, `~/.local/share/preppilot/` elsewhere. Set
+`PREPPILOT_DATA_DIR` to use another folder. The app refuses a folder inside a git repository, and
+`.gitignore` also blocks `*.db`, `*.sqlite*` and `job-tracker/**/data/`. Turn on disk encryption
+(BitLocker on Windows) so the database is protected if the laptop is lost.
+
+## How the local API is protected
+- It binds to `127.0.0.1` and checks the `Host` header, so DNS rebinding fails.
+- Every `/api` request needs the `X-PrepPilot-Token` header. The token is random, created at
+  start-up and never logged. The page at `/` carries it in a `<meta name="preppilot-token">` tag.
+- Requests with a foreign `Origin` are refused, and there is no CORS.
+- Responses carry `Content-Security-Policy: default-src 'self'`; the API docs are switched off.
+
+This stops malicious websites. It doesn't stop other programs running as you, which can read the
+same files anyway.
+
+## Connect Google (needed from the sync PR onwards)
+1. In your Google Cloud project, create an OAuth client of type **Desktop app** and download its JSON.
+2. Save it as `google_client.json` in the data directory.
+3. `POST /api/google/connect` opens the browser sign-in. The refresh token goes to the OS keyring
+   (Windows Credential Manager); nothing is written to a file.
+
+Only `openid`, the account email and `spreadsheets.readonly` are requested. The scopes that
+`scripts.run` needs are added after the feasibility test (#36) and your explicit acceptance (R1).

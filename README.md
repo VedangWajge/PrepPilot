@@ -157,7 +157,8 @@ PrepPilot/
 │   ├── candidate_profile.md    # resume as text (no contact details), read by the Vedang agent
 │   └── transcripts/            # saved interviews
 ├── job-tracker/
-│   └── apps-script/Code.js     # live Google Apps Script: Gmail -> Sheet -> daily email
+│   ├── apps-script/Code.js     # live Google Apps Script: Gmail -> Sheet -> daily email
+│   └── backend/                # local FastAPI backend (127.0.0.1 only); see its README
 ├── docs/
 │   ├── PLAN-prep-app-and-job-tracker.md   # earlier plan (INTENT.md supersedes it)
 │   └── requirements/final_talk.md         # requirements interview behind INTENT.md
