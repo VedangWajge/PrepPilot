@@ -173,6 +173,17 @@ def test_duplicate_looking_rows_are_listed_not_changed(session):
     assert len(apps(session)) == 5
 
 
+def test_rows_with_no_known_company_are_not_called_duplicates(session):
+    placeholder = "(Company not in email \u2013 Indeed)"
+    _, conflicts = sync_once(
+        session,
+        row(1, placeholder, role="Frontend Developer", applied=D),
+        row(2, placeholder, role="Front End Developer", applied=D),
+        row(3, placeholder, role="Frontend Developer", applied=D),
+    )
+    assert [c for c in conflicts if c["type"] == "duplicate_rows"] == []
+
+
 def test_nothing_from_the_formula_columns_is_stored(session):
     sync_once(session, row(1, applied=D))
     a = apps(session)["app-1"]
