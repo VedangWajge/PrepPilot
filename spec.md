@@ -265,12 +265,12 @@ Wishlist · Applied · Referral Requested · Assessment · Shortlisted · Interv
 **The rule (Q8, refined 2026-12-15):** checked in order against existing rows. The first rule that matches decides.
 1. **Same job URL** (normalised): a **duplicate**. No new row.
 2. **Same company, same title, applied within ±3 days** (both records have a title; `norm()` on company and title): a **duplicate**. No new row.
-3. **Possible duplicate:** a title is missing on either side, the company is the same, the **source is the same**, and the applied dates are within 3 days. For example, a second LinkedIn "sent to Acme" email.
+3. **Possible duplicate:** a title is missing on either side, the company is the same, and the applied dates are within 3 days, **whatever the source**. For example, a second LinkedIn "sent to Acme" email, or a LinkedIn and then an Indeed confirmation for Acme, both without a title. A different source does not prove a different job.
    - **No new row is created**, so repeated confirmation emails don't multiply rows.
    - **Nothing is silently discarded:** the **existing** row is flagged Needs Review with the reason `Possible duplicate: <source> confirmation "<subject>" on <date>`, and the email is listed in the Today tab's Review list. If it really was a different application, the owner adds it by hand (or with Quick Add).
-4. **Anything else is a new application:** different titles, a different source, or more than 3 days apart. Two applications to the same company are never assumed to be the same job.
+4. **Anything else is a new application:** different titles (both present), a different company, or more than 3 days apart. Two applications to the same company are never assumed to be the same job.
 
-Compared with today's script (company + source within ±3 days, then silently skipped), rule 3 keeps the protection against repeated emails but makes the skip visible. Rule 2 catches duplicates across different sources when both have a title.
+Compared with today's script (company + source within ±3 days, then silently skipped), rule 3 keeps the protection against repeated emails but makes the skip visible, and extends it across sources. Rule 2 catches duplicates across different sources when both have a title.
 
 Manual add (FR-3): rules 1 and 2 show the existing record with "Open existing" or "Create anyway". Rule 3 warns "Possible duplicate" and offers "Create anyway (flag for review)".
 
@@ -781,7 +781,7 @@ These do not change the architecture. Each one is checked where stated. If a che
 | **Q5** Manual status changes | Any status to any status; confirmation for Accepted, Rejected and Withdrawn; a timeline entry for every manual change | 2026-12-15 | §6.3 |
 | **Q6** Gmail context | `apiGmailContext` through authenticated `scripts.run`, **subject to R1** | 2026-12-15 | §8.4, §10.2 |
 | **Q7** Write coordination | All writes through the script, same lock, optimistic concurrency; transport `scripts.run` (C2) | 2026-12-15 | §8.4 |
-| **Q8** Duplicate rule | Same job URL, or same company + title within ±3 days = duplicate. Title missing + same company + same source within 3 days = possible duplicate: the existing row is flagged for review and no row is added. Anything else is a new application. (Refined 2026-12-15.) | 2026-12-15 | §6.4 |
+| **Q8** Duplicate rule | Same job URL, or same company + title within ±3 days = duplicate. Title missing + same company within 3 days, any source = possible duplicate: the existing row is flagged for review and no row is added. Anything else is a new application. (Refined 2026-12-15.) | 2026-12-15 | §6.4 |
 | **Q9** Reply detection | A reply after the last follow-up pauses it: "Reply received: review" | 2026-12-15 | FR-21 |
 | **Q10** Phone number | Optional, with country code, for WhatsApp links; sending stays manual | 2026-12-15 | §6.2, FR-27 |
 | **Q11** Indeed | Inspect the real Indeed emails first, then parse genuine application confirmations only | 2026-12-15 | §8.3 |
