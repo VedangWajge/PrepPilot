@@ -372,12 +372,13 @@ All changes keep `dailyRun`, the 7 AM trigger, the Today tab and the email summa
 - **Manual-change timestamps [DECIDED C6]:**
   - `apiSetStatus` (§8.4) records the time of a status change made in the app.
   - An **installable `onEdit` trigger** records the time when the owner edits column I directly in the Sheet. `onEdit` fires only for edits made by a person in the Sheet, never for the script's own writes. (Whether the trigger can write Script Properties reliably is checked in §8.7.)
-  - Both store `{appId: {at: epochMs, to: '<new status>'}}` in Script Properties key `manualStatusAt`. If the map grows past 9 KB, it moves to a hidden column T. A separate key, `manualAppliedAt` (`{appId: epochMs}`), records only manual moves **into Applied**, for the Ghosted count.
+  - Both store one Script Property per application, key `manual:<appId>`, value `{at: epochMs, to: '<new status>', appliedAt: epochMs}`. `appliedAt` records only the latest manual move **into Applied**, for the Ghosted count. One key per App ID keeps each value far below the 9 KB Script Properties limit, so no hidden spill-over column is needed (the 500 KB total allows several thousand applications). (Implemented in #34; this replaces the earlier single `manualStatusAt` map with a column T fallback.)
+  - A row typed by hand has no App ID until the next run. If its status is edited before then, the trigger gives it one first, under the script lock (writing column R only).
   - Before any email-driven `setStatus`, the script compares the email's date with the row's timestamp and skips older emails. The skip is listed in the Today tab's Review list, so nothing is lost silently.
 - **Ghosted [DECIDED C9, Q14]:**
   - `markStale` keeps its current safeguard: only an `Applied` row can become Ghosted.
   - The day count comes from Script Properties `STALE_DAYS` (default 45). The app changes it through `apiSetConfig` (§8.4).
-  - [DECIDED I3] The count runs from the **later** of the applied date and the row's latest **manual move into Applied** (`manualAppliedAt`). Without this, a row the owner moved back to Applied would be Ghosted again the next morning. Manual changes to any other status, and edits to other fields, do **not** reset the count.
+  - [DECIDED I3] The count runs from the **later** of the applied date and the row's latest **manual move into Applied** (`appliedAt` in `manual:<appId>`). Without this, a row the owner moved back to Applied would be Ghosted again the next morning. Manual changes to any other status, and edits to other fields, do **not** reset the count.
 
 ### 8.2 App ID, Review and Notes columns (#35) [DECIDED C3, C4]
 - Add headers `App ID` (R) and `Review` (S) if they are missing.
