@@ -82,7 +82,8 @@ Steps 2, 3 and 4 can run in parallel once step 1 is merged.
   - the migration needs a dry run, a fingerprint approval and a full backup;
   - the Sheet's version history is the fallback.
 - **Manual paste of `Code.js` (R9).** If the paste is missed, the app blocks Sheet writes. Mitigation: every PR that touches `Code.js` bumps `SCRIPT_VERSION` and says "paste into Apps Script" under Notes for review.
-- **Node.js is not installed on the dev machine.** The Apps Script tests, the frontend and the dataviz palette validator all need it. Mitigation: install Node LTS before J1 step 1; until then, CI is the only place they run.
+- **Node.js version drift.** Node v26 is installed on the dev machine (checked 2026-12-15: `node --check Code.js` passes). CI must pin the same major version (`actions/setup-node` with `node-version: 26`), so local and CI results agree.
+- **Status chip contrast (found with the dataviz contrast check).** No text colour reaches 4.5:1 on a filled critical chip (`#dc3c3d`). Mitigation: a spec change proposed separately, with chips that have a status-coloured icon and border and the label in the normal text colour. Not adopted until the owner approves it; it must be settled before J3.
 - **Open questions Q4–Q15 gate most steps.** Mitigation: an undecided step is skipped, not guessed, and the gates above show which question each step waits on.
 - **Gemini free-tier quotas and terms (R6).** Mitigation: the Claude hand-off works without Gemini, so J5 can ship before the Gemini gate passes.
 
