@@ -24,6 +24,15 @@ Vedang reviews and merges every change. Claude never changes `main` directly.
 
 The *Build study pages* workflow commits the regenerated `topics.html` to `main` as `github-actions[bot]` after a merge. That is automation, not Claude, and it is expected.
 
+## Verifying your work
+- Build: `python scripts/build_html.py`
+- Test: `pytest -q` and `node --check job-tracker/apps-script/Code.js` (never skip a failing test)
+- Lint: `ruff check .` (zero warnings)
+
+Run all three before reporting done, and paste the output. On this Windows machine, run the Python tools from the repo's virtual environment: `.venv\Scripts\python.exe`, `.venv\Scripts\ruff.exe`.
+If a test fails, fix the code, not the test.
+When the job-tracker backend and frontend exist, add their commands here (see `spec.md` §13.2).
+
 ## Project basics
 - `interview-prep/`: the topic bank (markdown is the source), the generated pages in `site/`, the candidate profile and the transcripts.
 - `job-tracker/`: the job-search app. `INTENT.md` is the requirements source of truth; build nothing marked Proposed or Recommendation without Vedang's sign-off. `apps-script/Code.js` is the live Google Apps Script. Changes there must also be pasted into Apps Script by hand, so say so in the PR.
