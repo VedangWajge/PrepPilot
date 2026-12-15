@@ -83,7 +83,7 @@ Steps 2, 3 and 4 can run in parallel once step 1 is merged.
   - the Sheet's version history is the fallback.
 - **Manual paste of `Code.js` (R9).** If the paste is missed, the app blocks Sheet writes. Mitigation: every PR that touches `Code.js` bumps `SCRIPT_VERSION` and says "paste into Apps Script" under Notes for review.
 - **Node.js version drift.** Node v26 is installed on the dev machine (checked 2026-12-15: `node --check Code.js` passes). CI must pin the same major version (`actions/setup-node` with `node-version: 26`), so local and CI results agree.
-- **Status chip contrast (found with the dataviz contrast check).** No text colour reaches 4.5:1 on a filled critical chip (`#dc3c3d`). Mitigation: a spec change proposed separately, with chips that have a status-coloured icon and border and the label in the normal text colour. Not adopted until the owner approves it; it must be settled before J3.
+- **Status chip contrast (found with the dataviz contrast check).** No text colour reaches 4.5:1 on a filled critical chip (`#dc3c3d`). Mitigation: a spec change proposed separately, with chips that have a status-coloured icon and border and the label in the normal text colour. Decided on 15 Dec 2026 (pre-J3 review, #30): chips are outlined, and the light-mode warning and serious colours are darkened so their icon and border reach 3:1 (spec §11.6).
 - **Owner checks still gate some steps** (all open questions are decided). Mitigation: a gated step waits; the gates above name the check (R1, migration approval, pre-J3 review, Gemini terms).
 - **Gemini free-tier quotas and terms (R6).** Mitigation: the Claude hand-off works without Gemini, so J5 can ship before the Gemini gate passes.
 
