@@ -56,3 +56,16 @@ same files anyway.
 
 Only `openid`, the account email and `spreadsheets.readonly` are requested. The scopes that
 `scripts.run` needs are added after the feasibility test (#36) and your explicit acceptance (R1).
+
+## Sync from the Sheet
+1. Connect Google (above). The Sheets API must be enabled in your Cloud project.
+2. Tell the app which Sheet to read: `PUT /api/settings` with `{"sheet_id": "<link or ID>"}`.
+   The ID is stored in the local database, never in git.
+3. `POST /api/sync/sheet` runs a sync now. While the app is open it also syncs every 10 minutes.
+
+The sync only reads the Sheet. It is safe to run any number of times: a second run changes
+nothing. Rows are matched by their App ID (column R). A row taken out of the Sheet is marked
+as removed, not deleted, and comes back if you restore it. Rows with no App ID, copied App IDs
+and unreadable dates are listed in the run's `conflicts` and never guessed at. If the headers
+have moved, the sync stops and names the column. Old status names are shown as the new names;
+nothing is written back to the Sheet.

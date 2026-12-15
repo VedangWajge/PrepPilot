@@ -2,16 +2,27 @@
 
 from __future__ import annotations
 
+import asyncio
 import html
+import logging
+from contextlib import asynccontextmanager
 
 from fastapi import APIRouter, FastAPI, Request
 from fastapi.responses import HTMLResponse, JSONResponse
+from pydantic import BaseModel, ConfigDict
+from sqlalchemy.orm import Session, sessionmaker
 
 from app import __version__
 from app.config import Settings
+from app.db import database_url, make_engine, make_session_factory
 from app.google.auth import GoogleAuth, GoogleAuthError, GoogleNotConfigured
+from app.google.sheets_reader import GoogleSheetsReader, InvalidSheetId, extract_sheet_id
 from app.problems import install_problem_handlers, problem
 from app.security import LocalOnlyMiddleware, new_token
+from app.settings_store import SHEET_ID, get_setting, set_setting
+from app.sync import SyncBusy, SyncFailed, SyncNotReady, SyncService
+
+log = logging.getLogger(__name__)
 
 PLACEHOLDER_PAGE = """<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><title>PrepPilot</title>
@@ -21,20 +32,46 @@ PLACEHOLDER_PAGE = """<!doctype html>
 """
 
 
+class SettingsUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    sheet_id: str | None = None  # the Sheet's ID or its link
+
+
 def create_app(
     settings: Settings | None = None,
     token: str | None = None,
     google: GoogleAuth | None = None,
+    session_factory: sessionmaker[Session] | None = None,
+    sync: SyncService | None = None,
 ) -> FastAPI:
     settings = settings or Settings.from_env()
     token = token or new_token()
     google = google or GoogleAuth(settings.google_client_file)
+    session_factory = session_factory or make_session_factory(
+        make_engine(database_url(settings))
+    )
+    sync = sync or SyncService(
+        session_factory,
+        GoogleSheetsReader(google.credentials),
+        is_connected=lambda: google.status().connected,
+    )
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI):
+        task = None
+        if settings.sync_interval_seconds > 0:
+            task = asyncio.create_task(_sync_loop(sync, settings.sync_interval_seconds))
+        yield
+        if task:
+            task.cancel()
 
     # The interactive docs and the OpenAPI schema are off: nothing needs them in this local app.
     app = FastAPI(title="PrepPilot", version=__version__, docs_url=None, redoc_url=None,
-                  openapi_url=None)
+                  openapi_url=None, lifespan=lifespan)
     app.state.settings = settings
     app.state.google = google
+    app.state.sessions = session_factory
+    app.state.sync = sync
     app.add_middleware(LocalOnlyMiddleware, settings=settings, token=token)
     install_problem_handlers(app)
 
@@ -51,7 +88,14 @@ def create_app(
 
     @api.get("/system/status")
     def system_status(request: Request) -> dict:
-        return {"app_version": __version__, "google": request.app.state.google.status().as_dict()}
+        service: SyncService = request.app.state.sync
+        runs = service.runs(limit=1)
+        return {
+            "app_version": __version__,
+            "google": request.app.state.google.status().as_dict(),
+            "sync": {"ready": service.readiness() is None, "not_ready_reason": service.readiness(),
+                     "last_run": runs[0] if runs else None},
+        }
 
     @api.post("/google/connect")
     def google_connect(request: Request) -> JSONResponse:
@@ -69,5 +113,48 @@ def create_app(
         revoked = request.app.state.google.disconnect()
         return {"revoked": revoked, **request.app.state.google.status().as_dict()}
 
+    @api.get("/settings")
+    def get_settings(request: Request) -> dict:
+        with request.app.state.sessions() as session:
+            return {"sheet_id": get_setting(session, SHEET_ID)}
+
+    @api.put("/settings", response_model=None)
+    def put_settings(body: SettingsUpdate, request: Request) -> dict | JSONResponse:
+        with request.app.state.sessions() as session, session.begin():
+            if body.sheet_id is not None:
+                try:
+                    set_setting(session, SHEET_ID, extract_sheet_id(body.sheet_id))
+                except InvalidSheetId as exc:
+                    return problem(422, str(exc))
+            return {"sheet_id": get_setting(session, SHEET_ID)}
+
+    @api.post("/sync/sheet", response_model=None)
+    def sync_sheet(request: Request) -> dict | JSONResponse:
+        # A plain `def`: the sync does network and database work in a worker thread.
+        try:
+            return request.app.state.sync.run()
+        except SyncNotReady as exc:
+            return problem(409, str(exc))
+        except SyncBusy as exc:
+            return problem(409, str(exc))
+        except SyncFailed as exc:
+            return problem(502, f"The sync failed: {exc}")
+
+    @api.get("/sync/runs")
+    def sync_runs(request: Request, limit: int = 20) -> list[dict]:
+        return request.app.state.sync.runs(limit=max(1, min(limit, 100)))
+
     app.include_router(api)
     return app
+
+
+async def _sync_loop(service: SyncService, interval: float) -> None:
+    """Syncs at start-up and then every `interval` seconds. Never lets an error end the loop."""
+    while True:
+        try:
+            await asyncio.to_thread(service.run_if_ready)
+        except SyncFailed:
+            pass  # already recorded in the run history
+        except Exception as exc:  # keep the loop alive
+            log.warning("background sync error: %s", type(exc).__name__)
+        await asyncio.sleep(interval)

@@ -1,0 +1,97 @@
+{
+  "_comment": "Test cases for the duplicate rule (spec 6.4, Q8), shared by the Apps Script tests (Node) and the backend tests (pytest) so the two implementations cannot drift apart. Dates are ISO days. All names are made up.",
+  "norm": [
+    ["Acme Corp", "acmecorp"],
+    ["ACME CORP.", "acmecorp"],
+    ["Globex Technologies Private Limited", "globex"],
+    ["Initech Pvt. Ltd.", "initech"],
+    ["Hooli Solutions Inc", "hooli"],
+    ["Tech-Nova LLP", "technova"],
+    ["Café Pvt", "cafe"],
+    ["", ""]
+  ],
+  "norm_url": [
+    ["https://careers.acme.example/jobs/42?src=indeed", "careers.acme.example/jobs/42"],
+    ["http://www.Acme.example/Jobs/42/", "acme.example/jobs/42"],
+    ["careers.acme.example/jobs/42#apply", "careers.acme.example/jobs/42"],
+    ["   ", ""],
+    [null, ""]
+  ],
+  "duplicate_check": [
+    {
+      "name": "the same job link is a duplicate, whatever the company or date",
+      "rows": [{"company": "Acme Corporation", "role": "Platform Engineer", "link": "https://acme.example/jobs/1?x=1", "applied": "2026-10-01"}],
+      "candidate": {"company": "Other Co", "role": "Anything", "link": "http://www.acme.example/jobs/1/", "applied": "2026-12-15"},
+      "expect": {"kind": "duplicate", "row": 0}
+    },
+    {
+      "name": "the same company and title within 3 days is a duplicate",
+      "rows": [{"company": "Acme Corp", "role": "Backend Engineer", "link": "", "applied": "2026-12-12"}],
+      "candidate": {"company": "Acme Corp Pvt Ltd", "role": "backend engineer", "link": "", "applied": "2026-12-15"},
+      "expect": {"kind": "duplicate", "row": 0}
+    },
+    {
+      "name": "the same company and title 4 days apart is a new application",
+      "rows": [{"company": "Acme Corp", "role": "Backend Engineer", "link": "", "applied": "2026-12-11"}],
+      "candidate": {"company": "Acme Corp", "role": "Backend Engineer", "link": "", "applied": "2026-12-15"},
+      "expect": {"kind": "new", "row": null}
+    },
+    {
+      "name": "two different titles at the same company are two applications",
+      "rows": [{"company": "Acme Corp", "role": "Backend Engineer", "link": "", "applied": "2026-12-15"}],
+      "candidate": {"company": "Acme Corp", "role": "Frontend Engineer", "link": "", "applied": "2026-12-15"},
+      "expect": {"kind": "new", "row": null}
+    },
+    {
+      "name": "no title on the candidate, same company within 3 days: possible duplicate",
+      "rows": [{"company": "Acme Corp", "role": "Backend Engineer", "link": "", "applied": "2026-12-14"}],
+      "candidate": {"company": "Acme Corp", "role": "", "link": "", "applied": "2026-12-15"},
+      "expect": {"kind": "possible", "row": 0}
+    },
+    {
+      "name": "no title on the existing row, same company within 3 days: possible duplicate",
+      "rows": [{"company": "Acme Corp", "role": "", "link": "", "applied": "2026-12-13"}],
+      "candidate": {"company": "Acme Corp", "role": "Backend Engineer", "link": "", "applied": "2026-12-15"},
+      "expect": {"kind": "possible", "row": 0}
+    },
+    {
+      "name": "no title but 4 days apart is new",
+      "rows": [{"company": "Acme Corp", "role": "", "link": "", "applied": "2026-12-11"}],
+      "candidate": {"company": "Acme Corp", "role": "", "link": "", "applied": "2026-12-15"},
+      "expect": {"kind": "new", "row": null}
+    },
+    {
+      "name": "a different company is new",
+      "rows": [{"company": "Acme Corp", "role": "", "link": "", "applied": "2026-12-15"}],
+      "candidate": {"company": "Globex", "role": "", "link": "", "applied": "2026-12-15"},
+      "expect": {"kind": "new", "row": null}
+    },
+    {
+      "name": "the source is not part of the rule: untitled rows from different sources still flag",
+      "rows": [{"company": "Acme Corp", "role": "", "link": "", "applied": "2026-12-14", "source": "LinkedIn"}],
+      "candidate": {"company": "Acme Corp", "role": "", "link": "", "applied": "2026-12-15", "source": "Indeed"},
+      "expect": {"kind": "possible", "row": 0}
+    },
+    {
+      "name": "a row with no applied date is never near",
+      "rows": [{"company": "Acme Corp", "role": "Backend Engineer", "link": "", "applied": null}],
+      "candidate": {"company": "Acme Corp", "role": "Backend Engineer", "link": "", "applied": "2026-12-15"},
+      "expect": {"kind": "new", "row": null}
+    },
+    {
+      "name": "a duplicate beats a possible duplicate",
+      "rows": [
+        {"company": "Acme Corp", "role": "", "link": "", "applied": "2026-12-15"},
+        {"company": "Acme Corp", "role": "Backend Engineer", "link": "", "applied": "2026-12-14"}
+      ],
+      "candidate": {"company": "Acme Corp", "role": "Backend Engineer", "link": "", "applied": "2026-12-15"},
+      "expect": {"kind": "duplicate", "row": 1}
+    },
+    {
+      "name": "no rows is new",
+      "rows": [],
+      "candidate": {"company": "Acme Corp", "role": "Backend Engineer", "link": "", "applied": "2026-12-15"},
+      "expect": {"kind": "new", "row": null}
+    }
+  ]
+}

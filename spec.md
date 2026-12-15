@@ -481,7 +481,7 @@ The base is `http://127.0.0.1:8765/api`. JSON bodies use Pydantic models. Errors
 | `POST /ai/context-preview` | Build the context for a follow-up or summary and return the itemised manifest (§10.4) | 24 |
 | `POST /ai/drafts` | Generate with the context the user approved. Returns the draft, or `handoff_required` with the prompt. | 23–24 |
 | `POST /ai/drafts/{id}/handoff-response` | Store the reply pasted from Claude as the draft | §10.5 |
-| `POST /sync/sheet`, `GET /sync/runs` | Start a sync and view its history | §6 |
+| `POST /sync/sheet`, `GET /sync/runs` | Start a sync and view its history. 409 if Google or the Sheet isn't set up, or a sync is already running; 502 if the read fails (the run is still recorded). The app also syncs by itself every 10 minutes while it is open. | §6 |
 | `GET/PUT /settings`, `POST /settings/gemini-key`, `DELETE /settings/gemini-key` | Settings. The Gemini key goes to the keyring and is never returned; the API reports only "set" or "not set" [DECIDED C9]. Ghosted days are forwarded to `apiSetConfig`. | 30 |
 | `GET /system/status` | Google connection, script version check (expected vs deployed), last sync | 32 |
 | `GET /health` | Liveness check | 32 |

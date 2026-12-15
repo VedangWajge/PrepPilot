@@ -8,7 +8,7 @@ from alembic.migration import MigrationContext
 from sqlalchemy import inspect, select, text
 from sqlalchemy.exc import IntegrityError
 
-from app.db import database_url, get_or_create_owner, make_engine, make_session_factory
+from app.db import get_or_create_owner, make_engine, make_session_factory
 from app.migrate import downgrade, upgrade
 from app.models import (
     Activity,
@@ -22,20 +22,6 @@ from app.models import (
     Resume,
     Setting,
 )
-
-
-@pytest.fixture
-def url(settings):
-    settings.data_dir.mkdir(parents=True, exist_ok=True)
-    return database_url(settings)
-
-
-@pytest.fixture
-def engine(url):
-    upgrade(url)
-    engine = make_engine(url)
-    yield engine
-    engine.dispose()
 
 
 @pytest.fixture
