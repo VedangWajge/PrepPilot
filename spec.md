@@ -395,6 +395,12 @@ All changes keep `dailyRun`, the 7 AM trigger, the Today tab and the email summa
 ### 8.3 Indeed parser (#24) [DECIDED Q11]
 First confirm which Indeed confirmation emails actually arrive (the sender and subject patterns). Then add a parser for **genuine application confirmations only**, as a branch in `handleMessage` that follows the LinkedIn pattern, with `Source = Indeed` and Needs Review when the title is missing. Keep `match.indeed` (job alerts) ignored.
 
+**What arrives (inspected 2026-12-15):**
+- **Confirmations:** from `indeedapply@indeed.com`, subject `Indeed Application: <title>`. The subject names only the title. The company is in the HTML body only ("The following items were sent to <company>. Good luck!"), with the location on the line after the company. The plain-text body names neither.
+- **Not confirmations:** `Complete your application: <title>` from the same sender (an unfinished application), and job alerts from `match.indeed.com`, `jobalert.indeed.com` and `alert@indeed.com`. All are ignored.
+- **Job link:** the email's "view job" link is an Indeed tracking URL carrying account tokens, so it is never stored. When that URL carries the employer's own job page (its `next=` parameter), that page is stored in column G, where duplicate rule 1 (same URL) can use it.
+- **Company not found:** no row is created (a row without a company can't be matched or followed up); the email is listed in the Today tab's Review list instead.
+
 ### 8.4 App access functions (#36) [INTENT Q7, DECIDED C2]
 - **Transport [DECIDED C2]:** these are plain functions, called by the backend **only** through the **Apps Script API `scripts.run`**, authenticated with the owner's OAuth token. The script defines **no `doPost` or `doGet`**, and it is never deployed as a web app.
 - **Same lock:** every function takes `LockService.getScriptLock()`, the lock `dailyRun` uses, with `tryLock(30000)`. If the lock is not free in 30 s, the function returns `{ok: false, error: 'busy'}` and writes nothing. The app shows "The Sheet is busy (the daily run may be in progress). Try again in a minute."
