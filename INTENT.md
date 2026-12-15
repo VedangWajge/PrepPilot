@@ -1,5 +1,5 @@
 # Intent: personal job-search tracker with grounded AI follow-ups
-Author: Vedang Wajge. Status: draft, updated 2026-12-15 (Open questions 1, 2, 3, 7 and 14 decided; spec conflicts C1–C9 decided, see the Decision log at the end).
+Author: Vedang Wajge. Status: draft, updated 2026-12-15 (all sixteen open questions decided; spec conflicts C1–C9 and interpretations I1–I7 decided; see the Decision log at the end).
 Sources: `docs/requirements/final_talk.md` (requirements interview, the latest decision wins), `job-tracker/apps-script/Code.js` (the live Apps Script), `docs/PLAN-prep-app-and-job-tracker.md` (earlier plan, now superseded where it disagrees with this file).
 
 How to read this file: **Confirmed** means decided in the requirements interview. **Proposed** means suggested but not yet decided. **Recommendation** is the author's suggested default for an open question and is not a requirement until it is accepted. A coding agent must not turn Proposed or Recommendation items into features without that sign-off.
@@ -74,7 +74,7 @@ Status rules (Decided, C6):
 
 **6. Contacts (Confirmed)**
 - One **central contacts directory**, with one profile per real person, linked to any number of applications.
-- Profile fields: name, email, LinkedIn URL, company, designation, contact type (Recruiter, HR, Employee, Hiring manager, Referral connection) and notes. A phone number is also needed for WhatsApp; see Open question 10.
+- Profile fields: name, email, LinkedIn URL, company, designation, contact type (Recruiter, HR, Employee, Hiring manager, Referral connection) and notes. An optional phone number with country code is stored for WhatsApp chat links; messages are still sent by hand (Decided, Open question 10).
 - **Per-application relationship** (stored on the link between application and contact, not on the contact): referral status, connection status, next follow-up, last communication.
 
 **7. Communication log (Confirmed)**
@@ -90,7 +90,7 @@ Status rules (Decided, C6):
 **8. Follow-up scheduling (Confirmed)**
 - Default interval is **7 days**, and I can change it per application and per contact.
 - After sending, I log the interaction and reschedule. Follow-up history is kept.
-- No reminder fires when the recruiter has already replied (mechanism: Open question 9).
+- No reminder fires when the recruiter has already replied: a reply dated after the last follow-up pauses it and shows "Reply received: review" (Decided, Open question 9).
 - AI-based scheduling, for example from what the recruiter promised, is a **future** enhancement, not Phase 1.
 
 **9. AI follow-up messages (Confirmed)**
@@ -126,7 +126,7 @@ Interview Preparation, AI Mock Interviews and Learning appear in navigation, eac
 - A drafted follow-up contains no facts that are missing from the six sources.
 
 ### Phase 2: interview preparation and advanced features
-- **Interview Preparation** (Proposed: the list of 7 features is not yet confirmed):
+- **Interview Preparation** (accepted provisionally, Open question 16: shown as "Coming Soon" in Phase 1; confirmed before it is built):
   1. Company overview.
   2. Technical topics from the job description.
   3. Technical questions and answers.
@@ -268,9 +268,9 @@ AI-based follow-up scheduling, custom statuses, a dedicated Networking Dashboard
 - The data model must still allow them later: contacts are separate from applications, and the links between them are stored on their own.
 
 ## Open questions
-Each question has the author's recommended answer. Open ones need a decision before the coding agent starts the related work.
+Each question is now decided. The original context is kept so the reasoning stays visible.
 
-**Decided on 2026-12-15:** questions 1, 2, 3, 7 and 14. They are now requirements. Decisions C3 and C2 clarify questions 2 and 7, as noted under each. The rest are still open.
+**Decided on 2026-12-15:** all sixteen questions. Questions 1, 2, 3, 7 and 14 were decided first; questions 4–6, 8–13, 15 and 16 were decided later the same day. Decisions C3 and C2 clarify questions 2 and 7, as noted under each.
 
 1. **AI provider for Phase 1.** **DECIDED:** a hybrid, provider-independent design. Gemini free tier is the default, and the Claude Pro manual hand-off is the fallback. The full rules are under Constraints > AI provider and cost.
 2. **Database and source of truth.** **DECIDED:** all three recommendations accepted.
@@ -282,47 +282,34 @@ Each question has the author's recommended answer. Open ones need a decision bef
    - The mapping table above is final.
    - Update `RANK`, `ACTIVE` and `LOCKED` in `Code.js` to the 14 statuses. On Hold, Technical Interview and HR Interview are never moved by automation; Interview emails set Interview Scheduled.
    - Rename the existing Sheet values in a single, backed-up migration pass, under the safeguards of C5 (Constraints > Data integrity).
-4. **Authentication and deployment.**
-   *Recommendation:*
-   - **Run locally** for Phase 1, with FastAPI and React on my laptop. This means no hosting cost and no public endpoint, and it fits the manual-fallback AI design.
+4. **Authentication and deployment.** **DECIDED:** local deployment for Phase 1.
+   - FastAPI and React run on my laptop. No hosting cost and no public endpoint.
    - Google OAuth is used only for Sheets and Gmail access.
-   - Hosting (Render) and single-user Google sign-in can come once Phase 1 is stable.
-5. **Kanban moves and allowed status changes.**
-   C6 already decided that manual moves are unrestricted and that automation never downgrades. Still open: which moves ask for confirmation, and whether every move writes a timeline entry.
-   *Recommendation:*
-   - Manual moves between any statuses are allowed. Moves to Rejected, Withdrawn or Accepted ask for confirmation.
-   - Drag and drop writes a timeline entry.
-   - Automation still only moves statuses forward.
-6. **How to fetch Gmail threads for grounding.**
-   *Recommendation (updated after C2, which rules out a public `doGet`):*
-   - In Phase 1, add an Apps Script function that returns recent thread text for a given company or contact email. The app calls it through the authenticated Apps Script API (`scripts.run`), the same way it writes. It reuses the script's existing Gmail access.
-   - Phase 2 can move this to the Gmail API in FastAPI.
+   - Hosting and single-user Google sign-in can be considered once Phase 1 is stable; that would need its own decision.
+5. **Kanban moves and allowed status changes.** **DECIDED:**
+   - Manual changes between any statuses are allowed (as C6 also says).
+   - Moves to **Accepted, Rejected or Withdrawn** ask for confirmation.
+   - **Every** manual status change writes a timeline entry.
+   - Automation still only moves statuses forward (C6).
+6. **How to fetch Gmail threads for grounding.** **DECIDED:** an Apps Script function returns recent thread text for a given company or contact email. The app calls it through the authenticated Apps Script API (`scripts.run`), **subject to the blocking risk R1** (see question 7). Phase 2 can move this to the Gmail API in FastAPI.
 7. **How the app and the Apps Script avoid writing over each other.** **DECIDED:** accepted; transport set by C2.
    - The app writes to the Sheet **only through the Apps Script**, in functions that take the same `LockService` lock as `dailyRun`, so the two never write at the same moment.
    - **Transport (C2):** the app calls these functions through Google's authenticated Apps Script API (`scripts.run`) with OAuth. There is no public `doPost` or `doGet` endpoint. (The earlier wording named a `doPost` endpoint.) A small feasibility test of deployment, OAuth scopes and quotas comes before the full build.
    - **Blocking risk (R1):** `scripts.run` may require the app's token to carry every scope the script uses, including full Gmail and send-mail. The full integration does not start until the test shows the actual scopes, and whether authenticated access, the shared lock, minimum necessary permissions and the existing Gmail automation can all hold together. Security is not compromised just to keep this architecture; if they cannot all hold, I decide the way forward.
    - Every write carries the App ID and the value I last read. The script validates it and rejects the write if the cell has changed since, with clear error handling.
-8. **One duplicate rule for all sources.** The script uses company + source + date ± 3 days; the old plan used company + title + date ± 1 day + URL.
-   *Recommendation:*
-   - The same job URL means the same application.
-   - Otherwise, a duplicate is the same normalised company, the same normalised title (when both records have one) and an applied date within 3 days.
-   - A near-match is flagged **Needs Review** rather than silently dropped.
-9. **How to tell the recruiter has replied and stop the reminder.**
-   *Recommendation:* any inbound email from the linked contact, or any communication I log for the pair, dated after the last outbound follow-up, pauses that follow-up and shows "Reply received: review" on the dashboard.
-10. **Phone number for WhatsApp.** The confirmed contact fields have no phone, but "open WhatsApp with the contact" needs one.
-    *Recommendation:* add an optional phone field (with country code) to the contact profile, and build the chat link as `https://wa.me/<number>?text=<message>`.
-11. **Indeed detection.** The script has no Indeed parser, and it ignores `match.indeed` emails, which are job alerts.
-    *Recommendation:* first check which Indeed confirmation emails actually arrive by searching Gmail. Then add an Indeed parser to `Code.js` that follows the LinkedIn pattern and sets `Needs Review` when a field is missing.
-12. **Needs Review in the Sheet.** Column Q is a formula `flag`, so it cannot be used. C3 decided that the Sheet owns the flag; only the column position is still open.
-    *Recommendation:* add a column after R (column S) named `Review`. The script sets it when it creates a row with missing fields; the app clears it through the script. Unmatched status emails stay in the Today tab's Review list, because guessing a row would risk a false update.
-13. **Storing resumes.**
-    *Recommendation:* in Phase 1, store each resume as a label plus an optional file or link (for example `Backend-v3`). Each application records which label was sent. Files are not uploaded to any server in Phase 1.
+8. **One duplicate rule for all sources.** (Before: the script used company + source + date ± 3 days; the old plan used company + title + date ± 1 day + URL.) **DECIDED:**
+   - The same job URL means the same application: a duplicate.
+   - The same normalised company and title, applied within ±3 days: a duplicate.
+   - **Refined:** no job title on one side, but the same company, the **same source** and a confirmation within 3 days (for example, a second LinkedIn "sent to Acme" email): a **possible duplicate**. No new row is created; the existing row is flagged for review, with the email's details, so a genuinely different application is never silently discarded.
+   - Anything else is a new application. Two applications to the same company are not assumed to be the same job.
+9. **How to tell the recruiter has replied and stop the reminder.** **DECIDED:** any inbound email from the linked contact, or any communication I log for the pair, dated after the last outbound follow-up, pauses that follow-up and shows "Reply received: review" on the dashboard. **Until R1 passes**, Gmail thread retrieval (question 6) and automatic reply detection from Gmail are unavailable; communications I log by hand still work, and authentication or security is never weakened to get around R1.
+10. **Phone number for WhatsApp.** **DECIDED:** an optional phone field (with country code) on the contact profile, used only to build the chat link `https://wa.me/<number>?text=<message>`. Sending stays manual. Phone numbers stay in local SQLite, are never committed to git, and are replaced with placeholders before any AI request. Tests use made-up numbers.
+11. **Indeed detection.** (The script has no Indeed parser, and it ignores `match.indeed` emails, which are job alerts.) **DECIDED:** first inspect which Indeed emails actually arrive, then add a parser for **genuine application confirmations only**, following the LinkedIn pattern and setting `Needs Review` when a field is missing.
+12. **Needs Review in the Sheet.** **DECIDED:** Sheet column **S**, named `Review`. Formula column Q stays as it is. The script sets the flag when it creates a row with missing fields; the app clears it through the script (C3). Unmatched status emails stay in the Today tab's Review list, because guessing a row would risk a false update.
+13. **Storing resumes.** **DECIDED:** each resume is a label (for example `Backend-v3`) plus an optional local path or link. Each application records which label was sent. No files are uploaded to any server in Phase 1.
 14. **Ghosted after 45 days.** **DECIDED (through C9):** keep the 45-day default, make the number of days configurable, and keep the agreed status safeguards.
-15. **Chrome extension feasibility.**
-    *Recommendation:*
-    - A one-to-two-day spike, using Manifest V3 and reading only the page I am viewing.
-    - Go or no-go decided on three things: whether the page structure is stable enough to read reliably, whether it stays within LinkedIn's terms, and the effort compared with manual logging.
-16. **Phase 2 scope still to confirm.** This covers the seven Interview Preparation features and the AI Mock Interview interaction and technical design. Nothing is built until these are confirmed.
+15. **Chrome extension feasibility.** **DECIDED:** a one-to-two-day spike, using Manifest V3 and reading only the page I am viewing. Go or no-go is decided on page-structure stability, LinkedIn's terms, and effort compared with manual logging. It is built in Phase 1 only if it is feasible **and** compliant.
+16. **Phase 2 scope.** **DECIDED, provisionally:** the Phase 2 scope above (Interview Preparation, AI Mock Interviews, Learning and progress) is accepted as provisional. In Phase 1 these appear only as "Coming Soon" sections. Nothing in Phase 2 is implemented until its requirements and technical design are approved separately.
 
 ## Decision log
 **2026-12-15: conflicts C1–C9 from the spec review (`spec.md` §14).** All nine were accepted as approved requirements. Each is written into the section it changes:
@@ -341,4 +328,6 @@ Each question has the author's recommended answer. Open ones need a decision bef
 
 **2026-12-15: design interpretations I1–I7 (`spec.md` §15.3).** I1, I2, I4 and I6 accepted. I3 accepted only for a manual move into Applied. I5 accepted with an explicit warning and confirmation. I7 changed: writes are blocked until the script version is verified. **R1** (the `scripts.run` OAuth scopes) is a blocking risk, unresolved until the feasibility test.
 
-`spec.md` §14.2 lists the implementation risks these decisions create, and §15 lists what is still undecided.
+**2026-12-15: remaining open questions 4–6, 8–13, 15 and 16.** All decided, as written under each question above. Earlier decisions are unchanged: SQLite + SQLAlchemy, the hybrid source of truth, C2, C3, C5, C6, I1–I7, and **R1** as a blocking risk (it now also covers questions 6 and 9's Gmail part). Question 8 was then refined the same day: a title-less possible duplicate from the same source flags the existing row instead of creating a new one.
+
+`spec.md` §14.2 lists the implementation risks these decisions create, and §15 lists the owner checks that still gate work.

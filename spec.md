@@ -3,9 +3,9 @@ Requirements and design for building INTENT.md into the PrepPilot codebase.
 
 | | |
 |---|---|
-| **Status** | Phase 1 specification, updated 2026-12-15: the owner decided conflicts C1–C9 (§14). Items still open are listed in §15. |
+| **Status** | Phase 1 specification, updated 2026-12-15: the owner decided conflicts C1–C9 (§14) and every remaining INTENT open question (§15.1). The owner checks that still gate work are listed in §15.2. |
 | **Owner / approver** | Vedang Wajge (product owner, sole user, approves every PR) |
-| **Source of truth** | [`INTENT.md`](INTENT.md) on `main` (Open questions 1, 2, 3, 7 and 14 and conflicts C1–C9 decided on 2026-12-15). Where this spec and INTENT.md disagree, INTENT.md wins until INTENT.md is amended. |
+| **Source of truth** | [`INTENT.md`](INTENT.md) on `main` (every open question (1–16) and conflicts C1–C9 decided on 2026-12-15). Where this spec and INTENT.md disagree, INTENT.md wins until INTENT.md is amended. |
 | **Inputs read** | `INTENT.md`, `job-tracker/apps-script/Code.js`, `docs/requirements/final_talk.md`, `CLAUDE.md`, `.github/workflows/*.yml`, `pyproject.toml`, `scripts/build_html.py`, the GitHub milestones J1–J7 and issues #24–#46 |
 | **Read first** | [§2 Policy basis](#2-policy-basis-read-this-first), [§14 Decisions and implementation risks](#14-decisions-c1c9-and-implementation-risks) and [§15 Decisions still needed](#15-decisions-still-needed). |
 
@@ -13,7 +13,7 @@ Requirements and design for building INTENT.md into the PrepPilot codebase.
 - **[INTENT]**: a requirement copied from INTENT.md (Confirmed or Decided). It is not negotiable in this spec.
 - **[DECIDED Cn]**: an owner decision on a conflict, recorded in §14 and in INTENT.md. It is a requirement.
 - **[DESIGN]**: a design choice made in this spec to meet an [INTENT] or [DECIDED] item. Engineering may challenge it in review.
-- **[PENDING Qn]**: it depends on an INTENT.md open question that is not yet decided. The design shown is the recommended default. **Do not build it until the question is decided.**
+- **[DECIDED Qn]**: an INTENT.md open question the owner has decided. It is a requirement. (Earlier drafts marked these [PENDING Qn]; none are pending now.)
 - **[RISK Rn]**: a technical dependency or risk created by a decision (§14.2). It must be checked where stated; it does not change the architecture by itself.
 
 ---
@@ -167,7 +167,7 @@ flowchart LR
 
 | # | Decision | Satisfies | Label |
 |---|---|---|---|
-| D1 | The backend and frontend run **only on the owner's laptop** and listen on `127.0.0.1`. There is no hosting in Phase 1. | INTENT Q4 recommendation, no-cost rule | **[PENDING Q4]**, but every other design here assumes it |
+| D1 | The backend and frontend run **only on the owner's laptop** and listen on `127.0.0.1`. There is no hosting in Phase 1. | INTENT Q4, no-cost rule | [DECIDED Q4] |
 | D2 | **Single writer to the Sheet: the Apps Script.** The backend never calls the Sheets API with write scope. Every write goes to a script function that takes `LockService.getScriptLock()`, the same lock as `dailyRun`. The functions are called through the **Apps Script API `scripts.run` with the owner's OAuth token**. There are **no `doPost` or `doGet` web-app endpoints**. | INTENT Q7, C2 | [INTENT] [DECIDED C2]; feasibility test first (§8.7, R1–R3) |
 | D3 | **Optimistic concurrency.** Each write carries `app_id`, the field, the expected current value and the new value. The script validates the input and rejects the write if the cell has changed since. | INTENT Q7, C2 | [INTENT] [DECIDED C2] |
 | D4 | **Reads** use the Sheets API with `spreadsheets.readonly` for bulk sync. Gmail context reads go through the script via `scripts.run` (it already has Gmail access). | Least privilege | [DESIGN] |
@@ -202,7 +202,7 @@ flowchart LR
 | D | Location | script · app via script | |
 | E | Work mode | script · app via script | `Remote` / `Hybrid` / `On-site` / blank |
 | F | Source | script · app via script | `LinkedIn`, `Wellfound`, `Indeed`, `Manual`, `Extension`, other |
-| G | Job link | script · app via script | used by the duplicate rule (Q8) |
+| G | Job link | script · app via script | used by the duplicate rule [DECIDED Q8] |
 | H | Applied date | script · app via script | Sheet serial date |
 | I | Status | script · app via script | one of the 14 (§6.3) |
 | J | Resume | app via script | the label of the resume record (§6.2) |
@@ -224,8 +224,8 @@ Every table has `id` (UUID), `owner_id` (FK to `user`; one row in Phase 1, [INTE
 |---|---|---|
 | `user` | `display_name`, `timezone` (default `Asia/Kolkata`) | Phase 1 has a single row. |
 | `application` | `id` = **App ID**; `sheet_row_hint`; a cached copy of the Sheet fields (B–J, L, M, O) plus `sheet_synced_at`; `sheet_notes` (a read-only copy of P); `needs_review` (a synchronised copy of S [DECIDED C3]); `review_reason` and `review_set_at`; `job_description` (text); `resume_id`; `notes_long` (text, app-owned: new detailed notes [DECIDED C4]); `status_manual_at` (a copy of the script's last manual-change timestamp for the row [DECIDED C6]); `deleted_in_sheet_at` | The cached fields are **read-only copies**. They are changed only by sync, or by a successful script write that is then re-read. |
-| `resume` | `label` (unique per owner), `link` (optional URL or local path), `notes` | **[PENDING Q13]**. No file upload. |
-| `contact` | `name`, `email`, `phone_e164` (**[PENDING Q10]**), `linkedin_url`, `company`, `designation`, `contact_type` (an enum of 5), `notes` | One row per real person. Duplicate suggestions match on email or LinkedIn URL. |
+| `resume` | `label` (unique per owner), `link` (optional URL or local path), `notes` | [DECIDED Q13] A label plus an optional local path or link. No file is uploaded to any server in Phase 1. |
+| `contact` | `name`, `email`, `phone_e164` (optional, with country code [DECIDED Q10]: kept in local SQLite only, never in git, replaced with a placeholder before any AI request (§10.4); tests use made-up numbers), `linkedin_url`, `company`, `designation`, `contact_type` (an enum of 5), `notes` | One row per real person. Duplicate suggestions match on email or LinkedIn URL. |
 | `application_contact` | `application_id`, `contact_id`, `role_on_application`, `referral_status` (`none` / `requested` / `agreed` / `submitted` / `declined`), `connection_status` (`none` / `requested` / `connected`), `followup_interval_days`, `last_communication_at` | [INTENT] The fields specific to one application live on the link, not on the contact. |
 | `communication` | `application_id` (nullable), `contact_id` (nullable), `channel` (`email` / `linkedin` / `whatsapp` / `phone` / `in_person` / `other`), `direction` (`inbound` / `outbound` / `unknown`), `occurred_at`, `original_text` (**immutable**), `source` (`manual` / `gmail` / `extension`), `gmail_message_id` (unique when set) | At least one of `application_id` and `contact_id` must be set. A communication is **one row**, shown on both the application and the contact views [INTENT]. |
 | `communication_summary` | `communication_id`, `text`, `provider`, `state` (`pending` / `approved` / `rejected`), `approved_at` | [INTENT] Only `approved` summaries are used as AI context, and the UI always labels them "AI-generated". |
@@ -257,15 +257,22 @@ Wishlist · Applied · Referral Requested · Assessment · Shortlisted · Interv
   - The Ghosted count restarts **only when the owner manually moves a row into Applied** [DECIDED I3], so the daily run cannot undo that move (§8.1). Other status changes and edits do not reset it.
   - There is **no per-row freeze toggle** in Phase 1 [DECIDED C6].
 
-**Manual changes in the app** [DECIDED C6; details **PENDING Q5**]: manual changes are unrestricted: any status may move to any other, after the normal confirmation and validation (the status must be one of the 14; the write must pass the optimistic-concurrency check). Every change writes an `activity` row. Which moves ask for confirmation is Q5; the recommended set is moves to Rejected, Withdrawn or Accepted.
+**Manual changes in the app** [DECIDED C6, Q5]: manual changes are unrestricted: any status may move to any other, after validation (the status must be one of the 14; the write must pass the optimistic-concurrency check). Moves to **Accepted, Rejected or Withdrawn** ask for confirmation first. **Every** manual status change, from a drag on the Kanban board or from the status menu, writes a timeline (`activity`) row.
 
-### 6.4 Duplicate rule [DECIDED C9: one rule for every path; the rule itself is **PENDING Q8**]
+### 6.4 Duplicate rule [DECIDED C9, Q8]
 **Decided (C9):** manual and automatic creation must not produce duplicates. The script (new rows from email) and the backend (manual add, extension, sync) apply **one shared rule**, so the same application cannot be created twice by different paths. Every create runs inside the script lock (§8.4), so a manual add and the daily run cannot both create the same row at the same moment.
 
-**Still open (Q8):** the rule itself. Until Q8 is decided, build nothing that depends on the exact rule. The recommended rule is:
-1. If the normalised job URL is equal, it is the **same** application.
-2. Otherwise, if `norm(company)` is equal, `norm(title)` is equal when both records have a title, and the applied dates are within 3 days, it is the **same** application.
-3. Otherwise, if `norm(company)` is equal and the applied dates are within 3 days but a title is missing on either side, it is a **near-match**. Create the record and set Needs Review with the reason `possible duplicate of <App ID>`.
+**The rule (Q8, refined 2026-12-15):** checked in order against existing rows. The first rule that matches decides.
+1. **Same job URL** (normalised): a **duplicate**. No new row.
+2. **Same company, same title, applied within ±3 days** (both records have a title; `norm()` on company and title): a **duplicate**. No new row.
+3. **Possible duplicate:** a title is missing on either side, the company is the same, the **source is the same**, and the applied dates are within 3 days. For example, a second LinkedIn "sent to Acme" email.
+   - **No new row is created**, so repeated confirmation emails don't multiply rows.
+   - **Nothing is silently discarded:** the **existing** row is flagged Needs Review with the reason `Possible duplicate: <source> confirmation "<subject>" on <date>`, and the email is listed in the Today tab's Review list. If it really was a different application, the owner adds it by hand (or with Quick Add).
+4. **Anything else is a new application:** different titles, a different source, or more than 3 days apart. Two applications to the same company are never assumed to be the same job.
+
+Compared with today's script (company + source within ±3 days, then silently skipped), rule 3 keeps the protection against repeated emails but makes the skip visible. Rule 2 catches duplicates across different sources when both have a title.
+
+Manual add (FR-3): rules 1 and 2 show the existing record with "Open existing" or "Create anyway". Rule 3 warns "Possible duplicate" and offers "Create anyway (flag for review)".
 
 `norm()` is the existing `Code.js` function: lower-case, strip legal suffixes, keep only letters and digits. It moves into a shared module (§8.6) so the Node tests and the backend use one definition. The Python version is ported and kept in step with a shared test-vector file.
 
@@ -287,7 +294,7 @@ Each requirement lists its acceptance criteria (AC) and the GitHub issue it belo
 
 ### 7.2 Needs Review (J1, J3: #35, #39)
 - **FR-6** Needs Review is a flag, separate from status. AC: a record can be `Applied` and `Needs Review` at once. Clearing the flag never changes the status.
-- **FR-7** [DECIDED C3] Sheet column S is the source of truth for the flag. The script sets Review = `Needs Review`, including while the app is closed, when it creates a row with a missing or uncertain field (a LinkedIn "sent to X" email with no title, an Indeed email with no title, a near-match duplicate), when automation sets Offer, and when a row's status is not one of the 14 (§8.1).
+- **FR-7** [DECIDED C3] Sheet column S is the source of truth for the flag. The script sets Review = `Needs Review`, including while the app is closed, when it creates a row with a missing or uncertain field (a LinkedIn "sent to X" email with no title, an Indeed email with no title), when a confirmation email is a **possible duplicate** of an existing row (the existing row is flagged and no row is created, §6.4 rule 3), when automation sets Offer, and when a row's status is not one of the 14 (§8.1).
 - **FR-8** The dashboard Needs Review list shows each record with its **reason**. Reasons: missing title, possible duplicate, offer to verify, unrecognised status, and so on. The script appends the reason as an automatic note in P (§8.2). Sync copies S into `needs_review` and the latest reason into `review_reason` in SQLite.
 - **FR-8a** [DECIDED C3] The app clears the flag **only** through `apiClearReview` (§8.4). It never sets S itself, and it never treats its SQLite copy as authoritative: if the script call fails, the flag stays set in the app too.
 
@@ -320,7 +327,7 @@ Each requirement lists its acceptance criteria (AC) and the GitHub issue it belo
 ### 7.6 Follow-ups (J5: #43)
 - **FR-19** The default interval is 7 days, and it can be overridden per application and per application–contact link. Settings has the global default. (The script still writes `applied + 7 days` to M on rows it creates. The app replaces it with the computed date at the next sync, per FR-20.)
 - **FR-20** Due states: `due` when `due_on` is on or before today in Asia/Kolkata time; overdue days are shown. The Sheet's column M is updated, through the script, to the earliest open `due_on`.
-- **FR-21** **[PENDING Q9]** If an inbound communication from the linked contact (logged, or found in Gmail) is dated after the last outbound follow-up, the follow-up becomes `paused_reply_received`. The dashboard shows "Reply received: review". No reminder is shown while it is paused.
+- **FR-21** [DECIDED Q9] If an inbound communication from the linked contact (logged, or found in Gmail) is dated after the last outbound follow-up, the follow-up becomes `paused_reply_received`. The dashboard shows "Reply received: review". No reminder is shown while it is paused. **Until R1 passes (#36):** automatic reply detection from Gmail is **unavailable**; replies are detected only from communications logged by hand, which keep working. Authentication and security are not weakened to get around R1.
 - **FR-22** After a send, the user logs the interaction (pre-filled from the draft) and confirms or edits the next date. The history is kept.
 
 ### 7.7 AI follow-up drafts (J5: #44, #45)
@@ -328,7 +335,7 @@ Each requirement lists its acceptance criteria (AC) and the GitHub issue it belo
 - **FR-24** Grounding uses only the six [INTENT] sources. §10 specifies context building, the preview and exclusion step, and validation.
 - **FR-25 Email.** The draft has To, Subject and Body. **Open in Gmail** builds `https://mail.google.com/mail/?view=cm&fs=1&to=…&su=…&body=…`, with each part URL-encoded. **Copy** is always available. [DECIDED C9] If the URL would exceed 2,000 characters, the button is replaced by "Body too long for a link: Copy instead", and Copy puts To, Subject and Body on the clipboard.
 - **FR-26 LinkedIn.** Copy, plus "Open profile" (the contact's `linkedin_url`, opened in a new tab with `rel="noopener noreferrer"`).
-- **FR-27 WhatsApp.** Copy, plus "Open chat" built as `https://wa.me/<digits>?text=<url-encoded>` **[PENDING Q10]**. The button is disabled with the reason "Add a phone number to this contact" when no number is set.
+- **FR-27 WhatsApp.** Copy, plus "Open chat" built as `https://wa.me/<digits>?text=<url-encoded>` from the contact's optional phone number [DECIDED Q10]. The message is always sent by hand. The button is disabled with the reason "Add a phone number to this contact" when no number is set.
 - **FR-28** Nothing is ever sent by the app. AC: the backend has no outbound email, LinkedIn or WhatsApp sending code; it never requests a Gmail send scope for itself; and it calls only the `api*` script functions in §8.4, none of which sends mail. (The OAuth token used for `scripts.run` may still have to carry the script's own mail scopes; see R1.)
 
 ### 7.8 Placeholders, settings and extension
@@ -376,15 +383,15 @@ All changes keep `dailyRun`, the 7 AM trigger, the Today tab and the email summa
 - Add headers `App ID` (R) and `Review` (S) if they are missing.
 - Change `readRows` to read 19 columns, not 17. Writes to A, N and Q stay impossible: `setCell` must reject them with a guard.
 - `ensureAppIds()`: give a `Utilities.getUuid()` App ID to every row that has a company and no ID. It runs inside the lock at the start of `dailyRun` and before every app call. Writing R on a row with no ID is the only change it makes.
-- `addApplication` writes R immediately. It writes S = `Needs Review` when the role is missing or on a near-match duplicate (§6.4), and appends the reason to P.
+- `addApplication` writes R immediately. It writes S = `Needs Review` when the role is missing, and appends the reason to P. On a possible duplicate (§6.4 rule 3) it creates no row: it flags the **existing** row instead (S and an appended reason in P) and lists the email in the Today tab's Review list.
 - **Notes (column P) [DECIDED C4]:**
   - **Remove the truncation in `addNote`** (today it keeps only the last 300 characters).
   - `addNote` only **appends** `; [auto <date>] <text>` after the existing content. It never removes, shortens or reorders what is already there, whether the owner or the script wrote it.
   - Google Sheets caps a cell at 50,000 characters. If an append would pass that cap, the script does **not** write P. It puts the note in the Today tab's Review list and the execution log instead, so existing text is never cut to make room.
   - Existing content in P stays as it is. The app reads it as historical data (FR-13) and writes new detailed notes to SQLite.
 
-### 8.3 Indeed parser (#24) **[PENDING Q11]**
-First confirm which Indeed confirmation emails actually arrive (the sender and subject patterns). Then add a branch in `handleMessage` that follows the LinkedIn pattern, with `Source = Indeed` and Needs Review when the title is missing. Keep `match.indeed` (job alerts) ignored.
+### 8.3 Indeed parser (#24) [DECIDED Q11]
+First confirm which Indeed confirmation emails actually arrive (the sender and subject patterns). Then add a parser for **genuine application confirmations only**, as a branch in `handleMessage` that follows the LinkedIn pattern, with `Source = Indeed` and Needs Review when the title is missing. Keep `match.indeed` (job alerts) ignored.
 
 ### 8.4 App access functions (#36) [INTENT Q7, DECIDED C2]
 - **Transport [DECIDED C2]:** these are plain functions, called by the backend **only** through the **Apps Script API `scripts.run`**, authenticated with the owner's OAuth token. The script defines **no `doPost` or `doGet`**, and it is never deployed as a web app.
@@ -402,7 +409,7 @@ First confirm which Indeed confirmation emails actually arrive (the sender and s
 | `apiSetStatus(appId, expected, value, manualAt)` | Like the above, and also records `manualAt` as the row's manual-change timestamp [DECIDED C6]. |
 | `apiClearReview(appId, expected)` | Clears S. The only way the app changes the Needs Review flag [DECIDED C3]. |
 | `apiSetConfig({staleDays})` | Sets `STALE_DAYS` in Script Properties (a whole number from 7 to 365) [DECIDED C9]. |
-| `apiGmailContext(query, maxThreads, maxChars)` | Returns recent thread text for a contact email or company, for AI grounding. It is read-only and capped (default 5 threads, 8,000 characters), and leaves out messages the owner sent unless asked. The text goes to the local backend only; it reaches an AI provider only through §10.4. **[PENDING Q6]** |
+| `apiGmailContext(query, maxThreads, maxChars)` | Returns recent thread text for a contact email or company, for AI grounding. It is read-only and capped (default 5 threads, 8,000 characters), and leaves out messages the owner sent unless asked. The text goes to the local backend only; it reaches an AI provider only through §10.4. [DECIDED Q6, subject to **R1**] |
 
 ### 8.5 What must not change
 - The `seen` property format.
@@ -493,7 +500,7 @@ class Provider(Protocol):
 ### 10.2 Context builder (the six sources) [INTENT]
 | # | Source | Where from | Included when |
 |---|---|---|---|
-| 1 | Earlier Gmail threads | `apiGmailContext` (§8.4) | Gmail access is connected **[PENDING Q6]** |
+| 1 | Earlier Gmail threads | `apiGmailContext` (§8.4) | Only after R1 passes; Gmail access through `scripts.run` [DECIDED Q6]. **Unavailable until then**; the other five sources still work. |
 | 2 | LinkedIn messages logged by hand | `communication` with channel `linkedin` and source `manual` | always |
 | 3 | LinkedIn messages captured by the extension | `communication` with source `extension` | if J6 is a "go" |
 | 4 | Application details and job description | `application` | always |
@@ -672,7 +679,7 @@ These are derived from the project's existing shipped styles (`scripts/build_htm
 | T9 | Supply-chain risk from new dependencies | Pin versions with lock files (`uv.lock` or `requirements.txt` with hashes; `package-lock.json`). Turn on GitHub's dependency alerts in "alerts only" mode. Dependabot PRs were turned off on purpose earlier, so re-enabling them is the owner's call. |
 
 ### 12.3 Authentication
-- **To the app:** none beyond being on the machine and having the session token (T1). This is single-user and local [PENDING Q4].
+- **To the app:** none beyond being on the machine and having the session token (T1). This is single-user and local [DECIDED Q4].
 - **To Google:** installed-app OAuth (loopback redirect) on first run, using the OAuth client in the script's standard Google Cloud project (C2). The refresh token goes in the keyring. The Settings page shows the connected account, with a Disconnect button that revokes the token. If the token expires (see R3), the app shows "Reconnect Google" and keeps working from cached data.
 
 ### 12.4 Data rights and retention
@@ -709,13 +716,13 @@ Add jobs alongside the existing `lint-and-test` job (which stays unchanged for t
 ### 13.3 Delivery plan (maps to the GitHub milestones)
 | Order | Milestone | Issues | Blocked by |
 |---|---|---|---|
-| 1 | **J1 Apps Script foundation** | #34 statuses, migration, safeguards and Ghosted days; #35 App ID, Review and Notes; #24 Indeed; #36 feasibility test, then access functions | #36: **blocked by R1** until the feasibility test (§8.7) shows the actual scopes and the owner accepts them. #34: the owner approves the dry-run report before the real migration. #24: Q11. |
-| 2 | **J2 Backend and data** | #28 skeleton, #37 models, #38 sync and duplicates, #31 CI | Q8 for the exact duplicate rule in #38; Q4 (local run) assumed |
-| 3 | **J3 Dashboard** | #30 table, Kanban and panel; #39 Quick Add and Review; #40 application page | **The pre-J3 review (C8) on #30**; Q5 for which moves ask for confirmation |
-| 4 | **J4 Contacts and log** | #41, #42 | Q10 (phone) |
-| 5 | **J5 Follow-ups and AI** | #43, #44, #45 | **The Gemini terms check (C1) before Gemini is enabled in #44**; Q6, Q9 |
-| parallel | **J6 Extension spike** | #26, #25 | Q15 |
-| later | **J7 Phase 2** | #46, #29 | Q16 (the Phase 2 placeholders stay "Coming Soon") |
+| 1 | **J1 Apps Script foundation** | #34 statuses, migration, safeguards and Ghosted days; #35 App ID, Review and Notes; #24 Indeed; #36 feasibility test, then access functions | #36: **blocked by R1** until the feasibility test (§8.7) shows the actual scopes and the owner accepts them. #34: the owner approves the dry-run report before the real migration. #24: inspect the real Indeed emails first (Q11). |
+| 2 | **J2 Backend and data** | #28 skeleton, #37 models, #38 sync and duplicates, #31 CI | none (Q4, Q8 and Q13 decided) |
+| 3 | **J3 Dashboard** | #30 table, Kanban and panel; #39 Quick Add and Review; #40 application page | **The pre-J3 review (C8) on #30** |
+| 4 | **J4 Contacts and log** | #41, #42 | none (Q10 decided) |
+| 5 | **J5 Follow-ups and AI** | #43, #44, #45 | **The Gemini terms check (C1) before Gemini is enabled in #44**; Gmail context and Gmail reply detection wait for R1 (#36) |
+| parallel | **J6 Extension spike** | #26, #25 | none for the spike (Q15 decided); #25 (personal use or publish) is decided only if the spike is a go |
+| later | **J7 Phase 2** | #46, #29 | Q16 accepted the scope provisionally; a Phase 2 spec is needed before building. Phase 1 shows the sections as "Coming Soon" only. |
 
 Every PR follows `CLAUDE.md`: a feature branch, ruff, pytest and the new CI jobs passing, `security-review` on implementation PRs, a PR body with Summary, Changes, Testing and Notes for review, and the owner merges.
 
@@ -760,24 +767,27 @@ These do not change the architecture. Each one is checked where stated. If a che
 ---
 
 ## 15. Decisions still needed
-These are **not** approved. Build nothing that depends on them until they are decided.
+**No INTENT open questions remain.** All sixteen are decided (§15.1). What still gates work is a set of owner checks (§15.2), not open questions.
 
-### 15.1 Open INTENT questions
-| Item | Needed before | Recommended answer | Note |
+### 15.1 INTENT open questions: all decided
+| Item | Decision | Date | Where |
 |---|---|---|---|
-| **Q4** Run locally | #28 (J2) | Yes, Phase 1 runs locally | The whole spec assumes it (D1). |
-| **Q5** Kanban confirmation rules | #30 (J3) | Moves to Rejected, Withdrawn or Accepted ask for confirmation; every move writes a timeline entry | C6 settled that manual moves are unrestricted. Only the confirmation set is open. |
-| **Q6** Gmail context source | #44 (J5) | Through the script with `scripts.run` (`apiGmailContext`) | C2 ruled out the `doGet` in the old recommendation. Phase 2 can move it to the Gmail API in FastAPI. |
-| **Q8** Duplicate rule | #38 (J2), #35 (J1) | §6.4 | C9 decided that one rule covers every path, but not the rule itself. |
-| **Q9** Reply detection | #43 (J5) | FR-21 | |
-| **Q10** Phone field | #41 (J4) | Optional E.164 phone number | |
-| **Q11** Indeed emails | #24 (J1) | Check the real emails first | |
-| **Q12** Review column position | #35 (J1) | Column S | C3 settled ownership (the Sheet). Only the column position remains. |
-| **Q13** Resumes | #37 (J2) | A label plus an optional link; no upload | |
-| **Q15** Extension spike | #26 (J6) | 1–2 days, three gates | C9 settled the approach (feasibility first). The spike's size and gates remain. |
-| **Q16** Phase 2 scope | #46 (J7) | Out of this spec | The Phase 2 sections stay "Coming Soon". |
-
-Q14 (Ghosted days) is now decided through C9.
+| **Q1** AI provider | Gemini free tier first, Claude Pro hand-off as fallback | 2026-12-15 | §10 |
+| **Q2** Database and source of truth | SQLite + SQLAlchemy; hybrid source of truth; App ID in R (clarified by C3) | 2026-12-15 | §5.2, §6 |
+| **Q3** Status mapping | The mapping in §6.3; one backed-up migration (C5) | 2026-12-15 | §6.3, §8.1 |
+| **Q4** Deployment | Phase 1 runs locally on the owner's laptop | 2026-12-15 | D1, §12.3 |
+| **Q5** Manual status changes | Any status to any status; confirmation for Accepted, Rejected and Withdrawn; a timeline entry for every manual change | 2026-12-15 | §6.3 |
+| **Q6** Gmail context | `apiGmailContext` through authenticated `scripts.run`, **subject to R1** | 2026-12-15 | §8.4, §10.2 |
+| **Q7** Write coordination | All writes through the script, same lock, optimistic concurrency; transport `scripts.run` (C2) | 2026-12-15 | §8.4 |
+| **Q8** Duplicate rule | Same job URL, or same company + title within ±3 days = duplicate. Title missing + same company + same source within 3 days = possible duplicate: the existing row is flagged for review and no row is added. Anything else is a new application. (Refined 2026-12-15.) | 2026-12-15 | §6.4 |
+| **Q9** Reply detection | A reply after the last follow-up pauses it: "Reply received: review" | 2026-12-15 | FR-21 |
+| **Q10** Phone number | Optional, with country code, for WhatsApp links; sending stays manual | 2026-12-15 | §6.2, FR-27 |
+| **Q11** Indeed | Inspect the real Indeed emails first, then parse genuine application confirmations only | 2026-12-15 | §8.3 |
+| **Q12** Review column | Sheet column S, named `Review`; formula column Q is preserved | 2026-12-15 | §6.1, §8.2 |
+| **Q13** Resumes | Labels plus an optional local path or link; no server uploads in Phase 1 | 2026-12-15 | §6.2 |
+| **Q14** Ghosted days | 45 by default, configurable (through C9) | 2026-12-15 | §8.1 |
+| **Q15** Extension | A one-to-two-day feasibility spike; built in Phase 1 only if feasible and compliant | 2026-12-15 | FR-31 |
+| **Q16** Phase 2 scope | Interview Preparation, AI Mock Interviews and Learning & Progress accepted **provisionally**. Phase 1 shows them as "Coming Soon" only. No Phase 2 build until its requirements and technical design are approved separately. | 2026-12-15 | §3.2, FR-29 |
 
 ### 15.2 Owner checks that gate a component
 | Check | Gates | Recorded on |

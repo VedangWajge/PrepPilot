@@ -39,39 +39,39 @@ Each step is one issue and one PR. A **Gate** line means stop until the owner ha
 
 **J1: Apps Script foundation**
 1. Move the pure functions in `Code.js` into a section that Node can load. Add `node:test` tests and the `apps-script` CI job. Behaviour does not change.
-2. **#35:** App ID in R, Review in S, and the append-only `addNote` with no 300-character cap. Gate: Q12 (column position) and Q8 (near-match rule).
+2. **#35:** App ID in R, Review in S, and the append-only `addNote` with no 300-character cap. (Q12: column S; Q8: the refined duplicate rule, where a possible duplicate flags the existing row. Both decided.)
 3. **#34:** the 14 statuses, the lock rules, manual-change timestamps (`onEdit`, `manualStatusAt`), and the Ghosted count with `STALE_DAYS` and `manualAppliedAt`. Then the migration:
    1. The owner runs the dry run.
    2. Gate: the owner approves the report.
    3. The owner runs the approved migration.
 4. **#36, step 1:** the `scripts.run` feasibility test, against a copy of the Sheet. Gate (**R1, blocking**): the owner accepts the scopes, or decides the way forward.
 5. **#36, step 2:** the `api*` functions and `SCRIPT_VERSION`.
-6. **#24:** the Indeed parser. Gate: Q11 (which Indeed emails actually arrive).
+6. **#24:** the Indeed parser. First inspect which Indeed emails actually arrive, then parse genuine confirmations only (Q11, decided).
 
 Steps 2, 3 and 4 can run in parallel once step 1 is merged.
 
-**J2: Backend and data.** Gate: Q4 (run locally).
+**J2: Backend and data.** Runs locally (Q4, decided).
 1. **#28:** the backend skeleton: config, data directory outside the repo, session token, Host check, and the Google OAuth flow with keyring storage.
-2. **#37:** SQLAlchemy models and the first Alembic migration. Gate: Q13 (resumes).
-3. **#38:** the Sheet sync and the shared duplicate rule. Gate: Q8.
+2. **#37:** SQLAlchemy models and the first Alembic migration. Resumes are labels with an optional local path or link (Q13, decided).
+3. **#38:** the Sheet sync and the shared duplicate rule (Q8, decided).
 4. **#31:** the `backend` CI job.
 
 **J3: Dashboard and applications.** Gate: the pre-J3 review (C8), recorded on #30.
 1. Frontend skeleton, tokens and the `frontend` CI job.
-2. **#30:** the table view, Kanban and side panel. Gate: Q5 (which moves need confirmation).
+2. **#30:** the table view, Kanban and side panel. Confirmation for Accepted, Rejected and Withdrawn; a timeline entry for every manual change (Q5, decided).
 3. **#39:** Quick Add and the Needs Review list. **#40:** the full application page.
 
 **J4: Contacts and communication log**
-1. **#41:** contacts and application–contact links. Gate: Q10 (phone field).
+1. **#41:** contacts and application–contact links. Optional phone with country code (Q10, decided).
 2. **#42:** the communication log and AI summaries. The summaries use the Claude hand-off only until the J5 Gemini gate passes.
 
 **J5: Follow-ups with AI**
-1. **#43:** follow-up scheduling and history. Gate: Q9 (reply detection).
-2. **#44:** the provider interface, context preview, pseudonymisation and check, with the Claude hand-off first. Gate before Gemini is turned on: the owner checks Google's current terms. Gmail context waits for Q6.
+1. **#43:** follow-up scheduling and history. Reply detection (Q9, decided); the Gmail part waits for R1 (#36).
+2. **#44:** the provider interface, context preview, pseudonymisation and check, with the Claude hand-off first. Gate before Gemini is turned on: the owner checks Google's current terms. Gmail context (Q6, decided) waits for R1 (#36).
 3. **#45:** the email, LinkedIn and WhatsApp drafts.
 
 **J6: Extension spike** (in parallel with J2–J5)
-1. **#26:** a time-boxed spike and a go or no-go note. Gate: Q15.
+1. **#26:** a time-boxed spike and a go or no-go note. One to two days (Q15, decided); built in Phase 1 only if feasible and compliant.
 2. **#25:** personal use or publish, only if the spike is a go.
 
 ## Risks
@@ -84,7 +84,7 @@ Steps 2, 3 and 4 can run in parallel once step 1 is merged.
 - **Manual paste of `Code.js` (R9).** If the paste is missed, the app blocks Sheet writes. Mitigation: every PR that touches `Code.js` bumps `SCRIPT_VERSION` and says "paste into Apps Script" under Notes for review.
 - **Node.js version drift.** Node v26 is installed on the dev machine (checked 2026-12-15: `node --check Code.js` passes). CI must pin the same major version (`actions/setup-node` with `node-version: 26`), so local and CI results agree.
 - **Status chip contrast (found with the dataviz contrast check).** No text colour reaches 4.5:1 on a filled critical chip (`#dc3c3d`). Mitigation: a spec change proposed separately, with chips that have a status-coloured icon and border and the label in the normal text colour. Not adopted until the owner approves it; it must be settled before J3.
-- **Open questions Q4–Q15 gate most steps.** Mitigation: an undecided step is skipped, not guessed, and the gates above show which question each step waits on.
+- **Owner checks still gate some steps** (all open questions are decided). Mitigation: a gated step waits; the gates above name the check (R1, migration approval, pre-J3 review, Gemini terms).
 - **Gemini free-tier quotas and terms (R6).** Mitigation: the Claude hand-off works without Gemini, so J5 can ship before the Gemini gate passes.
 
 ## Proof
