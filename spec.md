@@ -629,7 +629,7 @@ These are derived from the project's existing shipped styles (`scripts/build_htm
 | `--border` | `#e2e2e8` | `#2c2f3a` | build_html.py |
 | `--accent` (links, primary buttons) | `#3b5bdb` | `#8ea2ff` | build_html.py |
 | `--chart-bar` (one-hue bars) | `#257de0` | `#338ced` | dataviz reference, sequential step 450 / 400 |
-| `--status-warning` / `serious` / `critical` / `good` | `#fbb315` / `#f18a59` / `#dc3c3d` / `#0aac23` | same | dataviz reference status palette (fixed) |
+| `--status-warning` / `serious` / `critical` / `good` | `#be8303` / `#ed6625` / `#dc3c3d` / `#0aac23` | `#fbb315` / `#f18a59` / `#dc3c3d` / `#0aac23` | dataviz reference status palette. Dark mode uses it as is. In light mode, warning and serious are darkened (same hue) so their icon and border reach 3:1 [DECIDED, pre-J3 review on #30]. |
 | Font | `system-ui, -apple-system, "Segoe UI", sans-serif` | same | dataviz; matches the current site |
 
 - **Status chips are outlined, never filled:**
@@ -638,7 +638,7 @@ These are derived from the project's existing shipped styles (`scripts/build_htm
   - Its label is in `--text`.
   - A status colour is **never** used as text, or as a background behind text. This follows the `dataviz` rule that status colours are fixed and always paired with an icon and a label.
   - Reason: no text colour reaches 4.5:1 on a filled critical chip (`#dc3c3d`): white measures 4.41:1 and dark 3.80:1.
-  - On light surfaces, the warning and serious icons are below 3:1 by design. The text label carries the meaning, so the icon is a redundant cue.
+  - The reference palette's light-mode warning (`#fbb315`, 1.82:1) and serious (`#f18a59`, 2.46:1) are below the 3:1 that WCAG 1.4.11 asks for on graphics. This spec uses darker steps of the same hues in light mode (table above), so the icon and border pass as well as the label. This departs from the reference palette on purpose.
 - **Contrast measured 2026-12-15** with the `dataviz` skill's `contrast()` (WCAG 2.x ratio):
 
   | Pair | Light | Dark | Needs |
@@ -649,6 +649,10 @@ These are derived from the project's existing shipped styles (`scripts/build_htm
   | `--accent` link text on `--surface` | 5.67 | 6.86 | 4.5 |
   | `--accent` focus ring on `--surface` | 5.67 | 6.86 | 3 |
   | `--chart-bar` on `--surface` | 4.13 | 4.79 | 3 |
+  | `--status-warning` icon and border on `--surface` | 3.26 | 9.05 | 3 |
+  | `--status-serious` icon and border on `--surface` | 3.22 | 6.67 | 3 |
+  | `--status-critical` icon and border on `--surface` | 4.41 | 3.72 | 3 |
+  | `--status-good` icon and border on `--surface` | 3.03 | 5.43 | 3 |
 
   All pass. Running `validate_palette.js` on the status colours together fails its categorical checks; for example, red against green measures ΔE 4.0 for deuteranopia. That is expected, because they are not a categorical palette. It confirms why status is never shown by colour alone.
 - **Re-check:** if any token changes, re-run the contrast checks above (CI's `frontend` job can run them with Node). Run the palette validator only if a categorical palette is ever added.
