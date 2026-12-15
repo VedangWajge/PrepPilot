@@ -53,7 +53,8 @@ Status rules (Decided, C6):
 - Every manual status change records a timestamp. Automation ignores email events received before the latest manual change on that application; email events after it may update the status under the automation rules.
 - Automation never changes On Hold, Technical Interview or HR Interview, and never moves an application back to an earlier stage.
 - No separate per-application "freeze automation" toggle in Phase 1.
-- Ghosted (Decided, C9): applications still Applied after 45 days with no reply become Ghosted, as today. The number of days is configurable, and the safeguards above still apply.
+- Ghosted (Decided, C9 and I3): applications still Applied after 45 days with no reply become Ghosted, as today. The number of days is configurable, and the safeguards above still apply. The 45-day count restarts **only when I manually move an application into Applied**; other status changes and edits do not reset it.
+- Direct edits to the Status column in the Sheet count as manual changes too (Decided, I1).
 
 **4. Dashboard (Confirmed: all seven elements)**
 1. Total applications.
@@ -205,7 +206,7 @@ AI-based follow-up scheduling, custom statuses, a dedicated Networking Dashboard
 - Sync is **idempotent**: running it twice changes nothing.
 - There must be **one writer per field at a time**. The app and the Apps Script must not both edit the same cells blindly (see Open question 7).
 - **One duplicate rule (Decided, C9):** manual and automatic creation use the same duplicate-detection rule, so neither creates a duplicate of the other. The rule itself is Open question 8.
-- **Apps Script version drift (Decided, C9):** the app detects when the deployed Apps Script version differs from the version it expects, and warns me.
+- **Apps Script version drift (Decided, C9, corrected by I7):** the app detects when the deployed Apps Script version differs from the version it expects. A warning alone is not enough: **all writes through the script are blocked until compatibility is verified.** Read-only access stays available where it is safe.
 
 **AI reliability**
 - The AI uses only the six sources and never invents a conversation, a promise or a reply.
@@ -239,7 +240,8 @@ AI-based follow-up scheduling, custom statuses, a dedicated Networking Dashboard
   - The app sends selected information to Gemini or Claude only after I explicitly approve **each individual request**.
   - Before sending, it shows exactly what will be shared and which provider will receive it.
   - Names, email addresses, phone numbers and other identifying details are pseudonymised by default.
-  - I can exclude specific communication sources or excerpts.
+  - I can exclude specific communication sources or excerpts. Editing an excerpt in the preview changes only the outgoing text, never the stored original (Decided, I4).
+  - I can turn pseudonymisation off for one request only, after an explicit warning and a confirmation (Decided, I5).
   - Recruiter conversations and personal data are never sent automatically or in the background.
   - The same controls apply to the Gemini API and the Claude manual hand-off.
   - Pseudonymisation does not guarantee anonymity: message content may still identify people.
@@ -298,6 +300,7 @@ Each question has the author's recommended answer. Open ones need a decision bef
 7. **How the app and the Apps Script avoid writing over each other.** **DECIDED:** accepted; transport set by C2.
    - The app writes to the Sheet **only through the Apps Script**, in functions that take the same `LockService` lock as `dailyRun`, so the two never write at the same moment.
    - **Transport (C2):** the app calls these functions through Google's authenticated Apps Script API (`scripts.run`) with OAuth. There is no public `doPost` or `doGet` endpoint. (The earlier wording named a `doPost` endpoint.) A small feasibility test of deployment, OAuth scopes and quotas comes before the full build.
+   - **Blocking risk (R1):** `scripts.run` may require the app's token to carry every scope the script uses, including full Gmail and send-mail. The full integration does not start until the test shows the actual scopes, and whether authenticated access, the shared lock, minimum necessary permissions and the existing Gmail automation can all hold together. Security is not compromised just to keep this architecture; if they cannot all hold, I decide the way forward.
    - Every write carries the App ID and the value I last read. The script validates it and rejects the write if the cell has changed since, with clear error handling.
 8. **One duplicate rule for all sources.** The script uses company + source + date ± 3 days; the old plan used company + title + date ± 1 day + URL.
    *Recommendation:*
@@ -335,5 +338,7 @@ Each question has the author's recommended answer. Open ones need a decision bef
 | C7 | Neutral status badges and a small reserved palette | Constraints > Working standards |
 | C8 | Temporary working standards until real policies are supplied; review before J3 | Constraints > Working standards |
 | C9 | One duplicate rule; Gemini key in the keyring; Copy fallback; version-drift warning; Ghosted 45 days and configurable; extension feasibility first | Data integrity; Privacy and security; Phase 1 items 3, 9 and 10; Open question 14 |
+
+**2026-12-15: design interpretations I1–I7 (`spec.md` §15.3).** I1, I2, I4 and I6 accepted. I3 accepted only for a manual move into Applied. I5 accepted with an explicit warning and confirmation. I7 changed: writes are blocked until the script version is verified. **R1** (the `scripts.run` OAuth scopes) is a blocking risk, unresolved until the feasibility test.
 
 `spec.md` §14.2 lists the implementation risks these decisions create, and §15 lists what is still undecided.

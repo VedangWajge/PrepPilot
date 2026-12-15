@@ -48,7 +48,7 @@ Phase 1 builds a **local, single-user web app**: a FastAPI backend, a React fron
 - **AI drafts only.** AI drafts follow-up messages and conversation summaries from six approved sources. Gemini free tier is the default provider, and a copy-and-paste hand-off to Claude Pro is the fallback.
 - **Nothing is sent automatically.** Email opens in Gmail Compose for you to send. LinkedIn and WhatsApp messages are copied and sent by hand.
 
-The spec is buildable for milestones **J1–J5**. The nine conflicts found in review are decided (§14.1). What remains is listed in §15: the open INTENT questions, two feasibility checks that must pass before their components are built (the `scripts.run` test before #36, and the Gemini terms check before #44), and a few design interpretations for the owner to confirm. J6 (the extension spike) and J7 (Phase 2) are only bounded here, not designed.
+The spec is buildable for milestones **J1–J5**. The nine conflicts found in review are decided (§14.1). The owner has also decided the seven design interpretations (§15.3). What remains is listed in §15: the open INTENT questions, and the checks that must pass before their components are built. The most important is the **blocking risk R1**: the `scripts.run` OAuth scopes must be established before the full #36 integration starts. The other is the Gemini terms check before #44. J6 (the extension spike) and J7 (Phase 2) are only bounded here, not designed.
 
 ---
 
@@ -254,7 +254,7 @@ Wishlist · Applied · Referral Requested · Assessment · Shortlisted · Interv
 - **Manual-change timestamp [DECIDED C6]:**
   - Every manual status change records a timestamp for that row: changes made in the app (sent with `apiSetStatus`, §8.4) **and** changes typed directly into column I of the Sheet (recorded by an installable `onEdit` trigger, §8.1).
   - Automation **ignores email events dated before the row's latest manual change**. Email events after it may update the status under the rules above.
-  - The Ghosted count restarts from the latest manual change, so the daily run cannot undo a manual move back to Applied (§8.1).
+  - The Ghosted count restarts **only when the owner manually moves a row into Applied** [DECIDED I3], so the daily run cannot undo that move (§8.1). Other status changes and edits do not reset it.
   - There is **no per-row freeze toggle** in Phase 1 [DECIDED C6].
 
 **Manual changes in the app** [DECIDED C6; details **PENDING Q5**]: manual changes are unrestricted: any status may move to any other, after the normal confirmation and validation (the status must be one of the 14; the write must pass the optimistic-concurrency check). Every change writes an `activity` row. Which moves ask for confirmation is Q5; the recommended set is moves to Rejected, Withdrawn or Accepted.
@@ -335,7 +335,12 @@ Each requirement lists its acceptance criteria (AC) and the GitHub issue it belo
 - **FR-29** Interview Preparation, AI Mock Interviews and Learning appear in navigation with a "Coming Soon" badge and a one-line description. They link to nothing that runs.
 - **FR-30 Settings.** Google connection status, the Gemini key (set or clear, stored in the keyring), the AI provider order, the follow-up day count, the Ghosted day count (default 45, written to the script through `apiSetConfig`, §8.4) [DECIDED C9], the script version check (FR-32), sync status and history, data export (JSON plus CSV), and backup and restore of SQLite.
 - **FR-31 Extension (J6: #26, #25)** [DECIDED C9]. Feasibility first: a spike only, ending in a go or no-go note covering technical effort, LinkedIn's terms, and page-structure reliability. The core app must work fully without it. No scraping or automation that breaks LinkedIn's restrictions is built in any case. If it is a go, the extension may only POST captured contact and conversation text to the local backend, and only after the user clicks a button. It never reads pages in the background.
-- **FR-32 Apps Script version drift** [DECIDED C9]. `Code.js` declares `SCRIPT_VERSION`, and the backend config declares the version it expects. The backend calls `apiPing` at start-up and before each write batch. If the versions differ, or an `api*` function is missing, every page shows a warning banner: "The Apps Script in Google is version X; this app expects Y. Paste the latest Code.js." Writes still go ahead when the version differs (the decision is "warn"); a call to a missing function fails with that same message instead of a generic error.
+- **FR-32 Apps Script version check: writes blocked until verified** [DECIDED C9, I7].
+  - `Code.js` declares `SCRIPT_VERSION`, and the backend config declares the version it expects.
+  - The backend calls `apiPing` at start-up, before each write, and when the user clicks **Check again**. The script counts as **verified** only when `apiPing` succeeds, its version equals the expected version, and it lists every `api*` function the app needs. A missing `apiPing` or an error counts as not verified.
+  - **Until it is verified, the backend refuses every call into the script except `apiPing`.** That covers creating and editing applications, status changes, clearing Needs Review, `apiSetConfig` and `apiGmailContext`. The backend enforces this itself (it returns HTTP 409 `script-version-unverified`), so it does not rely on the UI. Nothing is queued to send later.
+  - **What stays available (read-only, safe):** viewing cached data, Sheet sync through the read-only Sheets API (it does not run script code), exports, and the app's own SQLite-only records (contacts, communications, approved summaries, follow-up history, app notes), which never go through the script.
+  - The UI disables the blocked actions, each with the reason, and shows a banner on every page: "Changes to the Sheet are paused. The Apps Script in Google is version X; this app expects Y. Paste the latest Code.js, then click Check again."
 
 ---
 
@@ -360,12 +365,12 @@ All changes keep `dailyRun`, the 7 AM trigger, the Today tab and the email summa
 - **Manual-change timestamps [DECIDED C6]:**
   - `apiSetStatus` (§8.4) records the time of a status change made in the app.
   - An **installable `onEdit` trigger** records the time when the owner edits column I directly in the Sheet. `onEdit` fires only for edits made by a person in the Sheet, never for the script's own writes. (Whether the trigger can write Script Properties reliably is checked in §8.7.)
-  - Both store `{appId: epochMs}` in Script Properties key `manualStatusAt`. If the map grows past 9 KB, it moves to a hidden column T.
+  - Both store `{appId: {at: epochMs, to: '<new status>'}}` in Script Properties key `manualStatusAt`. If the map grows past 9 KB, it moves to a hidden column T. A separate key, `manualAppliedAt` (`{appId: epochMs}`), records only manual moves **into Applied**, for the Ghosted count.
   - Before any email-driven `setStatus`, the script compares the email's date with the row's timestamp and skips older emails. The skip is listed in the Today tab's Review list, so nothing is lost silently.
 - **Ghosted [DECIDED C9, Q14]:**
   - `markStale` keeps its current safeguard: only an `Applied` row can become Ghosted.
   - The day count comes from Script Properties `STALE_DAYS` (default 45). The app changes it through `apiSetConfig` (§8.4).
-  - The count runs from the **later** of the applied date and the row's latest manual status change. Without this, a row the owner moved back to Applied would be Ghosted again the next morning.
+  - [DECIDED I3] The count runs from the **later** of the applied date and the row's latest **manual move into Applied** (`manualAppliedAt`). Without this, a row the owner moved back to Applied would be Ghosted again the next morning. Manual changes to any other status, and edits to other fields, do **not** reset the count.
 
 ### 8.2 App ID, Review and Notes columns (#35) [DECIDED C3, C4]
 - Add headers `App ID` (R) and `Review` (S) if they are missing.
@@ -391,7 +396,7 @@ First confirm which Indeed confirmation emails actually arrive (the sender and s
 
 | Function | Purpose |
 |---|---|
-| `apiPing()` | Returns `SCRIPT_VERSION`, the sheet name and the current `STALE_DAYS`. Used for the connection and version check (FR-32). Takes no lock. |
+| `apiPing()` | Returns `SCRIPT_VERSION`, the list of `api*` functions present, the sheet name and the current `STALE_DAYS`. Used for the connection and version check (FR-32). It writes nothing and takes no lock. It is the only function the backend calls before the script is verified. |
 | `apiCreateApplication(fields)` | Duplicate check (§6.4), append a row, return the App ID and row. |
 | `apiUpdateFields(appId, changes[])` | Each change is `{col, expected, value}`. All-or-nothing: if any `expected` does not match the live cell, nothing is written and `conflicts[]` is returned. Columns A, N, Q, R, **P** [DECIDED C4] and S are rejected (S has its own function). |
 | `apiSetStatus(appId, expected, value, manualAt)` | Like the above, and also records `manualAt` as the row's manual-change timestamp [DECIDED C6]. |
@@ -418,7 +423,13 @@ Move the pure functions into a section with no Google API calls, so they can run
 Google services are reached only in thin wrappers. CI loads the pure part with `node:test` (§13.2). Deployment stays manual: paste into the Apps Script editor, as `CLAUDE.md` requires. Using `clasp` is optional and not part of Phase 1.
 
 ### 8.7 `scripts.run` feasibility test (first task of #36) [DECIDED C2]
-This is a small, throwaway test, run **before** any of §8.4 is built. It answers the questions below and writes the answers on #36. If any answer rules out `scripts.run`, work stops and the owner decides. **The spec does not fall back to `doPost`/`doGet` on its own.**
+This is a small, throwaway test, run **before** any of §8.4 is built. It answers the questions below and writes the answers on #36. **R1 is a blocking risk:** the full #36 integration does not start until the test has shown the actual OAuth scopes `scripts.run` needs, and whether these four can all hold together:
+1. authenticated access (no public endpoint);
+2. the shared `LockService` lock with `dailyRun`;
+3. minimum necessary permissions for the backend's token;
+4. the existing Gmail automation (the 7 AM parsing and the summary email) working unchanged.
+
+If they cannot all hold, work stops and the owner decides. Security is not compromised just to keep the proposed architecture. **The spec does not fall back to `doPost`/`doGet`, or to any other design, on its own.**
 
 | Check | What to find out | Risk |
 |---|---|---|
@@ -514,7 +525,7 @@ The newest verified communication comes first and is marked "most recent". Unapp
    - Before anything is shown for approval, the backend replaces names, email addresses, phone numbers, LinkedIn and other profile URLs, and other identifying details it can detect (for example a street address or an employee ID) with tokens (`<CONTACT_1>`, `<EMAIL_1>`).
    - The backend swaps the real values back into the draft locally after generation.
    - Company names and the job title are left as they are; they are needed for the message.
-   - The user can turn pseudonymisation off for one request, with a warning. The default comes back for the next request.
+   - [DECIDED I5] The user can turn pseudonymisation off **for one request only**. This shows an explicit warning naming what will be sent unmasked and needs a separate confirmation. The default comes back for the next request.
    - **Limit, shown in the preview:** "Pseudonymisation hides names and contact details, but the message content may still identify people." Pseudonymisation does not guarantee anonymity.
 4. **Exactly what will be shared:** the preview shows the final text exactly as it will be sent, after exclusions, edits and pseudonymisation.
 5. **Approval:** the send button names the provider: "Send to Gemini (Google)" or "Copy prompt for Claude". One click approves one request. The manifest of what was included, excluded and pseudonymised is stored on the `draft`.
@@ -565,7 +576,7 @@ Every list and card defines all of these:
 - **Offline / Google unavailable:** the app works from the cached data, writes are queued in the UI but not sent, and a banner says "Sheet not reachable: changes are not saved".
 - **Stale:** "Synced 3 h ago · Sync now".
 - **Sheet busy:** "The Sheet is busy (the daily run may be in progress). Try again in a minute." The form keeps its input.
-- **Script version mismatch** (FR-32): a warning banner with an icon and text on every page until the versions match.
+- **Script not verified** (FR-32): Sheet writes are paused. Every page shows a banner with an icon and text, plus a **Check again** button. Blocked actions are disabled and say why. Read-only views and the app's own local records keep working.
 
 ### 11.4 Content rules
 - Use plain words and name the destination of every outbound action ("Opens Gmail. You send it.").
@@ -664,7 +675,7 @@ These are derived from the project's existing shipped styles (`scripts/build_htm
 | Layer | What is tested | Tool |
 |---|---|---|
 | Apps Script, pure part | Parsers (LinkedIn, Wellfound, Indeed), `norm`, `matchRow`, rank and lock rules (never downgrade; On Hold, Technical and HR Interview never touched), duplicate rule, manual-change guard (older emails skipped, newer ones applied), Ghosted count restarting after a manual change, the migration plan (only the three values renamed, unknown values reported, fingerprint mismatch aborts), append-only `addNote` (no truncation; nothing written past the cell cap), input validation of the `api*` functions | `node:test`, with fixtures of real subject lines (anonymised) |
-| Backend unit | Duplicate rule (with the same shared test vectors as the Node tests), status rules, follow-up state machine, context builder, exclusion and excerpt removal, pseudonymisation round-trip, post-generation check, provider fallback (quota, rate limit, outage) using fake providers, **no AI call without an approval** (a fallback needs a new approval), the Gemini key never appearing in responses or logs, version-mismatch warning | pytest |
+| Backend unit | Duplicate rule (with the same shared test vectors as the Node tests), status rules, follow-up state machine, context builder, exclusion and excerpt removal, pseudonymisation round-trip, post-generation check, provider fallback (quota, rate limit, outage) using fake providers, **no AI call without an approval** (a fallback needs a new approval), the Gemini key never appearing in responses or logs, **every script call except `apiPing` refused with 409 while the script is unverified** (wrong version, missing function, ping error) and allowed again after a successful check | pytest |
 | Backend integration | API routes against a temporary SQLite, with a **fake Apps Script client** (conflict, lock timeout, failure) and a **fake Sheets reader**; sync idempotency (running twice produces zero changes) | pytest and httpx |
 | Frontend | Components (states, accessibility roles), the composer flow, Kanban keyboard moves | Vitest and Testing Library; `axe-core` checks |
 | End to end | The exit criteria (§3.3), against the backend with the fakes | Playwright |
@@ -680,7 +691,7 @@ Add jobs alongside the existing `lint-and-test` job (which stays unchanged for t
 ### 13.3 Delivery plan (maps to the GitHub milestones)
 | Order | Milestone | Issues | Blocked by |
 |---|---|---|---|
-| 1 | **J1 Apps Script foundation** | #34 statuses, migration, safeguards and Ghosted days; #35 App ID, Review and Notes; #24 Indeed; #36 feasibility test, then access functions | #36: the feasibility test (§8.7) must pass first, and the owner accepts the scope list (R1). #34: the owner approves the dry-run report before the real migration. #24: Q11. |
+| 1 | **J1 Apps Script foundation** | #34 statuses, migration, safeguards and Ghosted days; #35 App ID, Review and Notes; #24 Indeed; #36 feasibility test, then access functions | #36: **blocked by R1** until the feasibility test (§8.7) shows the actual scopes and the owner accepts them. #34: the owner approves the dry-run report before the real migration. #24: Q11. |
 | 2 | **J2 Backend and data** | #28 skeleton, #37 models, #38 sync and duplicates, #31 CI | Q8 for the exact duplicate rule in #38; Q4 (local run) assumed |
 | 3 | **J3 Dashboard** | #30 table, Kanban and panel; #39 Quick Add and Review; #40 application page | **The pre-J3 review (C8) on #30**; Q5 for which moves ask for confirmation |
 | 4 | **J4 Contacts and log** | #41, #42 | Q10 (phone) |
@@ -707,14 +718,14 @@ The first draft of this spec found nine places where the rules contradicted each
 | **C6** | Free manual Kanban moves vs forward-only automation | **Accepted.** Each manual status change records a timestamp. Email events from before it are ignored, and later ones may update the status under the rules. Automation never changes On Hold, Technical Interview or HR Interview, and never downgrades. Manual changes stay unrestricted, subject to confirmation and validation. No freeze toggle in Phase 1. | §6.3, §8.1, §8.4 |
 | **C7** | 14 statuses vs colour and accessibility limits | **Accepted.** Neutral status badges, a small consistent palette, meaningful colours reserved for warnings, overdue follow-ups, errors and important alerts, and consistent readable charts. | §11.5, §11.6 |
 | **C8** | No brand, security or UX policies supplied | **Accepted as temporary working standards:** the existing PrepPilot design, OWASP ASVS Level 1, WCAG 2.2 AA, and the `dataviz` skill's pre-checked colours. These are not claims of verified compliance. Branding, contrast, accessibility and security are reviewed before J3. | §2, §11.6, §11.7, §12, §13.3 |
-| **C9** | Smaller concerns | **Accepted.** (1) One duplicate rule for manual and automatic creation. (2) The Gemini key only in the OS keyring, never in the frontend or git. (3) Copy as the fallback when the Gmail Compose link is too long. (4) Detect Apps Script version drift and warn. (5) Ghosted stays at 45 days by default, configurable, with the transition safeguards kept. (6) The extension stays feasibility-first, the core app works without it, and nothing breaks LinkedIn's restrictions. | §6.4, §10.1, FR-25, FR-32, §8.1, FR-31 |
+| **C9** | Smaller concerns | **Accepted.** (1) One duplicate rule for manual and automatic creation. (2) The Gemini key only in the OS keyring, never in the frontend or git. (3) Copy as the fallback when the Gmail Compose link is too long. (4) Detect Apps Script version drift and warn; **corrected by I7: writes are blocked until the version is verified**. (5) Ghosted stays at 45 days by default, configurable, with the transition safeguards kept (the count restarts only on a manual move into Applied, I3). (6) The extension stays feasibility-first, the core app works without it, and nothing breaks LinkedIn's restrictions. | §6.4, §10.1, FR-25, FR-32, §8.1, FR-31 |
 
 ### 14.2 Implementation risks and dependencies created by the decisions
 These do not change the architecture. Each one is checked where stated. If a check fails, work on that component stops and the owner decides; **the spec does not switch to another design on its own.**
 
 | # | Risk | Comes from | Check, and what happens if it fails |
 |---|---|---|---|
-| **R1** | **Broad OAuth token.** Google's documentation for `scripts.run` says the caller's token must include the scopes the script uses. `Code.js` uses `GmailApp` (full Gmail access) and `MailApp` (send mail), so the backend's refresh token is expected to carry those powers, although the backend never uses them. This also means FR-28 cannot promise "no send scope on the token", only "no sending code". A separate script project with narrower scopes would **not** share `dailyRun`'s script lock, so it would break C2. | C2 | The feasibility test (§8.7) records the exact list. The owner accepts it before #36 continues. Possible ways to narrow it (for example the Gmail advanced service with read-only scopes inside the same project) are options to decide then, not assumed now. |
+| **R1** | **BLOCKING. Broad OAuth token.** Google's documentation for `scripts.run` says the caller's token must include the scopes the script uses. `Code.js` uses `GmailApp` (full Gmail access) and `MailApp` (send mail), so the backend's refresh token is expected to carry those powers, although the backend never uses them. This also means FR-28 cannot promise "no send scope on the token", only "no sending code". A separate script project with narrower scopes would **not** share `dailyRun`'s script lock, so it would break C2. | C2 | **Unresolved until the feasibility test (§8.7).** The full #36 integration does not start until the actual scopes are known. The test must show whether all four of these can hold together: authenticated access, the shared `LockService` lock, minimum necessary permissions, and the existing Gmail automation. Narrowing options (for example the Gmail advanced service with read-only scopes inside the same project) are investigated there, not assumed. **Security is not traded away to keep this architecture** [owner decision]: if minimum permissions cannot be met, the owner chooses the way forward, which may mean changing the design. |
 | **R2** | **Deployment and quotas.** `scripts.run` needs a standard Google Cloud project, the Apps Script API turned on, and an API-executable deployment. Execution time and daily call quotas apply. A call waits up to 30 s for the lock while `dailyRun` runs. | C2 | The feasibility test confirms that the 7 AM trigger and the email summary still work after the switch, and measures the limits. |
 | **R3** | **Token expiry.** A personal OAuth client left in "Testing" mode may get refresh tokens that expire after 7 days, which would mean reconnecting Google every week. | C2 | The feasibility test confirms the behaviour. The app shows "Reconnect Google" rather than failing silently (§12.3). |
 | **R4** | **Trigger and backup scopes.** The installable `onEdit` trigger (manual-change timestamps) and `Spreadsheet.copy` (the full backup) may add scopes or behave differently from what is assumed. | C5, C6 | The feasibility test checks both. If the trigger cannot record Sheet edits, only app-made changes get timestamps, and the owner must accept that gap. |
@@ -722,7 +733,7 @@ These do not change the architecture. Each one is checked where stated. If a che
 | **R6** | **Provider terms.** Gemini free-tier terms may allow Google to use submitted content to improve its products. They can change at any time. | C1 | The terms check gate before Gemini is enabled (§10.1). It is repeated if the terms change. |
 | **R7** | **Notes cell cap.** With truncation removed, column P can grow until it reaches Google Sheets' 50,000-character cell limit. | C4 | Past the cap the script stops appending and reports the note in the Today tab (§8.2). Nothing is cut. |
 | **R8** | **Two vocabularies until migration.** Until the approved migration runs, the Sheet holds old status names. | C5 | Sync maps the three old names to the new ones for display only, until the migration is done. It never writes them back. |
-| **R9** | **Version drift.** `Code.js` is pasted by hand, so the live script can lag behind the repo. | C9 | FR-32 warns; a missing function fails with a clear message. |
+| **R9** | **Version drift.** `Code.js` is pasted by hand, so the live script can lag behind the repo. | C9, I7 | FR-32: Sheet writes are blocked until the deployed version is verified. The cost is that forgetting to paste `Code.js` pauses Sheet edits until it is pasted, so the PR checklist (§13.1) includes bumping `SCRIPT_VERSION` and pasting. |
 
 ### 14.3 Concerns that remain (no conflict)
 - **The `dataviz` palette validator has not been run**, because Node.js is not installed on the authoring machine. The spec uses only the skill's pre-checked colours, as C8 allows. Run the validator when Node is available, and in any case before J3.
@@ -753,23 +764,25 @@ Q14 (Ghosted days) is now decided through C9.
 ### 15.2 Owner checks that gate a component
 | Check | Gates | Recorded on |
 |---|---|---|
-| `scripts.run` feasibility test results, and acceptance of the token's scope list (R1–R4) | #36 | #36 |
+| **R1 (blocking):** the feasibility test shows the actual scopes, and whether authenticated access, the shared lock, minimum permissions and the Gmail automation can all hold. The owner accepts the result (R1–R4). | the full #36 integration | #36 |
 | Approval of the migration dry-run report (C5) | the real migration in #34 | #34 |
 | Google's current Gemini data-use terms (C1, R6) | enabling Gemini in #44 | #44 |
 | Review of branding, contrast, accessibility and security (C8) | J3 UI work | #30 |
 
-### 15.3 Design interpretations for the owner to confirm
-These are choices this spec made to carry out a decision. They are reasonable readings, but the decision text does not state them, so the owner should confirm or correct each one.
+### 15.3 Design interpretations: decided 2026-12-15
+The spec made these choices to carry out decisions C1–C9. The owner reviewed each one, accepting five, accepting one with a condition (I3) and changing another (I7). They are now requirements.
 
-| # | Interpretation | Decision it implements | The alternative |
+| # | Decision | Implements | Where |
 |---|---|---|---|
-| I1 | Status edits made **directly in the Sheet** also count as manual changes, recorded by an `onEdit` trigger (§8.1). | C6 | Only changes made in the app are timestamped. |
-| I2 | The migration flags unknown statuses **in its report only**, and the next `dailyRun` sets Needs Review for them. The migration itself never writes column S. | C5 ("modify only column I") together with "flag unknown statuses" | The migration writes S for unknown rows, which is a second column. |
-| I3 | A manual status change **restarts the 45-day Ghosted count** (§8.1). | C9.5 together with C6 | The count always runs from the applied date. A row moved back to Applied by hand is then Ghosted again the next morning. |
-| I4 | "Exclude excerpts" means editing the outgoing text in the preview. The stored original is never changed. | C1 | Exclusion only at the whole-item level. |
-| I5 | Pseudonymisation can be turned off **for one request**, with a warning. | C1 ("by default") | It can never be turned off. |
-| I6 | Approval of the migration is bound to a fingerprint of the dry-run report, so a changed Sheet aborts the real run. | C5 | Approval is a plain manual step with no check. |
-| I7 | A version mismatch **warns but does not block** writes (FR-32). | C9.4 ("warn the user") | Writes are blocked until the versions match. |
+| I1 | **Accepted.** Status edits made directly in the Sheet count as manual changes, recorded by an `onEdit` trigger. | C6 | §6.3, §8.1 |
+| I2 | **Accepted.** The migration reports unknown statuses only; the next `dailyRun` flags them Needs Review. The migration never writes column S. | C5 | §8.1 |
+| I3 | **Accepted, narrowed.** The 45-day Ghosted count restarts **only when the owner manually moves an application into Applied**. Other status changes and edits do not reset it. | C9.5, C6 | §6.3, §8.1 |
+| I4 | **Accepted.** Preview edits change only the outgoing text; the stored original is never changed. | C1 | §10.4 |
+| I5 | **Accepted, with explicit warning and confirmation.** Pseudonymisation can be turned off for one request only. | C1 | §10.4 |
+| I6 | **Accepted.** Migration approval is bound to the dry-run fingerprint; a changed Sheet aborts the real run. | C5 | §8.1 |
+| I7 | **Changed.** A version mismatch **blocks Sheet writes until the script version is verified**. Read-only access stays available where safe. | C9.4 | FR-32, §8.4, §11.3 |
+
+One reading of I7 to confirm: "read-only access where safe" is taken to include the app's **own SQLite-only records** (contacts, communications, follow-up history, app notes), because they never run script code. If they should also pause, FR-32 changes to block them too.
 
 ### 15.4 Policies (C8)
 Supply the real brand, security and UX policies if they exist. Until then, the temporary working standards in §2 apply, and the pre-J3 review is against them.
