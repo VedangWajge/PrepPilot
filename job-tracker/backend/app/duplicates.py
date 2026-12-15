@@ -34,6 +34,11 @@ def norm(text: object) -> str:
     return _NOT_ALNUM.sub("", _COMPANY_NOISE.sub("", str(text).lower()))
 
 
+def is_unknown_company(company: object) -> bool:
+    """True for the "(Company not in email – <source>)" placeholder older versions wrote."""
+    return norm(company).startswith("companynotinemail")
+
+
 def norm_url(url: object) -> str:
     """A job URL without scheme, www, query, fragment or trailing slash, lower case. '' if none."""
     s = str(url or "").strip().lower()
@@ -68,11 +73,14 @@ def duplicate_check(existing: Sequence[Listing], candidate: Listing) -> Duplicat
         for row in existing:
             if norm_url(row.link) == url:
                 return DuplicateResult("duplicate", row)
+    if is_unknown_company(candidate.company):
+        return DuplicateResult("new", None)
     company = norm(candidate.company)
     near = [
         row
         for row in existing
-        if norm(row.company) == company
+        if not is_unknown_company(row.company)
+        and norm(row.company) == company
         and row.applied is not None
         and candidate.applied is not None
         and abs((row.applied - candidate.applied).days) <= NEAR_DAYS

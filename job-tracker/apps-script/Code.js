@@ -252,6 +252,7 @@ function parseWellfoundDigest(body) {
 /**
  * The shared duplicate rule (spec 6.4, Q8). `cand` is {company, role, link, applied}. Checked in order:
  *  1. same normalised job URL                                  -> 'duplicate'
+ *     (an unknown company, such as "(Company not in email – Indeed)", never matches on company)
  *  2. same company and title (both present), within +-3 days     -> 'duplicate'
  *  3. a title missing on either side, same company, within 3 days -> 'possible' (any source)
  *  4. anything else                                              -> 'new'
@@ -263,13 +264,19 @@ function duplicateCheck(rows, cand) {
     const r = rows.find(x => normUrl(x.link) === url);
     if (r) return { kind: 'duplicate', row: r };
   }
-  const near = rows.filter(x => norm(x.company) === norm(cand.company) && x.applied !== null &&
+  if (isUnknownCompany(cand.company)) return { kind: 'new', row: null };
+  const near = rows.filter(x => !isUnknownCompany(x.company) && norm(x.company) === norm(cand.company) && x.applied !== null &&
                                 Math.abs(x.applied - cand.applied) <= 3);
   const same = near.find(x => x.role && cand.role && norm(x.role) === norm(cand.role));
   if (same) return { kind: 'duplicate', row: same };
   const possible = near.find(x => !x.role || !cand.role);
   if (possible) return { kind: 'possible', row: possible };
   return { kind: 'new', row: null };
+}
+
+/** True for the "(Company not in email – <source>)" placeholder older versions wrote when the email had no company. */
+function isUnknownCompany(c) {
+  return norm(c).indexOf('companynotinemail') === 0;
 }
 
 /** A job URL reduced for comparison: no scheme, www, query, fragment or trailing slash; lower case. '' if none. */

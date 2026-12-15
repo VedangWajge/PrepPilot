@@ -92,6 +92,46 @@
       "rows": [],
       "candidate": {"company": "Acme Corp", "role": "Backend Engineer", "link": "", "applied": "2026-12-15"},
       "expect": {"kind": "new", "row": null}
+    },
+    {
+      "name": "two unknown companies with similar titles on one day are not duplicates",
+      "rows": [
+        {"company": "(Company not in email – Indeed)", "role": "Frontend Developer", "link": "", "applied": "2026-10-20"}
+      ],
+      "candidate": {"company": "(Company not in email – Indeed)", "role": "Frontend Developer", "link": "", "applied": "2026-10-20"},
+      "expect": {"kind": "new", "row": null}
+    },
+    {
+      "name": "an unknown company never matches a real company's row by name",
+      "rows": [
+        {"company": "(Company not in email – Indeed)", "role": "Backend Developer", "link": "", "applied": "2026-10-20"}
+      ],
+      "candidate": {"company": "Acme Corp", "role": "Backend Developer", "link": "", "applied": "2026-10-20"},
+      "expect": {"kind": "new", "row": null}
+    },
+    {
+      "name": "a real company never matches an unknown company's row by name",
+      "rows": [
+        {"company": "Acme Corp", "role": "Backend Developer", "link": "", "applied": "2026-10-20"}
+      ],
+      "candidate": {"company": "(Company not in email – Indeed)", "role": "Backend Developer", "link": "", "applied": "2026-10-20"},
+      "expect": {"kind": "new", "row": null}
+    },
+    {
+      "name": "the placeholder from any source counts as unknown",
+      "rows": [
+        {"company": "(Company not in email – Recooty)", "role": "", "link": "", "applied": "2026-10-20"}
+      ],
+      "candidate": {"company": "(Company not in email – SmartRecruiters)", "role": "", "link": "", "applied": "2026-10-20"},
+      "expect": {"kind": "new", "row": null}
+    },
+    {
+      "name": "an unknown company still matches on the same job link",
+      "rows": [
+        {"company": "(Company not in email – Indeed)", "role": "Frontend Developer", "link": "https://jobs.example/1", "applied": "2026-10-20"}
+      ],
+      "candidate": {"company": "(Company not in email – Indeed)", "role": "Anything", "link": "http://www.jobs.example/1/", "applied": "2026-12-15"},
+      "expect": {"kind": "duplicate", "row": 0}
     }
   ]
 }
