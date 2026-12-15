@@ -4,6 +4,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
+const crypto = require('node:crypto');
 
 // CODE_JS lets the same tests run against another copy, for example the pre-refactor file.
 const CODE_PATH = process.env.CODE_JS || path.join(__dirname, '..', 'Code.js');
@@ -26,6 +27,8 @@ const OPTIONAL_EXPORTS = [
   // #34: statuses and safeguards
   'STATUSES', 'LEGACY_STATUS', 'AUTO_SET', 'INTERVIEWING', 'canonicalStatus', 'isKnownStatus', 'emailBlockReason',
   'parseStaleDays', 'setup', 'recordManualEdit', 'recordManualStatus', 'loadManual', 'ensureAppIds',
+  // #34: status migration
+  'planStatusMigration', 'fingerprintText', 'migrateStatuses', 'migrateStatusesDryRun', 'migrateStatusesApply',
 ];
 
 /** Day number (days since 1970-01-01) of a calendar date. */
@@ -101,6 +104,7 @@ function makeSheet(name, rows, maxRows) {
     getRange(row, col, nRows, nCols) { return makeRange(sheet, row, col, nRows || 1, nCols || 1); },
     clear() { data.length = 0; },
     getName() { return name; },
+    getLastRow() { let n = data.length; while (n > 0 && !(data[n - 1] || []).some(v => v !== '')) n--; return n; },
   };
   sheet.self = new Proxy(sheet, {
     get(target, prop) {
@@ -169,7 +173,8 @@ function load(opts) {
   const props = Object.assign({}, o.props || {});
   const sentMail = [];
   const searches = [];
-  const env = { todayDay, fixedMs, Date: FixedDate, sheet1, sheets, props, sentMail, searches, triggers: [], uuids: 0 };
+  const env = { todayDay, fixedMs, Date: FixedDate, sheet1, sheets, props, sentMail, searches, triggers: [], uuids: 0,
+                copies: [], lockBusy: !!o.lockBusy };
 
   const allMessages = (o.emails || []).map(m => message(env, m));
   const gmail = {
@@ -190,12 +195,21 @@ function load(opts) {
         getSheetByName: n => sheets[n] || null,
         insertSheet: n => (sheets[n] = makeSheet(n, [])),
         getUrl: () => 'https://docs.google.com/spreadsheets/d/TEST',
+        copy: n => { env.copies.push({ name: n, sheet1: JSON.parse(JSON.stringify(sheet1.data)) });
+          return { getUrl: () => 'https://docs.google.com/spreadsheets/d/COPY' + env.copies.length }; },
       }),
     },
     GmailApp: gmail,
     MailApp: { sendEmail: m => sentMail.push(m) },
     Session: { getEffectiveUser: () => ({ getEmail: () => MY_EMAIL }) },
-    Utilities: { formatDate, getUuid: () => 'uuid-' + (++env.uuids) },
+    Utilities: {
+      formatDate,
+      getUuid: () => 'uuid-' + (++env.uuids),
+      DigestAlgorithm: { SHA_256: 'sha256' },
+      Charset: { UTF_8: 'utf8' },
+      // Like Apps Script: an array of signed bytes.
+      computeDigest: (alg, text) => Array.from(crypto.createHash(alg).update(text, 'utf8').digest()).map(b => (b > 127 ? b - 256 : b)),
+    },
     PropertiesService: {
       getScriptProperties: () => ({
         getProperty: k => (k in props ? props[k] : null),
@@ -204,7 +218,7 @@ function load(opts) {
         deleteProperty: k => { delete props[k]; },
       }),
     },
-    LockService: { getScriptLock: () => ({ tryLock: () => true, releaseLock: () => {} }) },
+    LockService: { getScriptLock: () => ({ tryLock: () => !env.lockBusy, releaseLock: () => {} }) },
     ScriptApp: {
       getProjectTriggers: () => env.triggers,
       deleteTrigger: () => {},

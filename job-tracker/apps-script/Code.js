@@ -303,6 +303,25 @@ function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').
 
 function toSerial(day) { return day + 25569; }
 
+/**
+ * The status migration plan for Sheet1 cells [{row, appId, company, value}]: the old names to rename,
+ * and the values that are neither one of the 14 nor an old name (left as they are).
+ */
+function planStatusMigration(cells) {
+  const changes = [], unknown = [];
+  cells.forEach(c => {
+    const v = String(c.value).trim();
+    if (LEGACY_STATUS[v]) changes.push({ row: c.row, appId: c.appId, company: c.company, from: v, to: LEGACY_STATUS[v] });
+    else if (!isKnownStatus(v)) unknown.push({ row: c.row, appId: c.appId, company: c.company, value: v });
+  });
+  return { changes: changes, unknown: unknown };
+}
+
+/** The text the migration fingerprint is a hash of: every row number and its column I value. */
+function fingerprintText(cells) {
+  return cells.map(c => c.row + '\t' + String(c.value)).join('\n');
+}
+
 /* ============================== SHEET I/O ============================== */
 
 function readRows(sheet) {
@@ -420,6 +439,114 @@ function flagUnknownStatuses(ctx) {
                         kind: 'Status', day: today() });
     }
   });
+}
+
+/* ============================== STATUS MIGRATION (C5) ============================== */
+// The one authorised exception to "never rewrite existing rows". Run by hand, in two steps:
+//  1. migrateStatusesDryRun(): writes nothing to Sheet1. Creates the "Migration report <date>" tab
+//     listing every planned rename, every unknown status and the fingerprint of column I.
+//  2. Read the report. To approve it, add Script Property MIGRATION_APPROVE = the fingerprint
+//     (Project Settings > Script Properties), then run migrateStatusesApply().
+// The apply step aborts if column I changed since the report, backs up the whole spreadsheet,
+// then writes column I only, and only the three old names.
+
+function migrateStatusesDryRun() { return migrateStatuses({ dryRun: true }); }
+
+function migrateStatusesApply() {
+  const approve = PropertiesService.getScriptProperties().getProperty('MIGRATION_APPROVE');
+  return migrateStatuses({ dryRun: false, approve: approve || '' });
+}
+
+function migrateStatuses(opts) {
+  const o = opts || { dryRun: true };
+  const ss = SpreadsheetApp.getActive();
+  const sheet = ss.getSheetByName(CFG.SHEET);
+  if (o.dryRun !== false) {
+    const cells = readStatusCells(sheet);
+    const fp = fingerprint(cells);
+    const plan = planStatusMigration(cells);
+    writeMigrationReport(ss, plan, fp);
+    PropertiesService.getScriptProperties().setProperty('MIGRATION_REPORT', migrationReportName());
+    console.log('Dry run: ' + plan.changes.length + ' to rename, ' + plan.unknown.length + ' unknown. Fingerprint ' + fp);
+    return { ok: true, dryRun: true, fingerprint: fp, changes: plan.changes.length, unknown: plan.unknown.length };
+  }
+
+  if (!o.approve) throw new Error('Not approved: set Script Property MIGRATION_APPROVE to the fingerprint in the report.');
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(30000)) throw new Error('The Sheet is busy (the daily run may be in progress). Try again in a minute.');
+  try {
+    const cells = readStatusCells(sheet);
+    const fp = fingerprint(cells);
+    if (fp !== o.approve) {
+      appendMigrationResult(ss, [['Aborted ' + new Date().toISOString(), 'Column I changed since the report (now ' + fp + '). Nothing was written. Run the dry run again.']]);
+      throw new Error('Column I no longer matches the approved fingerprint. Nothing was written. Run the dry run again.');
+    }
+    const plan = planStatusMigration(cells);
+    const backup = ss.copy('PrepPilot backup before status migration ' + fmtDay(today()));
+    plan.changes.forEach(c => sheet.getRange(c.row, COL.STATUS).setValue(c.to));
+    PropertiesService.getScriptProperties().deleteProperty('MIGRATION_APPROVE');
+    appendMigrationResult(ss, [
+      ['Applied ' + new Date().toISOString(), plan.changes.length + ' status cell(s) renamed in column I. Unknown statuses left as they are: ' + plan.unknown.length + '.'],
+      ['Backup', backup.getUrl()]
+    ]);
+    console.log('Migration applied: ' + plan.changes.length + ' renamed. Backup: ' + backup.getUrl());
+    return { ok: true, dryRun: false, renamed: plan.changes.length, unknown: plan.unknown.length, backupUrl: backup.getUrl() };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/** Column I of every row with a company: [{row, appId, company, value}]. Reads only. */
+function readStatusCells(sheet) {
+  const n = sheet.getMaxRows() - 1;
+  if (n < 1) return [];
+  const v = sheet.getRange(2, 1, n, COL.APP_ID).getValues();
+  const out = [];
+  v.forEach((r, i) => {
+    const company = String(r[COL.COMPANY - 1]).trim();
+    if (company) out.push({ row: i + 2, appId: String(r[COL.APP_ID - 1]).trim(), company: company, value: r[COL.STATUS - 1] });
+  });
+  return out;
+}
+
+/** SHA-256 of fingerprintText, as the first 16 hex characters. */
+function fingerprint(cells) {
+  const bytes = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, fingerprintText(cells), Utilities.Charset.UTF_8);
+  return bytes.map(b => ('0' + (b & 0xff).toString(16)).slice(-2)).join('').substring(0, 16);
+}
+
+function migrationReportName() { return 'Migration report ' + fmtDay(today()); }
+
+function writeMigrationReport(ss, plan, fp) {
+  const name = migrationReportName();
+  let sh = ss.getSheetByName(name);
+  if (!sh) sh = ss.insertSheet(name);
+  sh.clear();
+  const W = 5;
+  const out = [];
+  const push = a => { while (a.length < W) a.push(''); out.push(a); };
+  push(['Status migration: dry run ' + new Date().toISOString() + '. Nothing in Sheet1 was changed.']);
+  push(['Fingerprint', fp]);
+  push(['To approve: add Script Property MIGRATION_APPROVE = ' + fp + ', then run migrateStatusesApply.']);
+  push(['The apply step backs up the whole spreadsheet first, then writes column I only.']);
+  push([]);
+  push(['WILL BE RENAMED (' + plan.changes.length + ')']);
+  push(['Row', 'App ID', 'Company', 'Old value', 'New value']);
+  plan.changes.forEach(c => push([c.row, c.appId, c.company, c.from, c.to]));
+  push([]);
+  push(['UNKNOWN: left as they are, fix by hand (' + plan.unknown.length + ')']);
+  push(['Row', 'App ID', 'Company', 'Value', '']);
+  plan.unknown.forEach(u => push([u.row, u.appId, u.company, u.value === '' ? '(blank)' : u.value]));
+  push([]);
+  push(['RESULTS']);
+  sh.getRange(1, 1, out.length, W).setValues(out);
+}
+
+function appendMigrationResult(ss, lines) {
+  const name = PropertiesService.getScriptProperties().getProperty('MIGRATION_REPORT') || migrationReportName();
+  let sh = ss.getSheetByName(name);
+  if (!sh) sh = ss.insertSheet(name);
+  sh.getRange(sh.getLastRow() + 1, 1, lines.length, 2).setValues(lines);
 }
 
 /* ============================== GMAIL SYNC ============================== */

@@ -368,6 +368,7 @@ All changes keep `dailyRun`, the 7 AM trigger, the Today tab and the email summa
      - Makes a **complete backup** of the spreadsheet with `Spreadsheet.copy('PrepPilot backup before status migration <date>')`. The copy holds every tab, formula and value. (The scope this needs is checked in the feasibility test, §8.7.)
      - Writes **only column I** of `Sheet1`, and **only** the three renamed values (Referral Asked, Online Assessment, Interview). No other column, row or value is touched.
      - Appends the result to the report sheet.
+  - **Running it from the editor:** the Apps Script editor cannot pass arguments, so the two steps are the buttons `migrateStatusesDryRun()` and `migrateStatusesApply()`. The owner approves by adding Script Property `MIGRATION_APPROVE` = the report's fingerprint; the apply step deletes that property after a successful run, so one approval allows one run. (Implemented in #34.)
   - **Unknown or unmapped statuses** are left as they are and listed in the report. The migration does not write S, because it may modify only column I. Instead, from the first daily run after the migration, `dailyRun` flags any row whose status is not one of the 14 (Review = `Needs Review`, reason `Unrecognised status '<value>'`) and lists it in the Today tab's Review list until it is fixed by hand.
 - **Manual-change timestamps [DECIDED C6]:**
   - `apiSetStatus` (§8.4) records the time of a status change made in the app.
