@@ -86,11 +86,19 @@ test('status-email patterns', () => {
   assert.ok(code.IGNORE_SUBJECT_RE.test('Job alert: 20 new jobs'));
 });
 
-test('status rules as they are today', () => {
-  assert.deepEqual([...code.LOCKED], ['Offer', 'Accepted', 'Withdrawn']);
-  assert.deepEqual([...code.ACTIVE], ['Applied', 'Referral Asked', 'Online Assessment', 'Interview']);
-  assert.ok(code.RANK['Interview'] > code.RANK['Online Assessment']);
-  assert.ok(code.RANK['Online Assessment'] > code.RANK['Applied']);
+test('status rules: the 14 statuses (spec 6.3)', () => {
+  assert.deepEqual([...code.STATUSES], ['Wishlist', 'Applied', 'Referral Requested', 'Assessment', 'Shortlisted',
+    'Interview Scheduled', 'Technical Interview', 'HR Interview', 'On Hold', 'Offer', 'Accepted', 'Rejected',
+    'Withdrawn', 'Ghosted']);
+  assert.deepEqual([...code.LOCKED], ['On Hold', 'Technical Interview', 'HR Interview', 'Offer', 'Accepted', 'Withdrawn']);
+  assert.deepEqual([...code.AUTO_SET], ['Applied', 'Assessment', 'Interview Scheduled', 'Offer', 'Rejected', 'Ghosted']);
+  assert.deepEqual([...code.ACTIVE], ['Applied', 'Referral Requested', 'Assessment', 'Shortlisted', 'Interview Scheduled',
+    'Technical Interview', 'HR Interview']);
+  const R = code.RANK;
+  assert.ok(R['Wishlist'] < R['Applied'] && R['Applied'] === R['Referral Requested']);
+  assert.ok(R['Applied'] < R['Assessment'] && R['Assessment'] < R['Interview Scheduled']);
+  assert.ok(R['Shortlisted'] === R['Interview Scheduled'] && R['Interview Scheduled'] < R['Offer'] && R['Offer'] < R['Accepted']);
+  for (const s of Object.keys(code.LEGACY_STATUS)) assert.ok(!code.STATUSES.includes(s), s + ' is an old name');
 });
 
 test('esc escapes HTML', () => {

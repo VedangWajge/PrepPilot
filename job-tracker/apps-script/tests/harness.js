@@ -23,6 +23,9 @@ const EXPORTS = [
 const OPTIONAL_EXPORTS = [
   'parseApplicationSubject', 'classifyStatusEmail', 'wellfoundUpdateCompany', 'isDuplicate',
   'canAutoSetStatus', 'appendNoteText', 'isStale', 'buildTodoData',
+  // #34: statuses and safeguards
+  'STATUSES', 'LEGACY_STATUS', 'AUTO_SET', 'INTERVIEWING', 'canonicalStatus', 'isKnownStatus', 'emailBlockReason',
+  'parseStaleDays', 'setup', 'recordManualEdit', 'recordManualStatus', 'loadManual', 'ensureAppIds',
 ];
 
 /** Day number (days since 1970-01-01) of a calendar date. */
@@ -55,6 +58,12 @@ function makeRange(sheet, row, col, nRows, nCols) {
       }
       return out;
     },
+    getValue() { return sheet.cell(row, col); },
+    getRow() { return row; },
+    getColumn() { return col; },
+    getNumRows() { return nRows; },
+    getNumColumns() { return nCols; },
+    getSheet() { return sheet.self; },
     setValue(v) { sheet.write(row, col, v); return range; },
     setValues(vals) {
       vals.forEach((line, r) => line.forEach((v, c) => sheet.write(row + r, col + c, v)));
@@ -93,17 +102,18 @@ function makeSheet(name, rows, maxRows) {
     clear() { data.length = 0; },
     getName() { return name; },
   };
-  return new Proxy(sheet, {
+  sheet.self = new Proxy(sheet, {
     get(target, prop) {
       if (prop in target) return target[prop];
       return () => sheet; // setColumnWidth, setFrozenRows, ... : no-ops
     },
   });
+  return sheet.self;
 }
 
-/** One Sheet1 row (17 columns) from named fields. Dates are day numbers. */
-function sheetRow(f) {
-  const r = new Array(17).fill('');
+/** One Sheet1 row (18 columns) from named fields. Dates are day numbers. appId defaults to 'app-<n>'. */
+function sheetRow(f, i) {
+  const r = new Array(18).fill('');
   r[0] = '=ROW()-1';          // A: formula, must never be written
   r[1] = f.company || '';
   r[2] = f.role || '';
@@ -115,11 +125,12 @@ function sheetRow(f) {
   r[13] = '=TODAY()-H';       // N: formula
   r[15] = f.notes || '';
   r[16] = '=IF(...)';         // Q: formula
+  r[17] = f.appId !== undefined ? f.appId : 'app-' + (i + 1);
   return r;
 }
 
 const HEADER = ['#', 'Company', 'Role', 'Location', 'Work mode', 'Source', 'Job link', 'Applied', 'Status',
-  'Resume', 'Contact', 'Last', 'Next follow-up', 'Days', 'Salary', 'Notes', 'Flag'];
+  'Resume', 'Contact', 'Last', 'Next follow-up', 'Days', 'Salary', 'Notes', 'Flag', 'App ID'];
 
 /** A fake Gmail message. `daysAgo` is relative to the fixed "today". */
 function message(env, m) {
@@ -152,12 +163,13 @@ function load(opts) {
     static now() { return fixedMs; }
   }
 
-  const sheet1 = makeSheet('Sheet1', [HEADER].concat((o.rows || []).map(sheetRow)), o.maxRows);
+  const header = o.header || HEADER;
+  const sheet1 = makeSheet('Sheet1', [header].concat((o.rows || []).map(sheetRow)), o.maxRows);
   const sheets = { Sheet1: sheet1 };
   const props = Object.assign({}, o.props || {});
   const sentMail = [];
   const searches = [];
-  const env = { todayDay, Date: FixedDate, sheet1, sheets, props, sentMail, searches, triggers: [] };
+  const env = { todayDay, fixedMs, Date: FixedDate, sheet1, sheets, props, sentMail, searches, triggers: [], uuids: 0 };
 
   const allMessages = (o.emails || []).map(m => message(env, m));
   const gmail = {
@@ -174,6 +186,7 @@ function load(opts) {
     Math, JSON, String, Number, Array, Object, RegExp, parseInt,
     SpreadsheetApp: {
       getActive: () => ({
+        id: 'ss',
         getSheetByName: n => sheets[n] || null,
         insertSheet: n => (sheets[n] = makeSheet(n, [])),
         getUrl: () => 'https://docs.google.com/spreadsheets/d/TEST',
@@ -182,10 +195,11 @@ function load(opts) {
     GmailApp: gmail,
     MailApp: { sendEmail: m => sentMail.push(m) },
     Session: { getEffectiveUser: () => ({ getEmail: () => MY_EMAIL }) },
-    Utilities: { formatDate },
+    Utilities: { formatDate, getUuid: () => 'uuid-' + (++env.uuids) },
     PropertiesService: {
       getScriptProperties: () => ({
         getProperty: k => (k in props ? props[k] : null),
+        getProperties: () => Object.assign({}, props),
         setProperty: (k, v) => { props[k] = v; },
         deleteProperty: k => { delete props[k]; },
       }),
@@ -194,7 +208,11 @@ function load(opts) {
     ScriptApp: {
       getProjectTriggers: () => env.triggers,
       deleteTrigger: () => {},
-      newTrigger: () => new Proxy({}, { get: (t, p) => (p === 'create' ? () => env.triggers.push('daily') : () => t) }),
+      newTrigger: name => {
+        const kinds = [];
+        const b = new Proxy({}, { get: (t, p) => (p === 'create' ? () => env.triggers.push({ name, kinds }) : (() => { kinds.push(p); return b; })) });
+        return b;
+      },
     },
   };
   vm.createContext(context);
@@ -227,7 +245,17 @@ function rowsOf(env) {
   }));
 }
 
+/** The App IDs in column R of the data rows, in row order. */
+function appIdsOf(env) { return env.sheet1.data.slice(1).map(r => (r[17] === undefined ? '' : r[17])); }
+
+/** A fake installable-onEdit event for a hand edit of `value` into Sheet1 (row, col), applied first. */
+function editEvent(env, row, col, value) {
+  env.sheet1.write(row, col, value);
+  env.sheet1.writes.pop(); // a hand edit, not a script write
+  return { range: env.sheet1.getRange(row, col), value };
+}
+
 /** Copies a value made inside the vm into plain Node objects, for deepEqual. */
 function plain(v) { return JSON.parse(JSON.stringify(v)); }
 
-module.exports = { load, plain, dayOf, serialOf, rowsOf, sheetRow, TZ, MY_EMAIL };
+module.exports = { load, plain, dayOf, serialOf, rowsOf, appIdsOf, editEvent, sheetRow, TZ, MY_EMAIL };

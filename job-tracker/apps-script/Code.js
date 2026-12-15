@@ -8,12 +8,20 @@
  *  3. Pick function "setup" in the toolbar > Run. Approve the permissions
  *     (Google shows an "unverified app" warning because it's your own script: Advanced > Go to project).
  *  4. Done. It syncs now, then every day at ~7 AM. Run "dailyRun" any time to sync on demand.
+ *  After pasting a new version, run "setup" once more: it reinstalls both triggers (the daily run and
+ *  the onEdit trigger that records your hand edits to Status).
  *
  * SAFE BY DESIGN
- *  - Never writes to columns A, N, Q (your formulas).
- *  - Never changes rows that are Offer / Accepted / Withdrawn.
- *  - Only moves a status "up" (Applied -> Assessment -> Interview). Never downgrades.
+ *  - Never writes to columns A, N, Q (your formulas). On existing rows it fills in only a missing
+ *    App ID (column R), plus the status, dates and notes it changes.
+ *  - Never changes rows that are On Hold / Technical Interview / HR Interview / Offer / Accepted /
+ *    Withdrawn. Emails about those rows are listed under "Review" instead.
+ *  - Only moves a status "up" (Applied -> Assessment -> Interview Scheduled). Never downgrades.
+ *  - When you change a status by hand (column I), emails dated before that change are skipped
+ *    and listed under "Review", so the script never undoes your edit.
  *  - Emails it can't match to a row are listed under "Review" in the to-do instead of guessed.
+ *  - Old status names (Referral Asked, Online Assessment, Interview) are read as their new names
+ *    until migrateStatuses renames them in the Sheet.
  *
  * TESTS
  *  The "PURE LOGIC" section uses no Google services. The tests in job-tracker/apps-script/tests
@@ -24,7 +32,7 @@ const CFG = {
   SHEET: 'Sheet1',
   TODAY_TAB: 'Today',
   LOOKBACK: 'newer_than:3d',   // Gmail window scanned each run (already-seen emails are skipped)
-  STALE_DAYS: 45,              // Applied with no reply after this many days -> Ghosted
+  STALE_DAYS: 45,              // default; Script Property STALE_DAYS (7-365) overrides it
   FOLLOWUP_GAP_DAYS: 7,        // New applications get Next Follow-up = applied + this
   UPCOMING_DAYS: 3,            // "Coming up" window in the to-do
   SEND_EMAIL: true,
@@ -33,11 +41,25 @@ const CFG = {
 };
 
 const COL = { COMPANY: 2, ROLE: 3, LOC: 4, MODE: 5, SRC: 6, LINK: 7, APPLIED: 8, STATUS: 9, RESUME: 10,
-              CONTACT: 11, LAST: 12, NEXT: 13, DAYS: 14, SAL: 15, NOTES: 16, FLAG: 17 };
-const RANK = { 'Wishlist': 0, 'Applied': 1, 'Referral Asked': 1, 'Ghosted': 1, 'Online Assessment': 2,
-               'Interview': 3, 'Offer': 4, 'Accepted': 5 };
-const LOCKED = ['Offer', 'Accepted', 'Withdrawn'];
-const ACTIVE = ['Applied', 'Referral Asked', 'Online Assessment', 'Interview'];
+              CONTACT: 11, LAST: 12, NEXT: 13, DAYS: 14, SAL: 15, NOTES: 16, FLAG: 17, APP_ID: 18 };
+
+// The 14 statuses, in display order (spec 6.3).
+const STATUSES = ['Wishlist', 'Applied', 'Referral Requested', 'Assessment', 'Shortlisted', 'Interview Scheduled',
+                  'Technical Interview', 'HR Interview', 'On Hold', 'Offer', 'Accepted', 'Rejected', 'Withdrawn', 'Ghosted'];
+// Old Sheet values and their new names. Read as the new name until migrateStatuses rewrites column I.
+const LEGACY_STATUS = { 'Referral Asked': 'Referral Requested', 'Online Assessment': 'Assessment', 'Interview': 'Interview Scheduled' };
+// Automation only moves a row up this ladder. Rejected and Ghosted are outcomes, handled separately.
+const RANK = { 'Wishlist': 0, 'Applied': 1, 'Referral Requested': 1, 'Ghosted': 1, 'Assessment': 2,
+               'Shortlisted': 3, 'Interview Scheduled': 3, 'Technical Interview': 4, 'HR Interview': 4,
+               'Offer': 5, 'Accepted': 6 };
+// Never changed by automation. An email about one of these rows goes to Review.
+const LOCKED = ['On Hold', 'Technical Interview', 'HR Interview', 'Offer', 'Accepted', 'Withdrawn'];
+// The only statuses automation may set.
+const AUTO_SET = ['Applied', 'Assessment', 'Interview Scheduled', 'Offer', 'Rejected', 'Ghosted'];
+// Get follow-ups and appear in the to-do.
+const ACTIVE = ['Applied', 'Referral Requested', 'Assessment', 'Shortlisted', 'Interview Scheduled',
+                'Technical Interview', 'HR Interview'];
+const INTERVIEWING = ['Interview Scheduled', 'Technical Interview', 'HR Interview'];
 
 const REJECT_RE = /(unfortunately|not moving forward|other candidates|not been selected|not selected|regret to inform|will not be proceeding|decided not to (move|proceed|continue)|unable to (offer|proceed|move))/i;
 const ASSESS_RE = /(assessment|coding test|online test|hackerrank|codility|take-home|aptitude test|screening call|coding round)/i;
@@ -52,7 +74,41 @@ const ATS_DOMAINS = /^(greenhouse|lever|ashbyhq|smartrecruiters|myworkday|workda
 function setup() {
   ScriptApp.getProjectTriggers().forEach(t => ScriptApp.deleteTrigger(t));
   ScriptApp.newTrigger('dailyRun').timeBased().everyDays(1).atHour(CFG.RUN_HOUR).nearMinute(0).inTimezone(CFG.TZ).create();
+  // Records hand edits to Status. Installable, so it may write Script Properties; it never fires for the script's own writes.
+  ScriptApp.newTrigger('recordManualEdit').forSpreadsheet(SpreadsheetApp.getActive()).onEdit().create();
   dailyRun();
+}
+
+/** Installable onEdit trigger: records the time of every hand edit to column I of Sheet1. */
+function recordManualEdit(e) {
+  if (!e || !e.range) return;
+  const sheet = e.range.getSheet();
+  if (sheet.getName() !== CFG.SHEET) return;
+  const c0 = e.range.getColumn(), c1 = c0 + e.range.getNumColumns() - 1;
+  if (COL.STATUS < c0 || COL.STATUS > c1) return;
+  const r0 = Math.max(e.range.getRow(), 2), r1 = e.range.getRow() + e.range.getNumRows() - 1;
+  if (r1 < r0) return;
+  const at = Date.now();
+  const vals = sheet.getRange(r0, COL.STATUS, r1 - r0 + 1, 1).getValues();
+  const ids = sheet.getRange(r0, COL.APP_ID, r1 - r0 + 1, 1).getValues();
+  let lock = null;
+  try {
+    for (let i = 0; i < vals.length; i++) {
+      let appId = String(ids[i][0]).trim();
+      if (!appId) {
+        // A row typed by hand since the last run has no App ID yet. Give it one, under the run's lock.
+        if (!lock) {
+          lock = LockService.getScriptLock();
+          if (!lock.tryLock(120000)) { lock = null; console.error('recordManualEdit: lock busy, row ' + (r0 + i) + ' not recorded'); return; }
+        }
+        appId = assignAppId(sheet, r0 + i);
+        if (!appId) continue; // no company: not an application row
+      }
+      recordManualStatus(appId, canonicalStatus(vals[i][0]), at);
+    }
+  } finally {
+    if (lock) lock.releaseLock();
+  }
 }
 
 function dailyRun() {
@@ -60,9 +116,12 @@ function dailyRun() {
   if (!lock.tryLock(30000)) return;
   try {
     const sheet = SpreadsheetApp.getActive().getSheetByName(CFG.SHEET);
-    const ctx = { sheet: sheet, rows: readRows(sheet), changes: [], review: [], seen: loadSeen() };
+    ensureAppIds(sheet);
+    const ctx = { sheet: sheet, rows: readRows(sheet), changes: [], review: [], seen: loadSeen(),
+                  manual: loadManual(), staleDays: staleDays() };
     syncGmail(ctx);
     markStale(ctx);
+    flagUnknownStatuses(ctx);
     saveSeen(ctx.seen);
     const todo = buildTodo(ctx);
     writeTodoTab(todo);
@@ -92,14 +151,14 @@ function parseApplicationSubject(from, subject) {
   return null;
 }
 
-/** A status email -> 'Offer' | 'Rejected' | 'Online Assessment' | 'Interview', or null to ignore it. */
+/** A status email -> 'Offer' | 'Rejected' | 'Assessment' | 'Interview Scheduled', or null to ignore it. */
 function classifyStatusEmail(from, subject, body) {
   if (IGNORE_FROM_RE.test(from) || IGNORE_SUBJECT_RE.test(subject)) return null;
   const text = subject + '\n' + body;
   if (OFFER_RE.test(text)) return 'Offer';
   if (REJECT_RE.test(text)) return 'Rejected';
-  if (ASSESS_RE.test(text)) return 'Online Assessment';
-  if (INTERVIEW_RE.test(text)) return 'Interview';
+  if (ASSESS_RE.test(text)) return 'Assessment';
+  if (INTERVIEW_RE.test(text)) return 'Interview Scheduled';
   return null;
 }
 
@@ -134,14 +193,34 @@ function isDuplicate(rows, company, source, appliedDay) {
                         r.applied !== null && Math.abs(r.applied - appliedDay) <= 3);
 }
 
-/** May automation move a row from `current` to `next`? Never touches locked or Rejected rows, never downgrades. */
+/** A status cell -> one of the 14 (old names mapped to new), or the trimmed value as it is. */
+function canonicalStatus(v) {
+  const s = String(v).trim();
+  return LEGACY_STATUS[s] || s;
+}
+
+function isKnownStatus(s) { return STATUSES.indexOf(s) >= 0; }
+
+/**
+ * May automation move a row from `current` to `next`? Never touches locked, Rejected or unknown
+ * statuses, sets only AUTO_SET statuses, and never downgrades. Rejected may follow any other
+ * status; Ghosted only follows Applied.
+ */
 function canAutoSetStatus(current, next) {
-  if (LOCKED.indexOf(current) >= 0) return false;
-  if (current === next) return false;
-  if (current === 'Rejected') return false;
-  const up = (RANK[next] || 0) > (RANK[current] || 0);
-  const terminalMove = (next === 'Rejected') || (next === 'Ghosted' && current === 'Applied');
-  return up || terminalMove;
+  if (!isKnownStatus(current) || LOCKED.indexOf(current) >= 0 || current === 'Rejected') return false;
+  if (AUTO_SET.indexOf(next) < 0 || current === next) return false;
+  if (next === 'Rejected') return true;
+  if (next === 'Ghosted') return current === 'Applied';
+  return RANK[next] > RANK[current];
+}
+
+/** Why an email may not change row `r` now, or '' if it may. `msgMs` is the email's time. */
+function emailBlockReason(r, msgMs, manual) {
+  if (!isKnownStatus(r.status)) return 'row status "' + r.status + '" is not one of the 14';
+  if (LOCKED.indexOf(r.status) >= 0) return 'row is ' + r.status + ' (never changed by automation)';
+  const m = manual && r.appId ? manual[r.appId] : null;
+  if (m && msgMs < m.at) return 'email is older than your manual change to ' + (m.to || '(blank)');
+  return '';
 }
 
 /** Notes after appending a stamped note. Keeps only the last 300 characters. */
@@ -151,9 +230,20 @@ function appendNoteText(existing, stamp) {
   return n;
 }
 
-/** An Applied row with no reply for `staleDays` days. */
-function isStale(r, todayDay, staleDays) {
-  return r.status === 'Applied' && r.applied !== null && todayDay - r.applied >= staleDays;
+/**
+ * An Applied row with no reply for `staleDays` days. The count runs from the later of the applied
+ * date and `restartDay`, the day of the latest manual move into Applied (null if none).
+ */
+function isStale(r, todayDay, staleDays, restartDay) {
+  if (r.status !== 'Applied' || r.applied === null) return false;
+  const from = restartDay != null && restartDay > r.applied ? restartDay : r.applied;
+  return todayDay - from >= staleDays;
+}
+
+/** The STALE_DAYS Script Property as a whole number from 7 to 365, or the default. */
+function parseStaleDays(v) {
+  const n = Number(v);
+  return v !== null && v !== '' && Number.isInteger(n) && n >= 7 && n <= 365 ? n : CFG.STALE_DAYS;
 }
 
 function displayName(from) {
@@ -193,8 +283,8 @@ function norm(s) {
 
 /** The to-do lists for day `t`. */
 function buildTodoData(rows, changes, review, t) {
-  const actionFor = r => r.status === 'Online Assessment' ? 'Confirm assessment done / reschedule'
-                      : r.status === 'Interview' ? 'Prep and confirm interview time'
+  const actionFor = r => r.status === 'Assessment' ? 'Confirm assessment done / reschedule'
+                      : INTERVIEWING.indexOf(r.status) >= 0 ? 'Prep and confirm interview time'
                       : 'Send follow-up (email recruiter / LinkedIn message)';
   const due = rows.filter(r => ACTIVE.indexOf(r.status) >= 0 && r.next !== null && r.next <= t)
                   .sort((a, b) => a.next - b.next)
@@ -202,8 +292,8 @@ function buildTodoData(rows, changes, review, t) {
   const soon = rows.filter(r => ACTIVE.indexOf(r.status) >= 0 && r.next !== null && r.next > t && r.next <= t + CFG.UPCOMING_DAYS)
                    .sort((a, b) => a.next - b.next)
                    .map(r => ({ r: r, note: 'In ' + (r.next - t) + ' day(s). ' + actionFor(r) }));
-  const pending = rows.filter(r => r.status === 'Online Assessment' || r.status === 'Interview')
-                      .map(r => ({ r: r, note: r.status === 'Interview' ? 'In process. Prep and watch your inbox' : 'Check the deadline in the email and finish it' }));
+  const pending = rows.filter(r => r.status === 'Assessment' || INTERVIEWING.indexOf(r.status) >= 0)
+                      .map(r => ({ r: r, note: r.status === 'Assessment' ? 'Check the deadline in the email and finish it' : 'In process. Prep and watch your inbox' }));
   const counts = {};
   rows.forEach(r => counts[r.status] = (counts[r.status] || 0) + 1);
   return { t: t, due: due, soon: soon, pending: pending, changes: changes, review: review, counts: counts, total: rows.length };
@@ -222,18 +312,43 @@ function readRows(sheet) {
   let last = 0;
   for (let i = 0; i < colB.length; i++) if (String(colB[i][0]).trim() !== '') last = i + 1;
   if (!last) return [];
-  const v = sheet.getRange(2, 1, last, 17).getValues();
+  const v = sheet.getRange(2, 1, last, COL.APP_ID).getValues();
   return v.map((r, i) => ({
     row: i + 2,
+    appId: String(r[COL.APP_ID - 1]).trim(),
     company: String(r[COL.COMPANY - 1]).trim(),
     role: String(r[COL.ROLE - 1]).trim(),
     source: String(r[COL.SRC - 1]).trim(),
     applied: toDay(r[COL.APPLIED - 1]),
-    status: String(r[COL.STATUS - 1]).trim(),
+    status: canonicalStatus(r[COL.STATUS - 1]),
     last: toDay(r[COL.LAST - 1]),
     next: toDay(r[COL.NEXT - 1]),
     notes: String(r[COL.NOTES - 1])
   }));
+}
+
+/** Adds the App ID header and gives every row with a company and no App ID a new one. Writes column R only. */
+function ensureAppIds(sheet) {
+  if (String(sheet.getRange(1, COL.APP_ID).getValue()).trim() === '') sheet.getRange(1, COL.APP_ID).setValue('App ID');
+  const n = sheet.getMaxRows() - 1;
+  if (n < 1) return;
+  const b = sheet.getRange(2, COL.COMPANY, n, 1).getValues();
+  const ids = sheet.getRange(2, COL.APP_ID, n, 1).getValues();
+  for (let i = 0; i < n; i++) {
+    if (String(b[i][0]).trim() !== '' && String(ids[i][0]).trim() === '') {
+      sheet.getRange(i + 2, COL.APP_ID).setValue(Utilities.getUuid());
+    }
+  }
+}
+
+/** Gives one row an App ID if it has a company and none yet. Returns the row's App ID, or ''. */
+function assignAppId(sheet, row) {
+  const existing = String(sheet.getRange(row, COL.APP_ID).getValue()).trim();
+  if (existing) return existing;
+  if (String(sheet.getRange(row, COL.COMPANY).getValue()).trim() === '') return '';
+  const id = Utilities.getUuid();
+  sheet.getRange(row, COL.APP_ID).setValue(id);
+  return id;
 }
 
 function lastDataRow(ctx) {
@@ -253,7 +368,7 @@ function addApplication(ctx, company, role, source, appliedDay, status, note) {
   if (isDuplicate(ctx.rows, company, source, appliedDay)) return;
   const row = lastDataRow(ctx) + 1;
   if (row > ctx.sheet.getMaxRows()) ctx.sheet.insertRowsAfter(ctx.sheet.getMaxRows(), 20);
-  const r = { row: row, company: company, role: role || '', source: source, applied: appliedDay,
+  const r = { row: row, appId: Utilities.getUuid(), company: company, role: role || '', source: source, applied: appliedDay,
               status: status, last: null, next: null, notes: '' };
   setCell(ctx, r, COL.COMPANY, company);
   if (role) setCell(ctx, r, COL.ROLE, role);
@@ -265,6 +380,7 @@ function addApplication(ctx, company, role, source, appliedDay, status, note) {
     setCell(ctx, r, COL.NEXT, toSerial(r.next));
   }
   if (note) addNote(ctx, r, note);
+  setCell(ctx, r, COL.APP_ID, r.appId);
   ctx.rows.push(r);
   ctx.changes.push({ type: 'New application', company: company, detail: (role ? role + ' | ' : '') + source });
 }
@@ -279,6 +395,31 @@ function setStatus(ctx, r, newStatus, msgDay, why) {
   addNote(ctx, r, why);
   ctx.changes.push({ type: old + ' -> ' + newStatus, company: r.company, detail: why });
   return true;
+}
+
+/**
+ * Applies a status from an email to row `r`, unless the row is locked, has an unknown status, or was
+ * changed by hand after the email was sent. Blocked emails go to the Review list. Returns true if set.
+ */
+function setStatusFromEmail(ctx, r, newStatus, m, why, kind) {
+  const day = dayNum(m.getDate());
+  ctx.manual = loadManual(); // re-read: a hand edit may have landed during this run
+  const blocked = emailBlockReason(r, m.getDate().getTime(), ctx.manual);
+  if (blocked) {
+    ctx.review.push({ company: r.company, subject: (m.getSubject() || '') + ' [' + blocked + ']', kind: kind || newStatus, day: day });
+    return false;
+  }
+  return setStatus(ctx, r, newStatus, day, why);
+}
+
+/** Lists every row whose status is not one of the 14 (after mapping old names). */
+function flagUnknownStatuses(ctx) {
+  ctx.rows.forEach(r => {
+    if (!isKnownStatus(r.status)) {
+      ctx.review.push({ company: r.company, subject: "Unrecognised status '" + r.status + "' in row " + r.row + ': fix it by hand',
+                        kind: 'Status', day: today() });
+    }
+  });
 }
 
 /* ============================== GMAIL SYNC ============================== */
@@ -332,12 +473,12 @@ function handleMessage(ctx, m) {
   }
   if (kind === 'Offer') {
     // Offers are high-stakes: record it and flag for you to verify.
-    if (setStatus(ctx, r, 'Offer', day, 'Possible OFFER email: "' + subject + '" - verify')) {
+    if (setStatusFromEmail(ctx, r, 'Offer', m, 'Possible OFFER email: "' + subject + '" - verify')) {
       ctx.review.push({ company: r.company, subject: subject, kind: 'Offer (verify!)', day: day });
     }
     return;
   }
-  setStatus(ctx, r, kind, day, kind + ' email: "' + subject.substring(0, 80) + '"');
+  setStatusFromEmail(ctx, r, kind, m, kind + ' email: "' + subject.substring(0, 80) + '"');
 }
 
 function handleWellfoundUpdate(ctx, m, subject, day) {
@@ -351,7 +492,7 @@ function handleWellfoundUpdate(ctx, m, subject, day) {
         const nr = ctx.rows[ctx.rows.length - 1];
         if (nr) { nr.next = null; setCell(ctx, nr, COL.NEXT, ''); }
       } else {
-        setStatus(ctx, r, 'Ghosted', day, 'Wellfound: expired with no response');
+        setStatusFromEmail(ctx, r, 'Ghosted', m, 'Wellfound: expired with no response');
       }
     });
     return;
@@ -360,7 +501,7 @@ function handleWellfoundUpdate(ctx, m, subject, day) {
   const company = wellfoundUpdateCompany(subject);
   if (company) {
     const r = ctx.rows.find(x => norm(x.company) === norm(company) && x.source === 'Wellfound');
-    if (r) { setStatus(ctx, r, 'Rejected', day, 'Wellfound update (treated as rejection)'); return; }
+    if (r) { setStatusFromEmail(ctx, r, 'Rejected', m, 'Wellfound update (treated as rejection)'); return; }
   }
   ctx.review.push({ company: company || 'Wellfound', subject: subject, kind: 'Update', day: day });
 }
@@ -368,8 +509,10 @@ function handleWellfoundUpdate(ctx, m, subject, day) {
 function markStale(ctx) {
   const t = today();
   ctx.rows.forEach(r => {
-    if (isStale(r, t, CFG.STALE_DAYS)) {
-      setStatus(ctx, r, 'Ghosted', null, 'No reply in ' + CFG.STALE_DAYS + '+ days');
+    const m = r.appId ? ctx.manual[r.appId] : null;
+    const restartDay = m && m.appliedAt ? dayNum(new Date(m.appliedAt)) : null;
+    if (isStale(r, t, ctx.staleDays, restartDay)) {
+      setStatus(ctx, r, 'Ghosted', null, 'No reply in ' + ctx.staleDays + '+ days');
     }
   });
 }
@@ -391,8 +534,9 @@ function writeTodoTab(todo) {
   const pad = a => { while (a.length < W) a.push(''); return a; };
   push(pad(["Today's plan: " + fmtDay(todo.t)]), 'title');
   const c = todo.counts;
-  push(pad(['Tracked ' + todo.total + ' | Applied ' + (c['Applied'] || 0) + ' | Assessment ' + (c['Online Assessment'] || 0) +
-            ' | Interview ' + (c['Interview'] || 0) + ' | Offer ' + (c['Offer'] || 0) + ' | Rejected ' + (c['Rejected'] || 0) +
+  const interviewing = INTERVIEWING.reduce((n, s) => n + (c[s] || 0), 0);
+  push(pad(['Tracked ' + todo.total + ' | Applied ' + (c['Applied'] || 0) + ' | Assessment ' + (c['Assessment'] || 0) +
+            ' | Interview ' + interviewing + ' | Offer ' + (c['Offer'] || 0) + ' | Rejected ' + (c['Rejected'] || 0) +
             ' | Ghosted ' + (c['Ghosted'] || 0)]), 'sub');
   push(pad([]));
   const section = (title, items, mapFn, header) => {
@@ -408,7 +552,7 @@ function writeTodoTab(todo) {
   section('COMING UP: next ' + CFG.UPCOMING_DAYS + ' days', todo.soon, mapRow, H1);
   section('IN PROGRESS: assessments and interviews', todo.pending, mapRow, H1);
   section('NEW SINCE LAST RUN', todo.changes, i => [i.company, i.type, '', '', '', i.detail], ['Company', 'Change', '', '', '', 'Detail']);
-  section('REVIEW: emails I could not match to a row', todo.review, i => [i.company, i.kind, '', fmtDay(i.day), '', i.subject], ['From', 'Looks like', '', 'Date', '', 'Subject']);
+  section('REVIEW: emails and rows to check by hand', todo.review, i => [i.company, i.kind, '', fmtDay(i.day), '', i.subject], ['From', 'Looks like', '', 'Date', '', 'Subject']);
   push(pad(['After you follow up, set a new date in column M of Sheet1 (or change the status). The item stays here until you do.']), 'sub');
 
   sh.getRange(1, 1, out.length, W).setValues(out);
@@ -441,7 +585,7 @@ function sendEmail(todo) {
     tbl('Coming up', todo.soon, H, mr) +
     tbl('In progress: assessments and interviews', todo.pending, H, mr) +
     tbl('New since last run', todo.changes, ['Company', 'Change', 'Detail'], i => [i.company, i.type, i.detail]) +
-    tbl('Review: unmatched emails', todo.review, ['From', 'Looks like', 'Subject'], i => [i.company, i.kind, i.subject]) +
+    tbl('Review: emails and rows to check', todo.review, ['From', 'Looks like', 'Subject'], i => [i.company, i.kind, i.subject]) +
     '<p style="color:#777;font-size:12px">Full list in the "Today" tab of your tracker sheet: ' + esc(SpreadsheetApp.getActive().getUrl()) + '</p></div>';
   const subject = 'Job tracker ' + fmtDay(todo.t) + ': ' + todo.due.length + ' follow-up(s), ' + todo.pending.length + ' assessment/interview(s)';
   MailApp.sendEmail({ to: Session.getEffectiveUser().getEmail(), subject: subject, htmlBody: html });
@@ -465,6 +609,38 @@ function loadSeen() {
 function saveSeen(arr) {
   PropertiesService.getScriptProperties().setProperty('seen', JSON.stringify(arr.slice(-600)));
 }
+
+/*
+ * Manual status changes, one Script Property per App ID (no 9 KB map limit):
+ *   manual:<appId> = {"at": epochMs, "to": "<status>", "appliedAt": epochMs of the latest manual move into Applied}
+ */
+const MANUAL_PREFIX = 'manual:';
+
+/** Records a manual status change for an App ID. Used by the onEdit trigger (and later by apiSetStatus). */
+function recordManualStatus(appId, to, atMs) {
+  const props = PropertiesService.getScriptProperties();
+  const key = MANUAL_PREFIX + appId;
+  const prev = props.getProperty(key);
+  const rec = prev ? JSON.parse(prev) : {};
+  rec.at = atMs;
+  rec.to = to;
+  if (to === 'Applied') rec.appliedAt = atMs;
+  props.setProperty(key, JSON.stringify(rec));
+}
+
+/** All manual-change records: {appId: {at, to, appliedAt}}. */
+function loadManual() {
+  const all = PropertiesService.getScriptProperties().getProperties();
+  const out = {};
+  Object.keys(all).forEach(k => {
+    if (k.indexOf(MANUAL_PREFIX) === 0) {
+      try { out[k.substring(MANUAL_PREFIX.length)] = JSON.parse(all[k]); } catch (e) { console.error('bad ' + k); }
+    }
+  });
+  return out;
+}
+
+function staleDays() { return parseStaleDays(PropertiesService.getScriptProperties().getProperty('STALE_DAYS')); }
 
 /** Optional: run once to forget which emails were processed (re-scans the lookback window). */
 function resetSeen() { PropertiesService.getScriptProperties().deleteProperty('seen'); }

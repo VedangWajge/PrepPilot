@@ -77,13 +77,13 @@ test('a rejection email moves a matched row to Rejected and clears the follow-up
   assert.equal(r.notes, stamp('Rejected email: "Your application at Acme Corp"'));
 });
 
-test('an assessment email moves Applied up to Online Assessment', () => {
+test('an assessment email moves Applied up to Assessment (the new name)', () => {
   const env = run({
     rows: [{ company: 'Acme Corp', source: 'LinkedIn', applied: T - 5, status: 'Applied', next: T + 2 }],
     emails: [{ id: 'm1', from: ACME, subject: 'Next steps with Acme Corp', body: 'Please complete the HackerRank coding test.' }],
   });
   const r = find(env, 'Acme Corp')[0];
-  assert.equal(r.status, 'Online Assessment');
+  assert.equal(r.status, 'Assessment');
   assert.equal(r.next, T + 2); // follow-up date kept
 });
 
@@ -132,8 +132,8 @@ test('a status email that matches no row goes to the Review list, not a row', ()
   });
   assert.equal(env.sheet1.writes.length, 0);
   const today = env.sheets.Today.data.map(r => r.join('|')).join('\n');
-  assert.match(today, /REVIEW: emails I could not match to a row \(1\)/);
-  assert.match(today, /Hooli Recruiting\|Interview/);
+  assert.match(today, /REVIEW: emails and rows to check by hand \(1\)/);
+  assert.match(today, /Hooli Recruiting\|Interview Scheduled/);
 });
 
 test('ignored senders and subjects, my own emails and old emails change nothing', () => {

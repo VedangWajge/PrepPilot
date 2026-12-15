@@ -30,8 +30,8 @@ test('classifyStatusEmail: offer beats rejection beats assessment beats intervie
   assert.equal(code.classifyStatusEmail(from, 'Update', 'We are pleased to offer you. Unfortunately...'), 'Offer');
   assert.equal(code.classifyStatusEmail(from, 'Update', 'Unfortunately, after the interview...'), 'Rejected');
   assert.equal(code.classifyStatusEmail(from, 'Update', 'Complete the coding test before your interview'),
-    'Online Assessment');
-  assert.equal(code.classifyStatusEmail(from, 'Interview invite', ''), 'Interview');
+    'Assessment');
+  assert.equal(code.classifyStatusEmail(from, 'Interview invite', ''), 'Interview Scheduled');
   assert.equal(code.classifyStatusEmail(from, 'Thanks for applying', 'We received your application.'), null);
 });
 
@@ -59,22 +59,39 @@ test('isDuplicate: normalised company, same source, within 3 days', () => {
 });
 
 test('canAutoSetStatus: forward moves only, never locked or Rejected rows', () => {
-  assert.equal(code.canAutoSetStatus('Applied', 'Online Assessment'), true);
-  assert.equal(code.canAutoSetStatus('Online Assessment', 'Interview'), true);
-  assert.equal(code.canAutoSetStatus('Interview', 'Offer'), true);
-  assert.equal(code.canAutoSetStatus('Interview', 'Online Assessment'), false); // downgrade
+  assert.equal(code.canAutoSetStatus('Applied', 'Assessment'), true);
+  assert.equal(code.canAutoSetStatus('Referral Requested', 'Assessment'), true);
+  assert.equal(code.canAutoSetStatus('Assessment', 'Interview Scheduled'), true);
+  assert.equal(code.canAutoSetStatus('Shortlisted', 'Offer'), true);
+  assert.equal(code.canAutoSetStatus('Interview Scheduled', 'Offer'), true);
+  assert.equal(code.canAutoSetStatus('Ghosted', 'Interview Scheduled'), true); // a reply after all
+  assert.equal(code.canAutoSetStatus('Interview Scheduled', 'Assessment'), false); // downgrade
+  assert.equal(code.canAutoSetStatus('Shortlisted', 'Interview Scheduled'), false); // same rank
   assert.equal(code.canAutoSetStatus('Applied', 'Applied'), false);
-  for (const locked of ['Offer', 'Accepted', 'Withdrawn']) {
-    assert.equal(code.canAutoSetStatus(locked, 'Rejected'), false);
+  for (const locked of ['On Hold', 'Technical Interview', 'HR Interview', 'Offer', 'Accepted', 'Withdrawn']) {
+    for (const next of ['Rejected', 'Offer', 'Ghosted', 'Interview Scheduled']) {
+      assert.equal(code.canAutoSetStatus(locked, next), false, locked + ' -> ' + next);
+    }
   }
-  assert.equal(code.canAutoSetStatus('Rejected', 'Interview'), false);
+  assert.equal(code.canAutoSetStatus('Rejected', 'Interview Scheduled'), false);
+});
+
+test('canAutoSetStatus: sets only the six automation statuses, never on unknown rows', () => {
+  for (const next of ['Wishlist', 'Referral Requested', 'Shortlisted', 'Technical Interview', 'HR Interview', 'On Hold',
+    'Accepted', 'Withdrawn']) {
+    assert.equal(code.canAutoSetStatus('Applied', next), false, next);
+  }
+  assert.equal(code.canAutoSetStatus('', 'Assessment'), false);
+  assert.equal(code.canAutoSetStatus('Pending', 'Rejected'), false);
+  assert.equal(code.canAutoSetStatus('Online Assessment', 'Interview Scheduled'), false); // old names are mapped before this
 });
 
 test('canAutoSetStatus: Rejected from anywhere unlocked, Ghosted only from Applied', () => {
-  assert.equal(code.canAutoSetStatus('Interview', 'Rejected'), true);
+  assert.equal(code.canAutoSetStatus('Interview Scheduled', 'Rejected'), true);
+  assert.equal(code.canAutoSetStatus('Ghosted', 'Rejected'), true);
   assert.equal(code.canAutoSetStatus('Applied', 'Ghosted'), true);
-  assert.equal(code.canAutoSetStatus('Online Assessment', 'Ghosted'), false);
-  assert.equal(code.canAutoSetStatus('Wishlist', 'Ghosted'), true); // rank 0 -> 1 counts as "up"
+  assert.equal(code.canAutoSetStatus('Assessment', 'Ghosted'), false);
+  assert.equal(code.canAutoSetStatus('Wishlist', 'Ghosted'), false); // spec 6.3: Ghosted only from Applied
 });
 
 test('appendNoteText: appends with "; " and keeps the last 300 characters', () => {
@@ -88,18 +105,55 @@ test('appendNoteText: appends with "; " and keeps the last 300 characters', () =
 test('isStale: Applied for at least the given days', () => {
   assert.equal(code.isStale({ status: 'Applied', applied: T - 45 }, T, 45), true);
   assert.equal(code.isStale({ status: 'Applied', applied: T - 44 }, T, 45), false);
-  assert.equal(code.isStale({ status: 'Interview', applied: T - 90 }, T, 45), false);
+  assert.equal(code.isStale({ status: 'Interview Scheduled', applied: T - 90 }, T, 45), false);
   assert.equal(code.isStale({ status: 'Applied', applied: null }, T, 45), false);
+  assert.equal(code.isStale({ status: 'Applied', applied: T - 30 }, T, 30), true);
+});
+
+test('isStale: a manual move into Applied restarts the count (I3)', () => {
+  const r = { status: 'Applied', applied: T - 100 };
+  assert.equal(code.isStale(r, T, 45, T - 10), false); // moved back to Applied 10 days ago
+  assert.equal(code.isStale(r, T, 45, T - 45), true);
+  assert.equal(code.isStale(r, T, 45, T - 200), true); // an older restart than the applied date does not count
+  assert.equal(code.isStale(r, T, 45, null), true);
+});
+
+test('parseStaleDays: a whole number from 7 to 365, else 45', () => {
+  assert.equal(code.parseStaleDays('30'), 30);
+  assert.equal(code.parseStaleDays('7'), 7);
+  assert.equal(code.parseStaleDays('365'), 365);
+  for (const bad of [null, '', '6', '366', '30.5', 'abc', '-1']) assert.equal(code.parseStaleDays(bad), 45, String(bad));
+});
+
+test('canonicalStatus maps the three old names and trims', () => {
+  assert.equal(code.canonicalStatus('Referral Asked'), 'Referral Requested');
+  assert.equal(code.canonicalStatus(' Online Assessment '), 'Assessment');
+  assert.equal(code.canonicalStatus('Interview'), 'Interview Scheduled');
+  assert.equal(code.canonicalStatus('Applied'), 'Applied');
+  assert.equal(code.canonicalStatus('Pending'), 'Pending');
+  assert.equal(code.isKnownStatus('Pending'), false);
+  assert.equal(code.isKnownStatus('On Hold'), true);
+});
+
+test('emailBlockReason: unknown or locked rows, and emails older than a manual change', () => {
+  const manual = { a1: { at: 1000, to: 'Applied' } };
+  assert.equal(code.emailBlockReason({ appId: 'a1', status: 'Applied' }, 2000, manual), '');
+  assert.match(code.emailBlockReason({ appId: 'a1', status: 'Applied' }, 999, manual), /older than your manual change to Applied/);
+  assert.match(code.emailBlockReason({ appId: 'a2', status: 'On Hold' }, 2000, manual), /row is On Hold/);
+  assert.match(code.emailBlockReason({ appId: 'a2', status: 'Pending' }, 2000, manual), /not one of the 14/);
+  assert.equal(code.emailBlockReason({ appId: 'a2', status: 'Applied' }, 0, manual), '');
 });
 
 test('buildTodoData: due, soon and pending lists for a given day', () => {
   const rows = [
     { company: 'A', status: 'Applied', next: T - 1 },
     { company: 'B', status: 'Applied', next: T },
-    { company: 'C', status: 'Interview', next: T + 3 },
+    { company: 'C', status: 'Interview Scheduled', next: T + 3 },
     { company: 'D', status: 'Applied', next: T + 4 },
     { company: 'E', status: 'Rejected', next: T - 5 },
-    { company: 'F', status: 'Online Assessment', next: null },
+    { company: 'F', status: 'Assessment', next: null },
+    { company: 'G', status: 'On Hold', next: T - 1 }, // not active: no follow-up
+    { company: 'H', status: 'HR Interview', next: null },
   ];
   const todo = code.buildTodoData(rows, [], [], T);
   assert.deepEqual(todo.due.map(i => i.r.company), ['A', 'B']);
@@ -107,7 +161,7 @@ test('buildTodoData: due, soon and pending lists for a given day', () => {
   assert.equal(todo.due[1].note, 'Due today. Send follow-up (email recruiter / LinkedIn message)');
   assert.deepEqual(todo.soon.map(i => i.r.company), ['C']);
   assert.equal(todo.soon[0].note, 'In 3 day(s). Prep and confirm interview time');
-  assert.deepEqual(todo.pending.map(i => i.r.company), ['C', 'F']);
-  assert.equal(todo.total, 6);
+  assert.deepEqual(todo.pending.map(i => i.r.company), ['C', 'F', 'H']);
+  assert.equal(todo.total, 8);
   assert.equal(todo.counts.Applied, 3);
 });
