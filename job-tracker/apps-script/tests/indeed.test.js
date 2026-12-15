@@ -61,6 +61,16 @@ test('parseIndeedConfirmation keeps a company name that ends in a full stop', ()
   assert.equal(p.location, 'Pune');
 });
 
+test('parseIndeedConfirmation drops the empty parts of a location like "Remote, , India"', () => {
+  const { code } = load();
+  const p = code.parseIndeedConfirmation('Indeed Application: Software Developer- Fresher',
+    confirmationHtml({ role: 'Software Developer- Fresher', company: 'Globex Technologies Private Limited', location: 'Remote, , India', next: null }));
+  assert.equal(p.company, 'Globex Technologies Private Limited');
+  assert.equal(p.role, 'Software Developer- Fresher');
+  assert.equal(p.location, 'Remote, India');
+  assert.equal(p.link, '');
+});
+
 test('parseIndeedConfirmation decodes entities in the company name', () => {
   const { code } = load();
   const p = code.parseIndeedConfirmation('Indeed Application: QA', confirmationHtml({ role: 'QA', company: 'Smith & Sons' }));

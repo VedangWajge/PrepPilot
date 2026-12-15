@@ -177,7 +177,8 @@ function parseIndeedConfirmation(subject, html) {
   const at = company ? lines.indexOf(company) : -1;
   if (at >= 0 && at + 1 < lines.length) {
     const loc = lines[at + 1].match(/^-\s*(.+)$/);
-    if (loc) location = loc[1].trim();
+    // "Remote, , India" -> "Remote, India": Indeed leaves empty parts when a field is blank.
+    if (loc) location = loc[1].split(',').map(x => x.trim()).filter(x => x !== '').join(', ');
   }
   return { company: company, role: role, location: location, link: indeedJobLink(html), source: 'Indeed' };
 }
