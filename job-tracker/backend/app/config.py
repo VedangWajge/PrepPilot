@@ -59,6 +59,10 @@ class Settings:
         return frozenset({f"{self.host}:{self.port}"})
 
     @property
+    def database_path(self) -> Path:
+        return self.data_dir / "preppilot.db"
+
+    @property
     def google_client_file(self) -> Path:
         """The OAuth client JSON downloaded from the owner's Google Cloud project."""
         return self.data_dir / "google_client.json"

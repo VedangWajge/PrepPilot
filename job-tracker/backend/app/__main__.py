@@ -5,14 +5,17 @@ from __future__ import annotations
 import uvicorn
 
 from app.config import Settings
+from app.db import database_url
 from app.logging_config import configure_logging
 from app.main import create_app
+from app.migrate import upgrade
 from app.security import new_token
 
 
 def main() -> None:
     settings = Settings.from_env()
     settings.ensure_data_dir()
+    upgrade(database_url(settings))  # creates or updates the database; safe to repeat
     token = new_token()
     configure_logging(token)
     print(f"PrepPilot backend: open {settings.origin}/  (data directory: {settings.data_dir})")
