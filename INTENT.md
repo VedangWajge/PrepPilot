@@ -1,5 +1,5 @@
 # Intent: personal job-search tracker with grounded AI follow-ups
-Author: Vedang Wajge. Status: draft, updated 2026-12-15 (Open questions 1, 2, 3 and 7 decided).
+Author: Vedang Wajge. Status: draft, updated 2026-12-15 (Open questions 1, 2, 3, 7 and 14 decided; spec conflicts C1–C9 decided, see the Decision log at the end).
 Sources: `docs/requirements/final_talk.md` (requirements interview, the latest decision wins), `job-tracker/apps-script/Code.js` (the live Apps Script), `docs/PLAN-prep-app-and-job-tracker.md` (earlier plan, now superseded where it disagrees with this file).
 
 How to read this file: **Confirmed** means decided in the requirements interview. **Proposed** means suggested but not yet decided. **Recommendation** is the author's suggested default for an open question and is not a requirement until it is accepted. A coding agent must not turn Proposed or Recommendation items into features without that sign-off.
@@ -29,12 +29,13 @@ One personal web app, a **command centre for the job search**, that works alongs
 - When email detection finds an application but a field is missing, ambiguous or uncertain, it **still creates the record** and marks it `Needs Review`. A LinkedIn "sent to X" confirmation, which has no job title, is the main case.
 - `Needs Review` is a **data-quality flag, separate from status**. A record can be `Applied` and `Needs Review` at the same time.
 - I open the record, fill or correct the fields, and clear the flag.
+- **Where the flag lives (Decided, C3):** the Google Sheet is the source of truth for the Needs Review flag. The Apps Script sets it, even when the app is closed. The app reads and shows it, and clears it only through the authenticated Apps Script write path. SQLite keeps a synchronised copy, with the review reasons and related details.
 
 **3. Statuses (Confirmed)**
 Fixed list for Phase 1 (statuses are not customisable):
 Wishlist, Applied, Referral Requested, Assessment, Shortlisted, Interview Scheduled, Technical Interview, HR Interview, On Hold, Offer, Accepted, Rejected, Withdrawn, Ghosted.
 
-Mapping from the statuses the Apps Script writes today (Recommendation; Open question 3):
+Mapping from the statuses the Apps Script writes today (Decided; Open question 3):
 
 | Sheet today | New status |
 |---|---|
@@ -46,6 +47,14 @@ Mapping from the statuses the Apps Script writes today (Recommendation; Open que
 | Offer / Accepted / Rejected / Withdrawn / Ghosted | unchanged |
 
 Shortlisted, Technical Interview, HR Interview and On Hold have no equivalent in the Sheet today.
+
+Status rules (Decided, C6):
+- Manual status changes are unrestricted, subject to the normal confirmation and validation.
+- Every manual status change records a timestamp. Automation ignores email events received before the latest manual change on that application; email events after it may update the status under the automation rules.
+- Automation never changes On Hold, Technical Interview or HR Interview, and never moves an application back to an earlier stage.
+- No separate per-application "freeze automation" toggle in Phase 1.
+- Ghosted (Decided, C9 and I3): applications still Applied after 45 days with no reply become Ghosted, as today. The number of days is configurable, and the safeguards above still apply. The 45-day count restarts **only when I manually move an application into Applied**; other status changes and edits do not reset it.
+- Direct edits to the Status column in the Sheet count as manual changes too (Decided, I1).
 
 **4. Dashboard (Confirmed: all seven elements)**
 1. Total applications.
@@ -86,7 +95,7 @@ Shortlisted, Technical Interview, HR Interview and On Hold have no equivalent in
 
 **9. AI follow-up messages (Confirmed)**
 - Flow: a follow-up becomes due and appears on the dashboard. I pick **one** channel, AI drafts a message for that channel only, I edit it, send it **myself**, log it, and set the next date.
-- **Email:** AI drafts the recipient, subject and body. The app opens Gmail Compose with them filled in, and I click Send. A Copy option is always available as a fallback.
+- **Email:** AI drafts the recipient, subject and body. The app opens Gmail Compose with them filled in, and I click Send. A Copy option is always available, and it replaces the Gmail button when the compose link would be too long (Decided, C9).
 - **LinkedIn:** AI drafts the message. The app offers Copy and a link that opens the contact's profile or conversation.
 - **WhatsApp:** AI drafts the message. The app offers Copy and a link that opens a chat with the contact.
 - Grounding: the draft may use only these six sources:
@@ -102,6 +111,7 @@ Shortlisted, Technical Interview, HR Interview and On Hold have no equivalent in
 - Investigate whether it can capture LinkedIn contact details and conversation snippets from the page I am viewing and link them to a contact and an application.
 - The investigation covers technical effort, LinkedIn's terms and restrictions, and how reliable the page structure is. If it is feasible within Phase 1, build it; otherwise move it to Phase 2.
 - The app must work fully without the extension.
+- Feasibility comes first (Decided, C9). No scraping or automation that breaks LinkedIn's restrictions is built in any case.
 
 **11. Placeholder sections (Confirmed)**
 Interview Preparation, AI Mock Interviews and Learning appear in navigation, each labelled "Coming Soon", with no working features.
@@ -162,7 +172,7 @@ AI-based follow-up scheduling, custom statuses, a dedicated Networking Dashboard
 | D | Location | M | Next follow-up |
 | E | Work mode | N | formula (days), never written |
 | F | Source | O | Salary |
-| G | Job link | P | Notes (script appends `[auto date]` notes, capped at 300 chars) |
+| G | Job link | P | Notes (script appends `[auto date]` notes; today it keeps only the last 300 chars, which C4 removes) |
 | H | Applied date | Q | formula (flag), never written |
 | I | Status | | |
 
@@ -181,8 +191,22 @@ AI-based follow-up scheduling, custom statuses, a dedicated Networking Dashboard
 - One data model for applications whether they come from email detection or manual entry. Duplicate detection is required.
 - Automation must never overwrite a correction I made by hand without a safeguard. **Today the script breaks this rule for the new statuses**: they have no rank, so `setStatus` treats any email as an "upgrade" and would overwrite statuses such as On Hold or Technical Interview. The script must be updated before the new statuses are used.
 - Never write to formula columns **A, N or Q**. Never delete or rewrite existing rows during migration.
+  - **The one authorised exception (Decided, C5)** is the status rename from Open question 3. It needs:
+    - a complete backup first;
+    - a dry-run report of the proposed changes;
+    - changes to column I (Status) only, and only to the agreed old values;
+    - unknown or unmapped statuses flagged for manual review, not changed;
+    - my approval before the real run;
+    - every other column and value preserved.
+- **Notes are never truncated (Decided, C4).**
+  - The script's 300-character cut of the Notes column (P) is removed.
+  - Existing P content is kept, and stays accessible as historical notes.
+  - Automatic notes are only appended and never overwrite what I wrote.
+  - New detailed notes I enter in the app are stored in SQLite.
 - Sync is **idempotent**: running it twice changes nothing.
 - There must be **one writer per field at a time**. The app and the Apps Script must not both edit the same cells blindly (see Open question 7).
+- **One duplicate rule (Decided, C9):** manual and automatic creation use the same duplicate-detection rule, so neither creates a duplicate of the other. The rule itself is Open question 8.
+- **Apps Script version drift (Decided, C9, corrected by I7):** the app detects when the deployed Apps Script version differs from the version it expects. A warning alone is not enough: **all writes through the script are blocked until compatibility is verified.** Read-only access stays available where it is safe.
 
 **AI reliability**
 - The AI uses only the six sources and never invents a conversation, a promise or a reply.
@@ -211,12 +235,33 @@ AI-based follow-up scheduling, custom statuses, a dedicated Networking Dashboard
 - Quota and rate-limit errors are handled quietly. When the quota is exhausted the app does **not** retry repeatedly; it goes straight to the hand-off.
 - **Before anything leaves the app**, I see exactly which communication context will be sent to the external provider, and I can remove sensitive or irrelevant parts first.
 - Free-tier terms can allow the provider to use submitted content to improve its products; check Google's current terms before sending real recruiter conversations. This is the reason for the preview-and-exclude rule above.
+- **Privacy controls for every AI request (Decided, C1):**
+  - Contact and communication data stays in local storage by default.
+  - The app sends selected information to Gemini or Claude only after I explicitly approve **each individual request**.
+  - Before sending, it shows exactly what will be shared and which provider will receive it.
+  - Names, email addresses, phone numbers and other identifying details are pseudonymised by default.
+  - I can exclude specific communication sources or excerpts. Editing an excerpt in the preview changes only the outgoing text, never the stored original (Decided, I4).
+  - I can turn pseudonymisation off for one request only, after an explicit warning and a confirmation (Decided, I5).
+  - Recruiter conversations and personal data are never sent automatically or in the background.
+  - The same controls apply to the Gemini API and the Claude manual hand-off.
+  - Pseudonymisation does not guarantee anonymity: message content may still identify people.
+  - The provider's current data-use terms are checked before external generation is enabled.
+- The Gemini API key is stored in the OS keyring or another secure secrets store. It is never exposed in frontend code and never committed to git (Decided, C9).
 
 **Privacy and security**
 - Keep the repository private, and never commit secrets or tokens.
 - Personal data, such as phone numbers, is not committed in plain text.
 - Credentials and OAuth tokens live in environment variables or local secret storage.
-- No new data about contacts goes anywhere except my own storage.
+- No new data about contacts goes anywhere except my own storage, **except** information I approve for one AI request under the privacy controls above (Decided, C1).
+- **No public endpoints (Decided, C2).** The Apps Script exposes no publicly reachable `doPost` or `doGet`. The app calls it through Google's authenticated Apps Script API (`scripts.run`) with OAuth.
+
+**Working standards (Decided, C8: temporary, until real policies are supplied)**
+- Branding: the existing PrepPilot design, including its colours and dark-mode conventions.
+- Security: OWASP ASVS Level 1 as the baseline.
+- Accessibility: WCAG 2.2 AA as the target.
+- Dashboard charts: the `dataviz` skill and its pre-checked colour guidance.
+- These are working standards, not claims of verified compliance. Branding, contrast, accessibility and security requirements are reviewed before J3, the first UI milestone.
+- **Status colours (Decided, C7):** neutral status badges rather than 14 colours, and a small consistent palette. Meaningful colours are reserved for warnings, overdue follow-ups, errors and important alerts. Charts stay consistent and readable.
 
 **Scale**
 - Personal-first: no multi-user SaaS features such as billing, teams or admin.
@@ -225,34 +270,38 @@ AI-based follow-up scheduling, custom statuses, a dedicated Networking Dashboard
 ## Open questions
 Each question has the author's recommended answer. Open ones need a decision before the coding agent starts the related work.
 
-**Decided on 2026-12-15:** questions 1, 2, 3 and 7. They are now requirements. The rest are still open.
+**Decided on 2026-12-15:** questions 1, 2, 3, 7 and 14. They are now requirements. Decisions C3 and C2 clarify questions 2 and 7, as noted under each. The rest are still open.
 
 1. **AI provider for Phase 1.** **DECIDED:** a hybrid, provider-independent design. Gemini free tier is the default, and the Claude Pro manual hand-off is the fallback. The full rules are under Constraints > AI provider and cost.
 2. **Database and source of truth.** **DECIDED:** all three recommendations accepted.
    - **SQLite with the SQLAlchemy ORM** for Phase 1, so it can move to Postgres later.
-   - **Hybrid source of truth:** the Sheet owns the existing application fields (columns B–P). SQLite owns the new entities: contacts, application–contact links, communications, follow-up history, resumes and review flags.
+   - **Hybrid source of truth:** the Sheet owns the existing application fields (columns B–P). SQLite owns the new entities: contacts, application–contact links, communications, follow-up history and resumes, plus the review reasons and related details.
+   - **Clarified by C3:** the operational **Needs Review flag** lives in the Sheet, which is its source of truth. SQLite keeps a synchronised copy. (The earlier wording gave "review flags" to SQLite.)
    - A **stable UUID-based App ID** in new column R of the Sheet, because row numbers and the formula column A are not stable.
 3. **Status mapping and the Apps Script status logic.** **DECIDED:** accepted.
    - The mapping table above is final.
    - Update `RANK`, `ACTIVE` and `LOCKED` in `Code.js` to the 14 statuses. On Hold, Technical Interview and HR Interview are never moved by automation; Interview emails set Interview Scheduled.
-   - Rename the existing Sheet values in a single, backed-up migration pass.
+   - Rename the existing Sheet values in a single, backed-up migration pass, under the safeguards of C5 (Constraints > Data integrity).
 4. **Authentication and deployment.**
    *Recommendation:*
    - **Run locally** for Phase 1, with FastAPI and React on my laptop. This means no hosting cost and no public endpoint, and it fits the manual-fallback AI design.
    - Google OAuth is used only for Sheets and Gmail access.
    - Hosting (Render) and single-user Google sign-in can come once Phase 1 is stable.
 5. **Kanban moves and allowed status changes.**
+   C6 already decided that manual moves are unrestricted and that automation never downgrades. Still open: which moves ask for confirmation, and whether every move writes a timeline entry.
    *Recommendation:*
    - Manual moves between any statuses are allowed. Moves to Rejected, Withdrawn or Accepted ask for confirmation.
    - Drag and drop writes a timeline entry.
    - Automation still only moves statuses forward.
 6. **How to fetch Gmail threads for grounding.**
-   *Recommendation:*
-   - In Phase 1, add an Apps Script `doGet` endpoint, protected by a shared secret, that returns recent thread text for a given company or contact email. It reuses the script's existing Gmail access.
+   *Recommendation (updated after C2, which rules out a public `doGet`):*
+   - In Phase 1, add an Apps Script function that returns recent thread text for a given company or contact email. The app calls it through the authenticated Apps Script API (`scripts.run`), the same way it writes. It reuses the script's existing Gmail access.
    - Phase 2 can move this to the Gmail API in FastAPI.
-7. **How the app and the Apps Script avoid writing over each other.** **DECIDED:** accepted.
-   - The app writes to the Sheet **only through an Apps Script `doPost` endpoint that takes the same `LockService` lock** as `dailyRun`, so the two never write at the same moment.
-   - Every write carries the App ID and the value I last read. The endpoint rejects the write if the cell has changed since.
+7. **How the app and the Apps Script avoid writing over each other.** **DECIDED:** accepted; transport set by C2.
+   - The app writes to the Sheet **only through the Apps Script**, in functions that take the same `LockService` lock as `dailyRun`, so the two never write at the same moment.
+   - **Transport (C2):** the app calls these functions through Google's authenticated Apps Script API (`scripts.run`) with OAuth. There is no public `doPost` or `doGet` endpoint. (The earlier wording named a `doPost` endpoint.) A small feasibility test of deployment, OAuth scopes and quotas comes before the full build.
+   - **Blocking risk (R1):** `scripts.run` may require the app's token to carry every scope the script uses, including full Gmail and send-mail. The full integration does not start until the test shows the actual scopes, and whether authenticated access, the shared lock, minimum necessary permissions and the existing Gmail automation can all hold together. Security is not compromised just to keep this architecture; if they cannot all hold, I decide the way forward.
+   - Every write carries the App ID and the value I last read. The script validates it and rejects the write if the cell has changed since, with clear error handling.
 8. **One duplicate rule for all sources.** The script uses company + source + date ± 3 days; the old plan used company + title + date ± 1 day + URL.
    *Recommendation:*
    - The same job URL means the same application.
@@ -264,14 +313,32 @@ Each question has the author's recommended answer. Open ones need a decision bef
     *Recommendation:* add an optional phone field (with country code) to the contact profile, and build the chat link as `https://wa.me/<number>?text=<message>`.
 11. **Indeed detection.** The script has no Indeed parser, and it ignores `match.indeed` emails, which are job alerts.
     *Recommendation:* first check which Indeed confirmation emails actually arrive by searching Gmail. Then add an Indeed parser to `Code.js` that follows the LinkedIn pattern and sets `Needs Review` when a field is missing.
-12. **Needs Review in the Sheet.** Column Q is a formula `flag`, so it cannot be used.
-    *Recommendation:* add a column after R named `Review` that both the script and the app write. The script sets it when it creates a row with missing fields. Unmatched status emails stay in the Today tab's Review list, because guessing a row would risk a false update.
+12. **Needs Review in the Sheet.** Column Q is a formula `flag`, so it cannot be used. C3 decided that the Sheet owns the flag; only the column position is still open.
+    *Recommendation:* add a column after R (column S) named `Review`. The script sets it when it creates a row with missing fields; the app clears it through the script. Unmatched status emails stay in the Today tab's Review list, because guessing a row would risk a false update.
 13. **Storing resumes.**
     *Recommendation:* in Phase 1, store each resume as a label plus an optional file or link (for example `Backend-v3`). Each application records which label was sent. Files are not uploaded to any server in Phase 1.
-14. **Ghosted after 45 days.** The script marks Applied rows Ghosted after 45 days with no reply, which the interview did not discuss.
-    *Recommendation:* keep this behaviour and make the number of days configurable.
+14. **Ghosted after 45 days.** **DECIDED (through C9):** keep the 45-day default, make the number of days configurable, and keep the agreed status safeguards.
 15. **Chrome extension feasibility.**
     *Recommendation:*
     - A one-to-two-day spike, using Manifest V3 and reading only the page I am viewing.
     - Go or no-go decided on three things: whether the page structure is stable enough to read reliably, whether it stays within LinkedIn's terms, and the effort compared with manual logging.
 16. **Phase 2 scope still to confirm.** This covers the seven Interview Preparation features and the AI Mock Interview interaction and technical design. Nothing is built until these are confirmed.
+
+## Decision log
+**2026-12-15: conflicts C1–C9 from the spec review (`spec.md` §14).** All nine were accepted as approved requirements. Each is written into the section it changes:
+
+| # | Decision | Where it is recorded here |
+|---|---|---|
+| C1 | AI privacy controls: approval of each request, preview, pseudonymisation, exclusion, nothing in the background | Constraints > AI provider and cost; Privacy and security |
+| C2 | No public `doPost`/`doGet`; `scripts.run` with OAuth; feasibility test first | Privacy and security; Open questions 6 and 7 |
+| C3 | The Sheet is the source of truth for the Needs Review flag | Phase 1 item 2; Open questions 2 and 12 |
+| C4 | No Notes truncation; append-only automatic notes; new notes in SQLite | Constraints > Data integrity |
+| C5 | Status migration allowed as the one authorised exception, with safeguards | Constraints > Data integrity; Open question 3 |
+| C6 | Manual-change timestamps; automation never touches On Hold, Technical or HR Interview, never downgrades; no freeze toggle | Phase 1 item 3; Open question 5 |
+| C7 | Neutral status badges and a small reserved palette | Constraints > Working standards |
+| C8 | Temporary working standards until real policies are supplied; review before J3 | Constraints > Working standards |
+| C9 | One duplicate rule; Gemini key in the keyring; Copy fallback; version-drift warning; Ghosted 45 days and configurable; extension feasibility first | Data integrity; Privacy and security; Phase 1 items 3, 9 and 10; Open question 14 |
+
+**2026-12-15: design interpretations I1–I7 (`spec.md` §15.3).** I1, I2, I4 and I6 accepted. I3 accepted only for a manual move into Applied. I5 accepted with an explicit warning and confirmation. I7 changed: writes are blocked until the script version is verified. **R1** (the `scripts.run` OAuth scopes) is a blocking risk, unresolved until the feasibility test.
+
+`spec.md` §14.2 lists the implementation risks these decisions create, and §15 lists what is still undecided.
