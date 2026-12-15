@@ -48,14 +48,48 @@ test('wellfoundUpdateCompany: one company only', () => {
   assert.equal(code.wellfoundUpdateCompany('Something else'), null);
 });
 
-test('isDuplicate: normalised company, same source, within 3 days', () => {
-  const rows = [{ company: 'Acme Corp Pvt Ltd', source: 'LinkedIn', applied: T }];
-  assert.equal(code.isDuplicate(rows, 'Acme Corp', 'LinkedIn', T + 3), true);
-  assert.equal(code.isDuplicate(rows, 'Acme Corp', 'LinkedIn', T - 3), true);
-  assert.equal(code.isDuplicate(rows, 'Acme Corp', 'LinkedIn', T + 4), false);
-  assert.equal(code.isDuplicate(rows, 'Acme Corp', 'Wellfound', T), false);
-  assert.equal(code.isDuplicate([{ company: 'Acme Corp', source: 'LinkedIn', applied: null }], 'Acme Corp', 'LinkedIn', T),
-    false);
+test('duplicateCheck rule 1: the same job URL is a duplicate, whatever else differs', () => {
+  const rows = [{ company: 'Acme Corp', role: 'SDE', applied: T - 30, link: 'https://www.acme.example/jobs/42/?ref=li' }];
+  const r = code.duplicateCheck(rows, { company: 'Other', role: 'Other', link: 'http://acme.example/jobs/42#apply', applied: T });
+  assert.equal(r.kind, 'duplicate');
+  assert.equal(r.row, rows[0]);
+  assert.equal(code.duplicateCheck(rows, { company: 'Other', role: '', link: 'https://acme.example/jobs/43', applied: T }).kind, 'new');
+});
+
+test('duplicateCheck rule 2: same company and title within 3 days, any source', () => {
+  const rows = [{ company: 'Acme Corp Pvt Ltd', role: 'Backend Engineer', source: 'LinkedIn', applied: T }];
+  for (const d of [-3, 0, 3]) {
+    assert.equal(code.duplicateCheck(rows, { company: 'Acme Corp', role: 'backend engineer', applied: T + d }).kind, 'duplicate');
+  }
+  assert.equal(code.duplicateCheck(rows, { company: 'Acme Corp', role: 'Backend Engineer', applied: T + 4 }).kind, 'new');
+  assert.equal(code.duplicateCheck(rows, { company: 'Acme Corp', role: 'Data Analyst', applied: T }).kind, 'new');
+});
+
+test('duplicateCheck rule 3: a missing title on either side is a possible duplicate, any source', () => {
+  const titled = [{ company: 'Acme Corp', role: 'Backend Engineer', source: 'LinkedIn', applied: T }];
+  const untitled = [{ company: 'Acme Corp', role: '', source: 'LinkedIn', applied: T }];
+  assert.equal(code.duplicateCheck(titled, { company: 'Acme Corp', role: '', applied: T + 2 }).kind, 'possible');
+  assert.equal(code.duplicateCheck(untitled, { company: 'Acme Corp', role: 'SDE', applied: T - 3 }).kind, 'possible');
+  assert.equal(code.duplicateCheck(untitled, { company: 'Acme Corp', role: '', applied: T }).row, untitled[0]);
+  assert.equal(code.duplicateCheck(untitled, { company: 'Acme Corp', role: '', applied: T + 4 }).kind, 'new');
+  assert.equal(code.duplicateCheck(untitled, { company: 'Globex', role: '', applied: T }).kind, 'new');
+});
+
+test('duplicateCheck: a same-title match wins over a possible one; rows with no date never match', () => {
+  const rows = [
+    { company: 'Acme Corp', role: '', applied: T },
+    { company: 'Acme Corp', role: 'SDE', applied: T },
+  ];
+  const r = code.duplicateCheck(rows, { company: 'Acme Corp', role: 'SDE', applied: T });
+  assert.equal(r.kind, 'duplicate');
+  assert.equal(r.row, rows[1]);
+  assert.equal(code.duplicateCheck([{ company: 'Acme Corp', role: '', applied: null }], { company: 'Acme Corp', role: '', applied: T }).kind, 'new');
+});
+
+test('normUrl', () => {
+  assert.equal(code.normUrl('HTTPS://www.Acme.example/Jobs/42/?x=1#y'), 'acme.example/jobs/42');
+  assert.equal(code.normUrl(''), '');
+  assert.equal(code.normUrl(null), '');
 });
 
 test('canAutoSetStatus: forward moves only, never locked or Rejected rows', () => {
@@ -94,12 +128,11 @@ test('canAutoSetStatus: Rejected from anywhere unlocked, Ghosted only from Appli
   assert.equal(code.canAutoSetStatus('Wishlist', 'Ghosted'), false); // spec 6.3: Ghosted only from Applied
 });
 
-test('appendNoteText: appends with "; " and keeps the last 300 characters', () => {
+test('appendNoteText: appends with "; " and never cuts the existing text', () => {
   assert.equal(code.appendNoteText('', 'A'), 'A');
   assert.equal(code.appendNoteText('old', 'new'), 'old; new');
   const long = code.appendNoteText('x'.repeat(299), 'STAMP');
-  assert.equal(long.length, 300);
-  assert.ok(long.endsWith('; STAMP'));
+  assert.equal(long, 'x'.repeat(299) + '; STAMP');
 });
 
 test('isStale: Applied for at least the given days', () => {

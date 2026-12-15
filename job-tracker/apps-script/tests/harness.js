@@ -23,6 +23,8 @@ const EXPORTS = [
 // same harness runs against the code before and after the refactor.
 const OPTIONAL_EXPORTS = [
   'parseApplicationSubject', 'classifyStatusEmail', 'wellfoundUpdateCompany', 'isDuplicate',
+  // #35: Review column, notes, duplicate rule
+  'duplicateCheck', 'normUrl', 'setCell', 'flagReview', 'NOTE_MAX',
   'canAutoSetStatus', 'appendNoteText', 'isStale', 'buildTodoData',
   // #34: statuses and safeguards
   'STATUSES', 'LEGACY_STATUS', 'AUTO_SET', 'INTERVIEWING', 'canonicalStatus', 'isKnownStatus', 'emailBlockReason',
@@ -115,13 +117,14 @@ function makeSheet(name, rows, maxRows) {
   return sheet.self;
 }
 
-/** One Sheet1 row (18 columns) from named fields. Dates are day numbers. appId defaults to 'app-<n>'. */
+/** One Sheet1 row (19 columns) from named fields. Dates are day numbers. appId defaults to 'app-<n>'. */
 function sheetRow(f, i) {
-  const r = new Array(18).fill('');
+  const r = new Array(19).fill('');
   r[0] = '=ROW()-1';          // A: formula, must never be written
   r[1] = f.company || '';
   r[2] = f.role || '';
   r[5] = f.source || '';
+  r[6] = f.link || '';
   r[7] = f.applied != null ? serialOf(f.applied) : '';
   r[8] = f.status || '';
   r[11] = f.last != null ? serialOf(f.last) : '';
@@ -130,11 +133,12 @@ function sheetRow(f, i) {
   r[15] = f.notes || '';
   r[16] = '=IF(...)';         // Q: formula
   r[17] = f.appId !== undefined ? f.appId : 'app-' + (i + 1);
+  r[18] = f.review || '';
   return r;
 }
 
 const HEADER = ['#', 'Company', 'Role', 'Location', 'Work mode', 'Source', 'Job link', 'Applied', 'Status',
-  'Resume', 'Contact', 'Last', 'Next follow-up', 'Days', 'Salary', 'Notes', 'Flag', 'App ID'];
+  'Resume', 'Contact', 'Last', 'Next follow-up', 'Days', 'Salary', 'Notes', 'Flag', 'App ID', 'Review'];
 
 /** A fake Gmail message. `daysAgo` is relative to the fixed "today". */
 function message(env, m) {
@@ -259,6 +263,9 @@ function rowsOf(env) {
   }));
 }
 
+/** The Review flags in column S of the data rows, in row order. */
+function reviewsOf(env) { return env.sheet1.data.slice(1).map(r => (r[18] === undefined ? '' : r[18])); }
+
 /** The App IDs in column R of the data rows, in row order. */
 function appIdsOf(env) { return env.sheet1.data.slice(1).map(r => (r[17] === undefined ? '' : r[17])); }
 
@@ -272,4 +279,4 @@ function editEvent(env, row, col, value) {
 /** Copies a value made inside the vm into plain Node objects, for deepEqual. */
 function plain(v) { return JSON.parse(JSON.stringify(v)); }
 
-module.exports = { load, plain, dayOf, serialOf, rowsOf, appIdsOf, editEvent, sheetRow, TZ, MY_EMAIL };
+module.exports = { load, plain, dayOf, serialOf, rowsOf, appIdsOf, reviewsOf, editEvent, sheetRow, TZ, MY_EMAIL };

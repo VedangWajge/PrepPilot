@@ -3,7 +3,7 @@
 // All companies, people and addresses are made up.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { load, dayOf, rowsOf, MY_EMAIL } = require('./harness');
+const { load, dayOf, rowsOf, reviewsOf, MY_EMAIL } = require('./harness');
 
 const T = dayOf(2026, 12, 15);
 const LINKEDIN = 'LinkedIn <jobs-noreply@linkedin.com>';
@@ -18,13 +18,15 @@ function run(opts) {
 function find(env, company) { return rowsOf(env).filter(r => r.company === company); }
 function stamp(text) { return '[auto 15-Dec-26] ' + text; }
 
-test('LinkedIn "sent to" email adds an Applied row with no title and a follow-up in 7 days', () => {
+test('LinkedIn "sent to" email adds an Applied row with no title, a follow-up in 7 days, and a review flag', () => {
   const env = run({ emails: [{ id: 'm1', from: LINKEDIN, subject: 'Your application was sent to Acme Corp' }] });
   const rows = find(env, 'Acme Corp');
   assert.equal(rows.length, 1);
   assert.deepEqual(rows[0], {
-    company: 'Acme Corp', role: '', source: 'LinkedIn', applied: T, status: 'Applied', last: null, next: T + 7, notes: '',
+    company: 'Acme Corp', role: '', source: 'LinkedIn', applied: T, status: 'Applied', last: null, next: T + 7,
+    notes: stamp('Needs review: job title missing'),
   });
+  assert.deepEqual(reviewsOf(env), ['Needs Review']); // FR-7: a missing title
 });
 
 test('LinkedIn "application to ROLE at COMPANY" email keeps the title', () => {
@@ -42,7 +44,7 @@ test('new rows are appended after the last data row', () => {
   assert.equal(env.sheet1.data[2][1], 'Acme Corp'); // row 3: header, Old One, Acme Corp
 });
 
-test('duplicate rule: same company and source within 3 days adds nothing', () => {
+test('duplicate rule: same company within 3 days, no title, adds nothing', () => {
   const env = run({
     rows: [{ company: 'Acme Corp Pvt Ltd', source: 'LinkedIn', applied: T - 3, status: 'Applied' }],
     emails: [{ id: 'm1', from: LINKEDIN, subject: 'Your application was sent to Acme Corp' }],
@@ -50,19 +52,19 @@ test('duplicate rule: same company and source within 3 days adds nothing', () =>
   assert.equal(rowsOf(env).length, 1);
 });
 
-test('duplicate rule: a different source or a gap over 3 days adds a row', () => {
+test('duplicate rule: a gap over 3 days, or two different titles, adds a row', () => {
   const env = run({
     rows: [
-      { company: 'Acme Corp', source: 'Wellfound', applied: T, status: 'Applied' },
       { company: 'Globex', source: 'LinkedIn', applied: T - 4, status: 'Applied' },
+      { company: 'Initech', role: 'Data Analyst', source: 'LinkedIn', applied: T, status: 'Applied' },
     ],
     emails: [
-      { id: 'm1', from: LINKEDIN, subject: 'Your application was sent to Acme Corp' },
-      { id: 'm2', from: LINKEDIN, subject: 'Your application was sent to Globex' },
+      { id: 'm1', from: LINKEDIN, subject: 'Your application was sent to Globex' },
+      { id: 'm2', from: LINKEDIN, subject: 'Your application to Backend Engineer at Initech' },
     ],
   });
-  assert.equal(find(env, 'Acme Corp').length, 2);
   assert.equal(find(env, 'Globex').length, 2);
+  assert.equal(find(env, 'Initech').length, 2);
 });
 
 test('a rejection email moves a matched row to Rejected and clears the follow-up', () => {
@@ -227,13 +229,11 @@ test('Applied rows with no reply for 45 days become Ghosted', () => {
   assert.equal(find(env, 'Initech')[0].status, 'Interview');
 });
 
-test('notes are capped at the last 300 characters (current behaviour, removed by #35)', () => {
+test('notes are appended in full: existing text is never cut (C4, #35)', () => {
   const env = run({
     rows: [{ company: 'Acme Corp', source: 'LinkedIn', applied: T - 45, status: 'Applied', notes: 'x'.repeat(295) }],
   });
-  const notes = find(env, 'Acme Corp')[0].notes;
-  assert.equal(notes.length, 300);
-  assert.ok(notes.endsWith(stamp('No reply in 45+ days')));
+  assert.equal(find(env, 'Acme Corp')[0].notes, 'x'.repeat(295) + '; ' + stamp('No reply in 45+ days'));
 });
 
 test('formula columns A, N and Q are never written', () => {
