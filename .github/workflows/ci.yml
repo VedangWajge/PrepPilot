@@ -36,6 +36,29 @@ jobs:
       - name: Topic-bank and page-builder tests
         run: pytest -q
 
+  backend:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+          cache-dependency-path: job-tracker/backend/requirements*.txt
+
+      - name: Install dependencies
+        run: pip install -r job-tracker/backend/requirements-dev.txt
+
+      - name: Lint (ruff)
+        run: ruff check job-tracker/backend
+
+      - name: Backend tests (no live Google calls)
+        run: pytest job-tracker/backend -q
+
   apps-script:
     runs-on: ubuntu-latest
     steps:

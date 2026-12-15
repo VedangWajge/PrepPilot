@@ -1,0 +1,24 @@
+"""`python -m app` starts the backend on 127.0.0.1 (from job-tracker/backend)."""
+
+from __future__ import annotations
+
+import uvicorn
+
+from app.config import Settings
+from app.logging_config import configure_logging
+from app.main import create_app
+from app.security import new_token
+
+
+def main() -> None:
+    settings = Settings.from_env()
+    settings.ensure_data_dir()
+    token = new_token()
+    configure_logging(token)
+    print(f"PrepPilot backend: open {settings.origin}/  (data directory: {settings.data_dir})")
+    uvicorn.run(create_app(settings, token), host=settings.host, port=settings.port,
+                server_header=False, log_config=None)
+
+
+if __name__ == "__main__":
+    main()

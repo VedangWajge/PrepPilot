@@ -484,6 +484,8 @@ The base is `http://127.0.0.1:8765/api`. JSON bodies use Pydantic models. Errors
 | `POST /sync/sheet`, `GET /sync/runs` | Start a sync and view its history | §6 |
 | `GET/PUT /settings`, `POST /settings/gemini-key`, `DELETE /settings/gemini-key` | Settings. The Gemini key goes to the keyring and is never returned; the API reports only "set" or "not set" [DECIDED C9]. Ghosted days are forwarded to `apiSetConfig`. | 30 |
 | `GET /system/status` | Google connection, script version check (expected vs deployed), last sync | 32 |
+| `GET /health` | Liveness check | 32 |
+| `POST /google/connect`, `POST /google/disconnect` | Run the browser sign-in and store the refresh token in the keyring; revoke and forget it (§12.3) | 32 |
 | `GET /export`, `POST /backup`, `POST /restore` | Data portability | 30 |
 
 ---
