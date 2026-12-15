@@ -14,7 +14,7 @@ def test_no_client_file_means_not_configured(make_google):
 
 
 def test_a_client_file_without_an_installed_section_is_rejected(settings, make_google):
-    settings.data_dir.mkdir(parents=True)
+    settings.data_dir.mkdir(parents=True, exist_ok=True)
     settings.google_client_file.write_text(json.dumps({"web": CLIENT_JSON["installed"]}))
     auth, _ = make_google()
     with pytest.raises(GoogleNotConfigured, match="desktop-app"):

@@ -9,6 +9,7 @@ dependencies = [
   "keyring>=25",
   "google-auth>=2.30",
   "google-auth-oauthlib>=1.2",
+  "google-api-python-client>=2.130",
   "requests>=2.32",
   "sqlalchemy>=2.0",
   "alembic>=1.13",

@@ -9,9 +9,12 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.config import Settings
+from app.db import database_url, make_engine, make_session_factory
 from app.google.auth import SCOPES, GoogleAuth
 from app.main import create_app
+from app.migrate import upgrade
 from app.security import TOKEN_HEADER
+from app.sync import SyncService
 
 TOKEN = "test-session-token"
 
@@ -53,7 +56,42 @@ CLIENT_JSON = {"installed": {"client_id": "fake-client-id", "client_secret": "fa
 
 @pytest.fixture
 def settings(tmp_path: Path) -> Settings:
-    return Settings(data_dir=tmp_path / "data")
+    return Settings(data_dir=tmp_path / "data", sync_interval_seconds=0)
+
+
+@pytest.fixture
+def url(settings: Settings):
+    settings.data_dir.mkdir(parents=True, exist_ok=True)
+    return database_url(settings)
+
+
+@pytest.fixture
+def engine(url):
+    """A real SQLite file, built by the migrations."""
+    upgrade(url)
+    engine = make_engine(url)
+    yield engine
+    engine.dispose()
+
+
+@pytest.fixture
+def session_factory(engine):
+    return make_session_factory(engine)
+
+
+class FakeReader:
+    """Stands in for the Sheets API: returns whatever `values` holds, or raises `error`."""
+
+    def __init__(self, values=None, error: Exception | None = None) -> None:
+        self.values = values or []
+        self.error = error
+        self.calls: list[str] = []
+
+    def read_values(self, sheet_id: str):
+        self.calls.append(sheet_id)
+        if self.error:
+            raise self.error
+        return self.values
 
 
 @pytest.fixture
@@ -63,7 +101,7 @@ def keyring_store() -> MemoryKeyring:
 
 @pytest.fixture
 def client_file(settings: Settings) -> Path:
-    settings.data_dir.mkdir(parents=True)
+    settings.data_dir.mkdir(parents=True, exist_ok=True)
     settings.google_client_file.write_text(json.dumps(CLIENT_JSON), encoding="utf-8")
     return settings.google_client_file
 
@@ -89,7 +127,21 @@ def make_google(settings: Settings, keyring_store: MemoryKeyring):
 
 
 @pytest.fixture
-def client(settings: Settings, make_google) -> TestClient:
+def reader() -> FakeReader:
+    return FakeReader()
+
+
+@pytest.fixture
+def make_sync(session_factory, reader):
+    def build(connected: bool = True) -> SyncService:
+        return SyncService(session_factory, reader, is_connected=lambda: connected)
+
+    return build
+
+
+@pytest.fixture
+def client(settings: Settings, make_google, session_factory, make_sync) -> TestClient:
     google, _ = make_google()
-    app = create_app(settings, token=TOKEN, google=google)
+    app = create_app(settings, token=TOKEN, google=google, session_factory=session_factory,
+                     sync=make_sync())
     return TestClient(app, base_url=settings.origin, headers={TOKEN_HEADER: TOKEN})

@@ -8,10 +8,11 @@ from app.security import TOKEN_HEADER, new_token
 from tests.conftest import TOKEN
 
 
-def bare(settings, make_google) -> TestClient:
+def bare(settings, make_google, session_factory) -> TestClient:
     """A client that sends no token header by default."""
     google, _ = make_google()
-    return TestClient(create_app(settings, token=TOKEN, google=google), base_url=settings.origin)
+    app = create_app(settings, token=TOKEN, google=google, session_factory=session_factory)
+    return TestClient(app, base_url=settings.origin)
 
 
 def test_api_with_the_right_token_works(client):
@@ -20,15 +21,16 @@ def test_api_with_the_right_token_works(client):
     assert r.json()["status"] == "ok"
 
 
-def test_api_without_a_token_is_401_problem_json(settings, make_google):
-    r = bare(settings, make_google).get("/api/health")
+def test_api_without_a_token_is_401_problem_json(settings, make_google, session_factory):
+    r = bare(settings, make_google, session_factory).get("/api/health")
     assert r.status_code == 401
     assert r.headers["content-type"].startswith("application/problem+json")
     assert r.json()["status"] == 401
 
 
-def test_api_with_a_wrong_token_is_401(settings, make_google):
-    r = bare(settings, make_google).get("/api/health", headers={TOKEN_HEADER: TOKEN + "x"})
+def test_api_with_a_wrong_token_is_401(settings, make_google, session_factory):
+    c = bare(settings, make_google, session_factory)
+    r = c.get("/api/health", headers={TOKEN_HEADER: TOKEN + "x"})
     assert r.status_code == 401
 
 
@@ -83,14 +85,16 @@ def test_not_found_is_problem_json(client):
     assert r.headers["content-type"].startswith("application/problem+json")
 
 
-def test_validation_errors_are_problem_json_and_do_not_echo_the_input(settings, make_google):
+def test_validation_errors_are_problem_json_and_do_not_echo_the_input(
+    settings, make_google, session_factory
+):
     from pydantic import BaseModel
 
     class Body(BaseModel):
         n: int
 
     google, _ = make_google()
-    app = create_app(settings, token=TOKEN, google=google)
+    app = create_app(settings, token=TOKEN, google=google, session_factory=session_factory)
 
     @app.post("/api/_t")
     def _t(body: Body) -> dict:

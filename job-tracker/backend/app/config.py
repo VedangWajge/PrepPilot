@@ -45,6 +45,7 @@ class Settings:
     data_dir: Path
     host: str = HOST
     port: int = PORT
+    sync_interval_seconds: float = 600  # spec D6: every 10 minutes while the app is open; 0 = off
 
     @classmethod
     def from_env(cls, env: Mapping[str, str] | None = None) -> Settings:
