@@ -1,32 +1,9 @@
-.bar { display: flex; flex-direction: column; gap: 12px; margin-bottom: 16px; }
-.row { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+.bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; flex: 1 1 320px; min-width: 0; }
 
-.search {
-  min-height: 32px;
-  min-width: 240px;
-  padding: 0 10px;
-  font: inherit;
-  color: var(--text);
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 6px;
-}
+.search { position: relative; display: block; width: 280px; max-width: 100%; }
+.search svg { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: var(--text-muted); pointer-events: none; }
+/* label + element + attribute outranks the shared form-control rule in global.css. */
+label.search input[type="search"] { width: 100%; padding-left: 32px; }
 
-/* One line, scrolling sideways when the screen is narrow (spec 11.2). */
-.chips {
-  display: flex;
-  gap: 8px;
-  padding: 2px;
-  margin: 0;
-  list-style: none;
-  overflow-x: auto;
-}
-.chips li { flex: none; }
-
-.chip { border-radius: 999px; padding: 0 12px; white-space: nowrap; }
-.chip[aria-pressed="true"] {
-  border-color: var(--accent);
-  box-shadow: inset 0 0 0 1px var(--accent);
-  font-weight: 600;
-}
-.tick { margin-right: 4px; }
+.active { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.remove { min-height: 28px; padding: 0 8px 0 10px; gap: 6px; font-size: var(--text-sm); box-shadow: none; }

@@ -5,6 +5,8 @@ import { changeStatus } from "../../api/applications";
 import { api } from "../../api/client";
 import type { ApplicationList, ApplicationSummary } from "../../api/types";
 import { Dialog } from "../../components/Dialog";
+import { EmptyState } from "../../components/EmptyState";
+import { Icon } from "../../components/Icon";
 import { StatusChip } from "../../components/StatusChip";
 import { todayInIndia } from "../../lib/format";
 import { ApplicationsTable, TableSkeleton } from "./ApplicationsTable";
@@ -114,24 +116,24 @@ export function ApplicationsPage() {
         <h1>Applications</h1>
         <SyncLine />
       </div>
-      <FilterBar filters={filters} search={search} onSearch={setSearch} onChange={update} />
-      <div className={styles.viewRow}>
+      <div className={styles.toolbar}>
+        <FilterBar filters={filters} search={search} onSearch={setSearch} onChange={update} />
         <ViewSwitch view={view} onChange={chooseView} />
-        <p role="status" className="muted">
-          {moved}
-        </p>
+      </div>
+      <div className={`${styles.meta} muted`}>
+        <span aria-live="polite">
+          {query.data &&
+            (query.data.total > query.data.items.length
+              ? `Showing ${query.data.items.length} of ${query.data.total} applications`
+              : `${query.data.total} ${query.data.total === 1 ? "application" : "applications"}`)}
+        </span>
+        <span role="status">{moved}</span>
       </div>
       {moveError && (
         <p role="alert" className={styles.problem}>
           {moveError}
         </p>
       )}
-      <div aria-live="polite" className={`${styles.count} muted`}>
-        {query.data &&
-          (query.data.total > query.data.items.length
-            ? `Showing ${query.data.items.length} of ${query.data.total} applications`
-            : `${query.data.total} ${query.data.total === 1 ? "application" : "applications"}`)}
-      </div>
 
       {query.isPending && (
         <div aria-busy="true">
@@ -147,24 +149,22 @@ export function ApplicationsPage() {
           </p>
           <p>Nothing was changed.</p>
           <button type="button" onClick={() => void query.refetch()}>
+            <Icon name="refresh" />
             Retry
           </button>
         </div>
       )}
 
       {query.data && query.data.items.length === 0 && (
-        <div className={styles.state}>
+        <EmptyState icon="inbox" title={hasFilters(filters) ? "No applications match these filters" : "No applications yet"}>
           {hasFilters(filters) ? (
-            <>
-              <p>No applications match these filters.</p>
-              <button type="button" onClick={clear}>
-                Clear filters
-              </button>
-            </>
+            <button type="button" onClick={clear}>
+              Clear filters
+            </button>
           ) : (
-            <p>No applications yet. Use Sync now to bring in the Sheet, or connect Google in Settings.</p>
+            <p>Use Sync now to bring in the Sheet, connect Google in Settings, or add one with Quick Add.</p>
           )}
-        </div>
+        </EmptyState>
       )}
 
       {query.data && query.data.items.length > 0 && view === "kanban" && (
@@ -192,7 +192,7 @@ export function ApplicationsPage() {
             <button type="button" onClick={() => setPending(null)}>
               Cancel
             </button>
-            <button type="button" onClick={() => void saveMove(pending.app, pending.status, true)}>
+            <button type="button" className="btn-primary" onClick={() => void saveMove(pending.app, pending.status, true)}>
               Yes, move to {pending.status}
             </button>
           </div>

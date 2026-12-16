@@ -1,7 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../../api/client";
 import type { SyncRun, SystemStatus } from "../../api/types";
+import { Icon } from "../../components/Icon";
 import { formatAgo } from "../../lib/format";
+import styles from "./SyncLine.module.css";
 
 /** "Synced 3 h ago · Sync now" (spec 11.3), with the result announced politely. */
 export function SyncLine() {
@@ -30,21 +32,19 @@ export function SyncLine() {
   }
 
   return (
-    <p className="muted" style={{ margin: 0 }}>
-      {text}
+    <div className={`${styles.line} muted`}>
+      <span>{text}</span>
       {status.data && (
-        <>
-          {" · "}
-          <button type="button" onClick={() => sync.mutate()} disabled={!ready || sync.isPending}>
-            {sync.isPending ? "Syncing…" : "Sync now"}
-          </button>
-        </>
+        <button type="button" onClick={() => sync.mutate()} disabled={!ready || sync.isPending}>
+          <Icon name="refresh" />
+          {sync.isPending ? "Syncing…" : "Sync now"}
+        </button>
       )}
-      {status.data && !ready && reason && <span> {reason}</span>}
+      {status.data && !ready && reason && <span>{reason}</span>}
       <span role="status" className={sync.isError || sync.isSuccess ? undefined : "sr-only"}>
-        {sync.isSuccess && ` Sync finished: ${sync.data.created} new, ${sync.data.updated} changed.`}
-        {sync.isError && ` Nothing was changed. ${sync.error.message}`}
+        {sync.isSuccess && `Sync finished: ${sync.data.created} new, ${sync.data.updated} changed.`}
+        {sync.isError && `Nothing was changed. ${sync.error.message}`}
       </span>
-    </p>
+    </div>
   );
 }

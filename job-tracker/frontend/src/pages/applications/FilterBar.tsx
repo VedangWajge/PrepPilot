@@ -1,6 +1,7 @@
-import { STATUSES, type Status } from "../../lib/statuses";
+import { Icon } from "../../components/Icon";
 import { hasFilters, type Filters } from "./filters";
 import styles from "./FilterBar.module.css";
+import { StatusFilter } from "./StatusFilter";
 
 interface Props {
   filters: Filters;
@@ -10,63 +11,52 @@ interface Props {
 }
 
 export function FilterBar({ filters, search, onSearch, onChange }: Props) {
-  const toggleStatus = (s: Status) =>
-    onChange({
-      ...filters,
-      statuses: filters.statuses.includes(s) ? filters.statuses.filter((x) => x !== s) : [...filters.statuses, s],
-    });
-
   return (
     <div className={styles.bar}>
-      <div className={styles.row}>
-        <label>
-          <span className="sr-only">Search company, job title or location</span>
-          <input
-            type="search"
-            className={styles.search}
-            placeholder="Search company, job title, location"
-            value={search}
-            maxLength={200}
-            onChange={(e) => onSearch(e.target.value)}
-          />
-        </label>
-        <button
-          type="button"
-          className={styles.chip}
-          aria-pressed={filters.review}
-          onClick={() => onChange({ ...filters, review: !filters.review })}
-        >
-          Needs review only
-        </button>
-        {hasFilters(filters) || search !== "" ? (
-          <button
-            type="button"
-            onClick={() => {
-              onSearch("");
-              onChange({ ...filters, statuses: [], q: "", review: false });
-            }}
-          >
-            Clear filters
-          </button>
-        ) : null}
-      </div>
-      <ul className={styles.chips} aria-label="Filter by status">
-        {STATUSES.map((s) => {
-          const on = filters.statuses.includes(s);
-          return (
+      <label className={styles.search}>
+        <span className="sr-only">Search company, job title or location</span>
+        <Icon name="search" />
+        <input
+          type="search"
+          placeholder="Search company, job title, location"
+          value={search}
+          maxLength={200}
+          onChange={(e) => onSearch(e.target.value)}
+        />
+      </label>
+      <StatusFilter selected={filters.statuses} onChange={(statuses) => onChange({ ...filters, statuses })} />
+      <button type="button" aria-pressed={filters.review} onClick={() => onChange({ ...filters, review: !filters.review })}>
+        Needs review only
+      </button>
+      {filters.statuses.length > 0 && (
+        <ul className={styles.active} aria-label="Active status filters">
+          {filters.statuses.map((s) => (
             <li key={s}>
-              <button type="button" className={styles.chip} aria-pressed={on} onClick={() => toggleStatus(s)}>
-                {on && (
-                  <span className={styles.tick} aria-hidden="true">
-                    ✓
-                  </span>
-                )}
+              <button
+                type="button"
+                className={styles.remove}
+                aria-label={`Remove the ${s} filter`}
+                onClick={() => onChange({ ...filters, statuses: filters.statuses.filter((x) => x !== s) })}
+              >
                 {s}
+                <Icon name="x" size={12} />
               </button>
             </li>
-          );
-        })}
-      </ul>
+          ))}
+        </ul>
+      )}
+      {hasFilters(filters) || search !== "" ? (
+        <button
+          type="button"
+          className="btn-quiet"
+          onClick={() => {
+            onSearch("");
+            onChange({ ...filters, statuses: [], q: "", review: false });
+          }}
+        >
+          Clear filters
+        </button>
+      ) : null}
     </div>
   );
 }
