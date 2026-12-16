@@ -89,3 +89,10 @@
   .topbar { padding: 0 16px; }
   .main { padding: 4px 16px 32px; }
 }
+
+/* The Needs Review count beside Dashboard. In the icon rail it sits on the icon's corner. */
+.badge { margin-left: auto; min-width: 20px; padding: 0 6px; border-radius: 999px; background: var(--accent); color: var(--on-accent); font-size: var(--text-xs); font-weight: 600; text-align: center; line-height: 20px; }
+@media (max-width: 1023px) {
+  .link { position: relative; }
+  .badge { position: absolute; top: 2px; right: 2px; min-width: 16px; padding: 0 4px; line-height: 16px; font-size: 10px; }
+}
