@@ -1,80 +1,86 @@
 .scroller {
   overflow-x: auto;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-lg);
   background: var(--surface);
 }
 
-.table {
-  width: 100%;
-  min-width: 860px;
-  border-collapse: separate;
-  border-spacing: 0;
-}
+.table { width: 100%; min-width: 880px; border-collapse: separate; border-spacing: 0; }
 
 .table th,
 .table td {
-  padding: 8px 12px;
+  padding: 0 12px;
+  height: 44px;
   text-align: left;
-  vertical-align: top;
+  vertical-align: middle;
+  white-space: nowrap;
   border-bottom: 1px solid var(--border);
 }
-
-.table tbody tr:last-child td { border-bottom: 0; }
+.table tbody tr:last-child td,
+.table tbody tr:last-child th { border-bottom: 0; }
 
 /* The header stays in view while the rows scroll (spec 11.2). */
 .table thead th {
   position: sticky;
   top: 0;
   z-index: 1;
+  height: 40px;
   background: var(--surface);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
   font-weight: 600;
-  white-space: nowrap;
 }
+.table thead th[aria-sort="ascending"],
+.table thead th[aria-sort="descending"] { color: var(--text); }
 
 .sort {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  min-height: 32px;
-  padding: 0 4px;
-  border: 0;
+  gap: 4px;
+  min-height: 28px;
+  margin-left: -8px;
+  padding: 0 8px;
+  border-color: transparent;
   background: transparent;
-  font-weight: 600;
+  box-shadow: none;
+  color: inherit;
+  font-weight: inherit;
 }
-.sort:hover { background: var(--bg); }
+.arrow { display: inline-flex; width: 14px; }
 
-.arrow { width: 10px; color: var(--text-muted); }
-
-.company { font-weight: 600; }
+.company { font-weight: 600; max-width: 240px; }
+.cell { max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
 
 .clickable { cursor: pointer; }
 .clickable:hover td,
-.clickable:hover th { background: var(--bg); }
+.clickable:hover th { background: var(--sunken); }
+.clickable td,
+.clickable th { transition: background-color var(--dur-fast) var(--ease-out); }
 
+/* The company is a plain-looking button: it is the keyboard way into the row. */
 .open {
-  border: 0;
-  background: transparent;
-  padding: 0 2px;
+  max-width: 100%;
   min-height: 24px;
+  padding: 0 2px;
+  margin-left: -2px;
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
   font-weight: 600;
   text-align: left;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-.small { font-size: 0.875rem; }
-.clip {
-  max-width: 220px;
+  display: block;
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
 }
-.review { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
+.open:hover:not(:disabled) { background: transparent; text-decoration: underline; text-underline-offset: 3px; }
 
-.bar {
-  display: block;
-  height: 14px;
-  border-radius: 4px;
-  background: var(--border);
-}
-.date { white-space: nowrap; }
+.small { font-size: var(--text-sm); }
+.removed { display: block; font-weight: 400; font-size: var(--text-xs); }
+.rel { margin-left: 8px; font-size: var(--text-sm); }
+.date { white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+.review { display: flex; align-items: center; gap: 8px; }
+.clip { max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.bar { display: block; height: 12px; border-radius: var(--radius-sm); background: var(--sunken); animation: pulse 1.4s ease-in-out infinite; }
+@keyframes pulse { 50% { opacity: 0.55; } }

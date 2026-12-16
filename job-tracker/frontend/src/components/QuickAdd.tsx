@@ -5,6 +5,7 @@ import { createApplication } from "../api/applications";
 import { ApiError } from "../api/client";
 import { STATUSES } from "../lib/statuses";
 import { Dialog } from "./Dialog";
+import { Icon } from "./Icon";
 import styles from "./QuickAdd.module.css";
 
 const NOTICE_MS = 8000;
@@ -44,8 +45,10 @@ export function QuickAdd() {
 
   return (
     <>
-      <button type="button" className={styles.button} aria-keyshortcuts="N" onClick={() => setOpen(true)}>
-        Quick Add <kbd className={styles.key}>N</kbd>
+      <button type="button" className="btn-primary" aria-keyshortcuts="N" onClick={() => setOpen(true)}>
+        <Icon name="plus" />
+        Quick Add
+        <kbd className={styles.key}>N</kbd>
       </button>
       <span role="status" className={styles.notice}>
         {notice}
@@ -118,7 +121,7 @@ function QuickAddForm({ onClose, onAdded }: { onClose: () => void; onAdded: (mes
   return (
     <Dialog title="Quick Add" onClose={onClose} initialFocus="input">
       <form onSubmit={(e) => void submit(e)}>
-        <p className="muted">Only the company and job title are needed. The rest is optional.</p>
+        <p className={`muted ${styles.lede}`}>Only the company and job title are needed. The rest is optional.</p>
         {field("company", "Company", { required: true })}
         {field("role", "Job title", { required: true })}
         <div className={styles.field}>
@@ -156,7 +159,7 @@ function QuickAddForm({ onClose, onAdded }: { onClose: () => void; onAdded: (mes
           <button type="button" onClick={onClose}>
             Cancel
           </button>
-          <button type="submit" disabled={busy}>
+          <button type="submit" className="btn-primary" disabled={busy}>
             Add application
           </button>
         </div>

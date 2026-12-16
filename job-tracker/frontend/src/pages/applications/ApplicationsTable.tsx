@@ -1,4 +1,5 @@
 import type { ApplicationSummary } from "../../api/types";
+import { Icon } from "../../components/Icon";
 import { StatusBadge } from "../../components/StatusBadge";
 import { StatusChip } from "../../components/StatusChip";
 import { formatDate, formatRelative } from "../../lib/format";
@@ -15,7 +16,7 @@ const COLUMNS: Array<{ key: SortColumn; label: string }> = [
   { key: "needs_review", label: "Review" },
 ];
 
-const ARROWS = { ascending: "▲", descending: "▼", none: "" } as const;
+const ARROWS = { ascending: "arrow-up", descending: "arrow-down", none: null } as const;
 
 interface Props {
   items: ApplicationSummary[];
@@ -41,9 +42,7 @@ export function ApplicationsTable({ items, sort, onSort, today, onOpen }: Props)
                 <th key={c.key} scope="col" aria-sort={state}>
                   <button type="button" className={styles.sort} onClick={() => onSort(nextSort(sort, c.key))}>
                     {c.label}
-                    <span className={styles.arrow} aria-hidden="true">
-                      {ARROWS[state]}
-                    </span>
+                    <span className={styles.arrow}>{ARROWS[state] && <Icon name={ARROWS[state]} size={14} />}</span>
                   </button>
                 </th>
               );
@@ -77,9 +76,11 @@ function Row({ a, today, onOpen }: { a: ApplicationSummary; today: string; onOpe
         >
           {a.company}
         </button>
-        {a.removed_from_sheet_at && <div className={`${styles.small} muted`}>Removed from the Sheet</div>}
+        {a.removed_from_sheet_at && <span className={`${styles.removed} muted`}>Removed from the Sheet</span>}
       </th>
-      <td>{a.role ?? <span className="muted">No job title</span>}</td>
+      <td className={styles.cell} title={a.role ?? undefined}>
+        {a.role ?? <span className="muted">No job title</span>}
+      </td>
       <td>
         <StatusBadge status={a.status} />
       </td>
@@ -88,11 +89,11 @@ function Row({ a, today, onOpen }: { a: ApplicationSummary; today: string; onOpe
         {a.next_followup_on && (
           <>
             {formatDate(a.next_followup_on)}
-            <div className={`${styles.small} muted`}>{formatRelative(a.next_followup_on, today)}</div>
+            <span className={`${styles.rel} muted`}>{formatRelative(a.next_followup_on, today)}</span>
           </>
         )}
       </td>
-      <td>{a.location}</td>
+      <td className={styles.cell}>{a.location}</td>
       <td>
         <div className={styles.review}>
           {a.needs_review && <StatusChip kind="warning" label="Needs review" />}

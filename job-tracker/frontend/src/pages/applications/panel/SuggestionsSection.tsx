@@ -22,7 +22,7 @@ export function SuggestionsSection({ detail }: { detail: ApplicationDetail }) {
     void run(() => dismissSuggestion(detail.id, s.id), `Kept your ${fieldLabel(s.field).toLowerCase()}.`);
 
   return (
-    <section aria-labelledby={headingId} className={styles.section}>
+    <section aria-labelledby={headingId} className={`${styles.section} ${styles.callout}`}>
       <h3 id={headingId}>Changes from the Sheet</h3>
       <ul className={styles.plain}>
         {detail.suggestions.map((s) => {
@@ -46,7 +46,7 @@ export function SuggestionsSection({ detail }: { detail: ApplicationDetail }) {
                   <button type="button" onClick={() => setConfirmId(null)}>
                     Cancel
                   </button>
-                  <button type="button" disabled={busy} onClick={() => accept(s, true)}>
+                  <button type="button" className="btn-primary" disabled={busy} onClick={() => accept(s, true)}>
                     Yes, take it
                   </button>
                 </div>

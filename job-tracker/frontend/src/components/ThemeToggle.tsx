@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Icon } from "./Icon";
 
 export type Theme = "system" | "light" | "dark";
 const KEY = "preppilot-theme"; // with the Applications view (preppilot-view), the only things the app keeps in localStorage; never a secret
@@ -20,6 +21,9 @@ export function ThemeToggle() {
   return (
     <button
       type="button"
+      className="btn-quiet btn-icon"
+      aria-label={`Theme: ${theme}`}
+      title={`Theme: ${theme}. Click to change.`}
       onClick={() => {
         applyTheme(next);
         if (next === "system") localStorage.removeItem(KEY);
@@ -27,7 +31,7 @@ export function ThemeToggle() {
         setTheme(next);
       }}
     >
-      Theme: {theme}
+      <Icon name={theme === "dark" ? "moon" : theme === "light" ? "sun" : "monitor"} size={18} />
     </button>
   );
 }

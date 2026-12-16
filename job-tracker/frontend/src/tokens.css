@@ -1,52 +1,93 @@
 /*
-  Design tokens: spec section 11.6 (temporary working standard, decision C8).
+  Design tokens: spec section 11.6 (working standard, decision C8), extended for the redesign.
   Light is the default. Dark follows the OS unless the user picked a theme (data-theme on <html>).
   The dark values appear twice (OS setting and manual choice); tokens.test.ts checks they match.
+  Status colours are reserved for status chips and never used as decoration (decision C7).
 */
 :root {
-  --bg: #f7f7f9;
+  /* Colour: a page, a surface that sits on it, and a sunken area for lanes and hover. */
+  --bg: #f6f7f9;
   --surface: #ffffff;
-  --text: #1d1d22;
-  --text-muted: #666666;
-  --border: #e2e2e8;
+  --sunken: #eceef2;
+  --text: #1a1d26;
+  --text-muted: #5a6072;
+  --border: #dde0e7;
+  --control-border: #858b9c; /* inputs: 3:1 against the surface (WCAG 1.4.11) */
   --accent: #3b5bdb;
+  --accent-hover: #2f4ac0;
+  --on-accent: #ffffff;
+  --accent-soft: #e9edfc;
   --chart-bar: #257de0;
   --status-warning: #be8303;
   --status-serious: #ed6625;
   --status-critical: #dc3c3d;
   --status-good: #0aac23;
+  --shadow-sm: 0 1px 2px rgb(16 24 40 / 6%);
+  --shadow-md: 0 4px 12px -2px rgb(16 24 40 / 12%);
+  --shadow-lg: 0 16px 40px -12px rgb(16 24 40 / 30%);
+
+  /* Type: one family, a short scale. Numbers line up (tabular) wherever they are compared. */
   --font: system-ui, -apple-system, "Segoe UI", sans-serif;
+  --text-xs: 0.75rem;
+  --text-sm: 0.8125rem;
+  --text-base: 0.875rem;
+  --text-md: 1rem;
+  --text-lg: 1.25rem;
+
+  /* Shape and motion. Corners stay small; transitions are short and only for state. */
+  --radius-sm: 4px;
+  --radius: 6px;
+  --radius-lg: 8px;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --dur-fast: 120ms;
+  --dur: 180ms;
   color-scheme: light;
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --bg: #14151a;
-    --surface: #1d1f27;
-    --text: #e8e8ec;
-    --text-muted: #9a9aa5;
-    --border: #2c2f3a;
+    --bg: #0f1117;
+    --surface: #171a22;
+    --sunken: #12141b;
+    --text: #e6e8ee;
+    --text-muted: #9ba1b0;
+    --border: #262a35;
+    --control-border: #6b7285;
     --accent: #8ea2ff;
+    --accent-hover: #a7b5ff;
+    --on-accent: #0e1226;
+    --accent-soft: #1e2440;
     --chart-bar: #338ced;
     --status-warning: #fbb315;
     --status-serious: #f18a59;
     --status-critical: #dc3c3d;
     --status-good: #0aac23;
+    --shadow-sm: 0 1px 2px rgb(0 0 0 / 40%);
+    --shadow-md: 0 4px 12px -2px rgb(0 0 0 / 50%);
+    --shadow-lg: 0 16px 40px -12px rgb(0 0 0 / 70%);
     color-scheme: dark;
   }
 }
 
 :root[data-theme="dark"] {
-  --bg: #14151a;
-  --surface: #1d1f27;
-  --text: #e8e8ec;
-  --text-muted: #9a9aa5;
-  --border: #2c2f3a;
+  --bg: #0f1117;
+  --surface: #171a22;
+  --sunken: #12141b;
+  --text: #e6e8ee;
+  --text-muted: #9ba1b0;
+  --border: #262a35;
+  --control-border: #6b7285;
   --accent: #8ea2ff;
+  --accent-hover: #a7b5ff;
+  --on-accent: #0e1226;
+  --accent-soft: #1e2440;
   --chart-bar: #338ced;
   --status-warning: #fbb315;
   --status-serious: #f18a59;
   --status-critical: #dc3c3d;
   --status-good: #0aac23;
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / 40%);
+  --shadow-md: 0 4px 12px -2px rgb(0 0 0 / 50%);
+  --shadow-lg: 0 16px 40px -12px rgb(0 0 0 / 70%);
   color-scheme: dark;
 }

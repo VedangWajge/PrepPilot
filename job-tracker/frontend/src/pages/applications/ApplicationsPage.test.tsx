@@ -99,6 +99,9 @@ function renderPage(path = "/applications") {
 const listCalls = () => calls.filter((c) => c.startsWith("GET /api/applications?"));
 const lastQuery = () => new URLSearchParams(listCalls().at(-1)!.split("?")[1]);
 
+// The toolbar's Status menu button (the table also has a "Status" column header button).
+const statusMenu = () => screen.getAllByRole("button", { name: /^Status/ }).find((b) => b.hasAttribute("aria-expanded"))!;
+
 beforeEach(() => {
   calls.length = 0;
 });
@@ -183,7 +186,7 @@ describe("states", () => {
   it("says nothing matches the filters and offers to clear them", async () => {
     backend({ list: (q) => (q.has("q") ? { total: 0, items: [] } : { total: 1, items: [app()] }) });
     renderPage("/applications?q=zzz");
-    expect(await screen.findByText("No applications match these filters.")).toBeInTheDocument();
+    expect(await screen.findByText("No applications match these filters")).toBeInTheDocument();
     await userEvent.click(screen.getAllByRole("button", { name: "Clear filters" })[1]);
     expect(await screen.findByRole("table")).toBeInTheDocument();
     expect(screen.getByTestId("where")).toHaveTextContent("/applications");
@@ -234,19 +237,50 @@ describe("sorting", () => {
 });
 
 describe("filters", () => {
-  it("filters by status chips and keeps them in the address", async () => {
+  it("filters by status from the Status menu and keeps the choice in the address", async () => {
     backend({ list: () => ({ total: 1, items: [app()] }) });
     renderPage();
     await screen.findByRole("table");
-    const chips = screen.getByRole("list", { name: "Filter by status" });
-    expect(within(chips).getAllByRole("button")).toHaveLength(14);
-    await userEvent.click(within(chips).getByRole("button", { name: "Offer" }));
-    await userEvent.click(within(chips).getByRole("button", { name: "Applied" }));
+    const button = statusMenu();
+    expect(button).toHaveAttribute("aria-expanded", "false");
+    await userEvent.click(button);
+    const menu = screen.getByRole("group", { name: "Filter by status" });
+    expect(within(menu).getAllByRole("checkbox")).toHaveLength(14);
+    await userEvent.click(within(menu).getByRole("checkbox", { name: "Offer" }));
+    await userEvent.click(within(menu).getByRole("checkbox", { name: "Applied" }));
     await waitFor(() => expect(lastQuery().getAll("status")).toEqual(["Offer", "Applied"]));
-    expect(within(chips).getByRole("button", { name: /Offer/ })).toHaveAttribute("aria-pressed", "true");
+    expect(within(menu).getByRole("checkbox", { name: "Offer" })).toBeChecked();
     expect(screen.getByTestId("where").textContent).toContain("status=Offer&status=Applied");
-    await userEvent.click(within(chips).getByRole("button", { name: /Offer/ }));
+    expect(screen.getByRole("button", { name: /Status.*2 selected/ })).toBeInTheDocument();
+    await userEvent.click(within(menu).getByRole("checkbox", { name: "Offer" }));
     await waitFor(() => expect(lastQuery().getAll("status")).toEqual(["Applied"]));
+  });
+
+  it("closes the Status menu with Esc, returning focus to its button, and with a click outside", async () => {
+    backend({ list: () => ({ total: 1, items: [app()] }) });
+    renderPage();
+    await screen.findByRole("table");
+    const button = statusMenu();
+    await userEvent.click(button);
+    await userEvent.keyboard("{Escape}");
+    expect(screen.queryByRole("group", { name: "Filter by status" })).toBeNull();
+    expect(button).toHaveFocus();
+    await userEvent.click(button);
+    await userEvent.click(screen.getByRole("heading", { name: "Applications" }));
+    expect(screen.queryByRole("group", { name: "Filter by status" })).toBeNull();
+  });
+
+  it("lists the chosen statuses, each removable, and clears them all", async () => {
+    backend({ list: () => ({ total: 1, items: [app()] }) });
+    renderPage("/applications?status=Offer&status=Applied");
+    await screen.findByRole("table");
+    const active = screen.getByRole("list", { name: "Active status filters" });
+    expect(within(active).getAllByRole("listitem")).toHaveLength(2);
+    await userEvent.click(within(active).getByRole("button", { name: "Remove the Offer filter" }));
+    await waitFor(() => expect(lastQuery().getAll("status")).toEqual(["Applied"]));
+    await userEvent.click(statusMenu());
+    await userEvent.click(screen.getByRole("button", { name: "Clear statuses" }));
+    await waitFor(() => expect(lastQuery().getAll("status")).toEqual([]));
   });
 
   it("keeps the rows on screen while a new filter loads", async () => {
@@ -260,7 +294,8 @@ describe("filters", () => {
         url.includes("status=Offer") ? new Promise(() => {}) : (real as typeof fetch)(url, init),
       ),
     );
-    await userEvent.click(screen.getByRole("button", { name: "Offer" }));
+    await userEvent.click(statusMenu());
+    await userEvent.click(screen.getByRole("checkbox", { name: "Offer" }));
     await waitFor(() => expect(screen.getByTestId("where").textContent).toContain("status=Offer"));
     expect(screen.getByRole("table")).toBeInTheDocument();
     expect(screen.queryByText("Loading applications")).toBeNull();

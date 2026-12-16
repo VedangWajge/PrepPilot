@@ -12,7 +12,7 @@ export function ReviewSection({ detail }: { detail: ApplicationDetail }) {
   const { run, busy, error, notice } = useAction(detail.id);
   if (!detail.needs_review && !notice) return null;
   return (
-    <section aria-labelledby={headingId} className={styles.section}>
+    <section aria-labelledby={headingId} className={`${styles.section} ${styles.callout}`}>
       <h3 id={headingId}>Review</h3>
       {detail.needs_review && (
         <>
