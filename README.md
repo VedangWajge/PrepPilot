@@ -159,7 +159,8 @@ PrepPilot/
 ├── job-tracker/
 │   ├── apps-script/Code.js     # live Google Apps Script: Gmail -> Sheet -> daily email
 │   ├── backend/                # local FastAPI backend (127.0.0.1 only); see its README
-│   └── frontend/               # React app the backend serves; see its README
+│   ├── frontend/               # React app the backend serves; see its README
+│   └── feasibility/            # throwaway kit for the scripts.run feasibility test (#36); see RUNBOOK.md
 ├── docs/
 │   ├── PLAN-prep-app-and-job-tracker.md   # earlier plan (INTENT.md supersedes it)
 │   └── requirements/final_talk.md         # requirements interview behind INTENT.md
