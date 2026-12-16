@@ -64,12 +64,27 @@ Only `openid`, the account email and `spreadsheets.readonly` are requested. The 
    The ID is stored in the local database, never in git.
 3. `POST /api/sync/sheet` runs a sync now. While the app is open it also syncs every 10 minutes.
 
-The sync only reads the Sheet. It is safe to run any number of times: a second run changes
-nothing. Rows are matched by their App ID (column R). A row taken out of the Sheet is marked
-as removed, not deleted, and comes back if you restore it. Rows with no App ID, copied App IDs
-and unreadable dates are listed in the run's `conflicts` and never guessed at. If the headers
-have moved, the sync stops and names the column. Old status names are shown as the new names;
-nothing is written back to the Sheet.
+The sync only reads the Sheet, and it is an **intake** (decision C10): the app's database is the
+source of truth, and the Sheet only brings in what the Apps Script found in Gmail. It is safe to
+run any number of times: a second run changes nothing.
+
+- Rows are matched by their App ID (column R). For each one the app keeps a **baseline**, the
+  row as last seen, and acts only on what changed since.
+- A **new row** becomes an application, unless it matches one you created in the app (the same
+  duplicate rule as the script). Then the row is **linked** to it; a possible match is linked
+  and flagged for review.
+- A **changed field** is applied if the app still holds the old value. If you changed that
+  field in the app, the Sheet's value becomes a **suggestion** instead. A status is never
+  changed automatically when the app's status is On Hold, Technical Interview, HR Interview,
+  Offer, Accepted or Withdrawn, or when it isn't one of the 14 statuses.
+- A new `Needs review: …` note, or Review (S) being set, flags the application. Only the app
+  clears the flag; clearing S in the Sheet does nothing.
+- A row taken out of the Sheet is **kept and shown** in the app, marked as removed.
+- Rows with no App ID, copied App IDs and unreadable dates are listed in the run's `conflicts`
+  and never guessed at. If the headers have moved, the sync stops and names the column.
+
+The first sync after this change takes each application's current values as its baseline, so
+nothing already imported changes.
 
 ## Reading applications
 - `GET /api/applications` lists them for the table and Kanban. Query: `status` (repeat it for
@@ -78,9 +93,10 @@ nothing is written back to the Sheet.
   `limit` (default 500, at most 1000) and `offset`. The reply is `{total, items}`.
 - `GET /api/applications/{id}` returns the full record for the side panel and full page: the
   long notes, the job description, linked contacts (without phone numbers), communications and
-  the activity timeline, newest first.
+  the activity timeline, newest first, and the Sheet changes waiting as `suggestions`.
 
-Both are read-only. Rows that have left the Sheet are hidden.
+Both are read-only. Each application carries `pending_suggestions` (how many Sheet changes wait
+for you) and `removed_from_sheet_at` (set when its Sheet row was removed; it is still listed).
 
 ## Backups
 The database is the only record of your edits (decision C10), so the backend backs it up every

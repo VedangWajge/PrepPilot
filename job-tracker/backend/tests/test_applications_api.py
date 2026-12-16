@@ -9,6 +9,7 @@ from app.models import (
     ApplicationContact,
     Communication,
     Contact,
+    IntakeSuggestion,
     User,
 )
 
@@ -137,11 +138,30 @@ def test_paging_reports_the_total_of_all_matches(client, add):
     assert page.json()["total"] == 5 and names(page) == ["Co2", "Co3"]
 
 
-def test_rows_that_left_the_sheet_are_hidden(client, add):
+def test_rows_that_left_the_sheet_are_kept_and_marked(client, add):
+    # C10 (spec 14.4): the app is the source of truth, so a removed Sheet row stays visible.
     add("a", "Here")
     add("b", "Gone", deleted_in_sheet_at=NOW)
-    assert names(client.get("/api/applications")) == ["Here"]
-    assert client.get("/api/applications/b").status_code == 404
+    items = {i["id"]: i for i in client.get("/api/applications").json()["items"]}
+    assert set(items) == {"a", "b"}
+    assert items["a"]["removed_from_sheet_at"] is None
+    assert items["b"]["removed_from_sheet_at"] is not None
+    assert client.get("/api/applications/b").json()["removed_from_sheet_at"] is not None
+
+
+def test_pending_suggestions_are_counted_and_listed(client, add, session_factory, owner):
+    add("a", "Acme")
+    add("b", "Globex")
+    with session_factory() as s, s.begin():
+        for field, state in (("status", "pending"), ("location", "pending"),
+                             ("salary", "dismissed")):
+            s.add(IntakeSuggestion(owner_id=owner, application_id="a", sheet_app_id="a",
+                                   field=field, app_value="x", sheet_value="y", state=state))
+    items = {i["id"]: i for i in client.get("/api/applications").json()["items"]}
+    assert (items["a"]["pending_suggestions"], items["b"]["pending_suggestions"]) == (2, 0)
+    detail = client.get("/api/applications/a").json()
+    assert detail["pending_suggestions"] == 2
+    assert sorted(x["field"] for x in detail["suggestions"]) == ["location", "status"]
 
 
 def test_the_detail_of_an_unknown_application_is_a_404_problem(client):

@@ -153,6 +153,12 @@ class DraftState(enum.StrEnum):
     DISCARDED = "discarded"
 
 
+class SuggestionState(enum.StrEnum):
+    PENDING = "pending"
+    ACCEPTED = "accepted"
+    DISMISSED = "dismissed"
+
+
 class Actor(enum.StrEnum):
     ME = "me"
     APPS_SCRIPT = "apps_script"
@@ -386,6 +392,39 @@ class Setting(Owned, Base):
 
     key: Mapped[str] = mapped_column(String(100))
     value: Mapped[Any] = mapped_column(JSON, nullable=True)
+
+
+class SheetBaseline(Owned, Base):
+    """Decision C10 (spec 14.4): one Sheet row's values as the sync last saw them, so the next
+    sync can tell what the script changed. `application_id` is the application the row feeds:
+    usually the one with the same App ID, or an existing one the row was linked to as a duplicate.
+    """
+
+    __tablename__ = "sheet_baseline"
+    __table_args__ = (UniqueConstraint("sheet_app_id", name="uq_sheet_baseline_sheet_app_id"),)
+
+    sheet_app_id: Mapped[str] = mapped_column(String(100))  # Sheet column R
+    application_id: Mapped[str] = mapped_column(ForeignKey("application.id"), index=True)
+    row_number: Mapped[int | None] = mapped_column(Integer)
+    sheet_values: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
+    removed_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+
+
+class IntakeSuggestion(Owned, Base):
+    """C10: a change the script made in the Sheet that wasn't applied, because the owner had
+    changed that field in the app, or because the status is locked or unknown. The owner accepts
+    or dismisses it. Values are stored as text (dates as YYYY-MM-DD)."""
+
+    __tablename__ = "intake_suggestion"
+    __table_args__ = (CheckConstraint(one_of("state", SuggestionState), name="state"),)
+
+    application_id: Mapped[str] = mapped_column(ForeignKey("application.id"), index=True)
+    sheet_app_id: Mapped[str] = mapped_column(String(100))
+    field: Mapped[str] = mapped_column(String(40))
+    app_value: Mapped[str | None] = mapped_column(Text)
+    sheet_value: Mapped[str | None] = mapped_column(Text)
+    state: Mapped[str] = mapped_column(String(20), default=SuggestionState.PENDING.value)
+    resolved_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
 
 
 class SyncRun(Owned, Base):

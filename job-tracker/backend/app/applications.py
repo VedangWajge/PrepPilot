@@ -1,7 +1,8 @@
 """Read-only application endpoints for the dashboard (spec Â§9: FR-10, FR-11, FR-12, FR-13).
 
-Nothing here writes. Edits, status changes and clearing Needs Review go through the Apps Script
-(`api*` functions, #36), so they wait for R1.
+Nothing here writes. Under decision C10 (spec 14.4) edits are saved in SQLite by the write API,
+which comes in its own change. Applications whose Sheet row was removed are kept and shown, with
+`removed_from_sheet_at` set.
 """
 
 from __future__ import annotations
@@ -15,7 +16,15 @@ from pydantic import BaseModel
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
-from app.models import Activity, Application, ApplicationContact, Communication, Contact
+from app.models import (
+    Activity,
+    Application,
+    ApplicationContact,
+    Communication,
+    Contact,
+    IntakeSuggestion,
+    SuggestionState,
+)
 from app.problems import problem
 
 SORT_FIELDS = {
@@ -53,6 +62,26 @@ class ApplicationSummary(BaseModel):
     needs_review: bool
     review_reason: str | None
     updated_at: datetime
+    removed_from_sheet_at: datetime | None = None  # the Sheet row was removed; the app keeps it
+    pending_suggestions: int = 0  # Sheet changes waiting for the owner (C10)
+
+
+def _pending_counts(session: Session, ids: list[str]) -> dict[str, int]:
+    if not ids:
+        return {}
+    rows = session.execute(
+        select(IntakeSuggestion.application_id, func.count())
+        .where(IntakeSuggestion.application_id.in_(ids),
+               IntakeSuggestion.state == SuggestionState.PENDING)
+        .group_by(IntakeSuggestion.application_id)
+    ).all()
+    return dict(rows)  # type: ignore[arg-type]
+
+
+def _summary(app: Application, pending: int) -> ApplicationSummary:
+    found = ApplicationSummary.model_validate(app, from_attributes=True)
+    return found.model_copy(update={"removed_from_sheet_at": app.deleted_in_sheet_at,
+                                    "pending_suggestions": pending})
 
 
 class ApplicationList(BaseModel):
@@ -83,8 +112,7 @@ def list_applications(
     limit: int,
     offset: int,
 ) -> ApplicationList:
-    # A row that has left the Sheet is not shown (sync marks it; the row is kept, not deleted).
-    where = [Application.deleted_in_sheet_at.is_(None)]
+    where = []
     if statuses:
         where.append(Application.status.in_(statuses))
     if needs_review is not None:
@@ -99,14 +127,21 @@ def list_applications(
     rows = session.scalars(
         select(Application).where(*where).order_by(*_order_by(sort)).limit(limit).offset(offset)
     ).all()
-    items = [ApplicationSummary.model_validate(r, from_attributes=True) for r in rows]
+    pending = _pending_counts(session, [r.id for r in rows])
+    items = [_summary(r, pending.get(r.id, 0)) for r in rows]
     return ApplicationList(total=total, items=items)
 
 
 def application_detail(session: Session, app_id: str) -> dict[str, Any] | None:
     app = session.get(Application, app_id)
-    if app is None or app.deleted_in_sheet_at is not None:
+    if app is None:
         return None
+    suggestions = session.scalars(
+        select(IntakeSuggestion)
+        .where(IntakeSuggestion.application_id == app_id,
+               IntakeSuggestion.state == SuggestionState.PENDING)
+        .order_by(IntakeSuggestion.created_at, IntakeSuggestion.id)
+    ).all()
     contacts = session.execute(
         select(ApplicationContact, Contact)
         .join(Contact, Contact.id == ApplicationContact.contact_id)
@@ -122,7 +157,7 @@ def application_detail(session: Session, app_id: str) -> dict[str, Any] | None:
         .order_by(Activity.occurred_at.desc(), Activity.id)
     ).all()
     return {
-        **ApplicationSummary.model_validate(app, from_attributes=True).model_dump(mode="json"),
+        **_summary(app, len(suggestions)).model_dump(mode="json"),
         "legacy_contact": app.legacy_contact,
         "sheet_notes": app.sheet_notes,  # column P, shown read-only (C4)
         "notes_long": app.notes_long,
@@ -145,6 +180,11 @@ def application_detail(session: Session, app_id: str) -> dict[str, Any] | None:
             {"id": m.id, "channel": m.channel, "direction": m.direction, "source": m.source,
              "occurred_at": _iso(m.occurred_at), "original_text": m.original_text}
             for m in communications
+        ],
+        "suggestions": [
+            {"id": x.id, "field": x.field, "app_value": x.app_value, "sheet_value": x.sheet_value,
+             "sheet_app_id": x.sheet_app_id, "created_at": _iso(x.created_at)}
+            for x in suggestions
         ],
         "activity": [
             {"id": a.id, "type": a.type, "actor": a.actor, "payload": a.payload,
