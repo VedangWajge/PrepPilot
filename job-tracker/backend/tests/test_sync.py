@@ -1,9 +1,9 @@
 from datetime import UTC, date, datetime, timedelta
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import delete, select
 
-from app.models import Activity, Application, SyncRun
+from app.models import Activity, Application, IntakeSuggestion, SheetBaseline, SyncRun
 from app.settings_store import SHEET_ID, get_setting, set_setting
 from app.sheet_parse import parse_sheet
 from app.sync import SyncBusy, SyncFailed, SyncNotReady, apply_rows
@@ -84,7 +84,8 @@ def test_an_unknown_status_is_stored_not_rejected(session):
     assert apps(session)["app-1"].status == "Maybe Later"
 
 
-def test_notes_and_review_are_copied_and_cleared(session):
+def test_notes_and_review_are_copied_and_only_the_app_clears_review(session):
+    # C10 (spec 14.4): the flag is cleared only in the app. Clearing S in the Sheet is ignored.
     note = "[auto 11-Dec-26] Needs review: job title missing"
     sync_once(session, row(1, notes=note, review="Needs Review"))
     a = apps(session)["app-1"]
@@ -92,8 +93,8 @@ def test_notes_and_review_are_copied_and_cleared(session):
         True, "job title missing", note, T0)
     sync_once(session, row(1, notes=note, review=""), now=T0 + timedelta(hours=1))
     a = apps(session)["app-1"]
-    assert (a.needs_review, a.review_reason, a.review_set_at) == (False, None, None)
-    assert "review_cleared" in kinds(session)
+    assert (a.needs_review, a.review_reason, a.review_set_at) == (True, "job title missing", T0)
+    assert "review_cleared" not in kinds(session)
 
 
 def test_flagging_an_existing_row_is_recorded(session):
@@ -299,3 +300,212 @@ def test_the_sheet_id_setting_round_trips(session_factory):
     with session_factory() as s:
         assert get_setting(s, SHEET_ID) == "b"
         assert get_setting(s, "missing", "dflt") == "dflt"
+
+
+# -- C10 intake (spec 14.4) -------------------------------------------------------------------
+
+LATER = T0 + timedelta(hours=1)
+
+
+def suggestions(session, state="pending"):
+    return session.scalars(select(IntakeSuggestion).where(IntakeSuggestion.state == state)).all()
+
+
+def edit(session, app_id="app-1", **fields):
+    """A change the owner made in the app."""
+    a = apps(session)[app_id]
+    for k, v in fields.items():
+        setattr(a, k, v)
+    session.commit()
+
+
+def test_a_sheet_change_the_app_has_not_touched_is_applied(session):
+    sync_once(session, row(1, status="Applied", location=""))
+    counts, _ = sync_once(session, row(1, status="Assessment", location="Pune"), now=LATER)
+    a = apps(session)["app-1"]
+    assert (a.status, a.location) == ("Assessment", "Pune")
+    assert (counts.updated, counts.suggested) == (1, 0)
+    assert a.sheet_synced_at == LATER
+    st = session.scalars(select(Activity).where(Activity.type == "status_changed")).one()
+    assert st.payload == {"from": "Applied", "to": "Assessment"}
+    assert "sheet_change_applied" in kinds(session)
+    assert suggestions(session) == []
+
+
+def test_a_sheet_change_to_a_field_the_owner_edited_becomes_a_suggestion(session):
+    sync_once(session, row(1, location="Pune"))
+    edit(session, location="Mumbai")
+    counts, _ = sync_once(session, row(1, location="Bengaluru"), now=LATER)
+    assert apps(session)["app-1"].location == "Mumbai"
+    [s] = suggestions(session)
+    assert (s.application_id, s.field, s.app_value, s.sheet_value) == (
+        "app-1", "location", "Mumbai", "Bengaluru")
+    assert (counts.suggested, counts.updated) == (1, 0)
+    # the Sheet changes again: the waiting suggestion is updated, not duplicated
+    sync_once(session, row(1, location="Remote"), now=LATER + timedelta(hours=1))
+    [s] = suggestions(session)
+    assert s.sheet_value == "Remote"
+
+
+def test_an_unchanged_sheet_field_never_overwrites_the_app(session):
+    sync_once(session, row(1, location="Pune"))
+    edit(session, location="Mumbai", status="Rejected")
+    counts, _ = sync_once(session, row(1, location="Pune"), now=LATER)
+    a = apps(session)["app-1"]
+    assert (a.location, a.status) == ("Mumbai", "Rejected")
+    assert (counts.updated, counts.suggested) == (0, 0)
+    assert suggestions(session) == []
+
+
+def test_a_sheet_change_the_app_already_has_does_nothing(session):
+    sync_once(session, row(1, location="Pune"))
+    edit(session, location="Mumbai")
+    counts, _ = sync_once(session, row(1, location="Mumbai"), now=LATER)
+    assert (counts.updated, counts.suggested) == (0, 0)
+    assert suggestions(session) == []
+
+
+@pytest.mark.parametrize("locked", ["On Hold", "Technical Interview", "HR Interview", "Offer",
+                                    "Accepted", "Withdrawn"])
+def test_a_locked_status_is_never_changed_by_the_sheet(session, locked):
+    sync_once(session, row(1, status=locked))
+    sync_once(session, row(1, status="Rejected"), now=LATER)
+    assert apps(session)["app-1"].status == locked
+    [s] = suggestions(session)
+    assert (s.field, s.app_value, s.sheet_value) == ("status", locked, "Rejected")
+
+
+def test_an_unknown_status_is_suggested_not_applied(session):
+    sync_once(session, row(1, status="Applied"))
+    sync_once(session, row(1, status="Maybe later"), now=LATER)
+    assert apps(session)["app-1"].status == "Applied"
+    [s] = suggestions(session)
+    assert s.sheet_value == "Maybe later"
+
+
+def test_a_date_change_is_applied_as_a_date(session):
+    sync_once(session, row(1, applied=D))
+    sync_once(session, row(1, applied=D, next=D + timedelta(days=7)), now=LATER)
+    assert apps(session)["app-1"].next_followup_on == D + timedelta(days=7)
+
+
+def test_a_new_needs_review_note_flags_the_app_with_its_reason(session):
+    first = "[auto 10-Dec-26] Needs review: job title missing"
+    sync_once(session, row(1, notes=first))
+    edit(session, needs_review=False, review_reason=None, review_set_at=None)
+    # an unrelated note doesn't flag it
+    second = first + "; [auto 11-Dec-26] Status changed by email"
+    sync_once(session, row(1, notes=second), now=LATER)
+    a = apps(session)["app-1"]
+    assert (a.needs_review, a.sheet_notes) == (False, second)
+    third = second + "; [auto 12-Dec-26] Needs review: Possible duplicate"
+    sync_once(session, row(1, notes=third), now=LATER + timedelta(hours=1))
+    a = apps(session)["app-1"]
+    assert (a.needs_review, a.review_reason) == (True, "Possible duplicate")
+    assert a.review_set_at == LATER + timedelta(hours=1)
+
+
+def test_review_set_in_the_sheet_flags_an_app_the_owner_cleared(session):
+    sync_once(session, row(1))
+    sync_once(session, row(1, review="Needs Review"), now=LATER)
+    a = apps(session)["app-1"]
+    assert (a.needs_review, a.review_reason) == (True, "Flagged in the Sheet")
+    edit(session, needs_review=False, review_reason=None, review_set_at=None)
+    # S still says Needs Review, but it didn't change: the owner's clear stands
+    sync_once(session, row(1, review="Needs Review"), now=LATER + timedelta(hours=1))
+    assert apps(session)["app-1"].needs_review is False
+
+
+def test_a_sheet_row_for_an_app_made_in_the_app_is_linked_not_created(session):
+    sync_once(session, row(1, "Globex"))
+    session.add(Application(id="local-1", owner_id=apps(session)["app-1"].owner_id,
+                            company="Acme Corp", role="Backend Engineer", status="Applied",
+                            job_link="https://jobs.example/42"))
+    session.commit()
+    counts, _ = sync_once(session, row(1, "Globex"),
+                          row(2, "Acme", link="https://jobs.example/42/", status="Applied"),
+                          now=LATER)
+    assert (counts.created, counts.linked) == (0, 1)
+    assert set(apps(session)) == {"app-1", "local-1"}
+    base = session.scalars(select(SheetBaseline).where(SheetBaseline.sheet_app_id == "app-2")).one()
+    assert base.application_id == "local-1"
+    assert "sheet_row_linked" in kinds(session)
+    # the linked row's later changes reach the app
+    sync_once(session, row(1, "Globex"),
+              row(2, "Acme", link="https://jobs.example/42/", status="Shortlisted"),
+              now=LATER + timedelta(hours=1))
+    assert apps(session)["local-1"].status == "Shortlisted"
+
+
+def test_a_linked_row_with_a_different_status_suggests_it(session):
+    sync_once(session, row(1, "Globex"))
+    session.add(Application(id="local-1", owner_id=apps(session)["app-1"].owner_id,
+                            company="Acme Corp", role="Backend Engineer", status="Applied",
+                            job_link="https://jobs.example/42"))
+    session.commit()
+    sync_once(session, row(1, "Globex"),
+              row(2, "Acme", link="https://jobs.example/42", status="Assessment", location="Pune"),
+              now=LATER)
+    a = apps(session)["local-1"]
+    # an empty app field takes the Sheet's value; a different status waits for the owner
+    assert (a.status, a.location, a.company) == ("Applied", "Pune", "Acme Corp")
+    [s] = suggestions(session)
+    assert (s.field, s.app_value, s.sheet_value) == ("status", "Applied", "Assessment")
+
+
+def test_a_possible_duplicate_is_linked_and_flagged(session):
+    sync_once(session, row(1, "Globex"))
+    session.add(Application(id="local-1", owner_id=apps(session)["app-1"].owner_id,
+                            company="Acme Corp", role="Backend Engineer", status="Applied",
+                            applied_on=D))
+    session.commit()
+    counts, _ = sync_once(session, row(1, "Globex"),
+                          row(2, "Acme Corp", role="", applied=D), now=LATER)
+    assert (counts.created, counts.linked) == (0, 1)
+    a = apps(session)["local-1"]
+    assert a.needs_review is True
+    assert a.review_reason.startswith("Possible duplicate: Sheet row 3")
+
+
+def test_rows_imported_before_c10_get_a_baseline_from_the_app(session):
+    sync_once(session, row(1, location="Pune"))
+    session.execute(delete(SheetBaseline))  # as if imported by the older sync
+    session.commit()
+    edit(session, location="Mumbai")
+    sync_once(session, row(1, location="Bengaluru"), now=LATER)
+    # the app's value is the baseline, so the Sheet change counts as a change and is applied
+    assert apps(session)["app-1"].location == "Bengaluru"
+    assert session.scalars(select(SheetBaseline)).one().sheet_values["location"] == "Bengaluru"
+
+
+def test_a_removed_row_is_kept_and_its_baseline_marked(session):
+    sync_once(session, row(1), row(2, "Globex"))
+    sync_once(session, row(2, "Globex"), now=LATER)
+    assert "app-1" in apps(session)
+    base = session.scalars(select(SheetBaseline).where(SheetBaseline.sheet_app_id == "app-1")).one()
+    assert base.removed_at == LATER
+    sync_once(session, row(1), row(2, "Globex"), now=LATER + timedelta(hours=1))
+    assert base.removed_at is None
+
+
+def test_the_intake_is_idempotent_with_suggestions_and_links(session):
+    sync_once(session, row(1, location="Pune"))
+    edit(session, location="Mumbai")
+    rows = (row(1, location="Bengaluru", notes="Needs review: x", review="Needs Review"),)
+    sync_once(session, *rows, now=LATER)
+    before, acts = snapshot(session), kinds(session)
+    pending = [(s.field, s.sheet_value) for s in suggestions(session)]
+    counts, _ = sync_once(session, *rows, now=LATER + timedelta(hours=1))
+    assert (counts.created, counts.updated, counts.suggested, counts.linked) == (0, 0, 0, 0)
+    assert snapshot(session) == before
+    assert kinds(session) == acts
+    assert [(s.field, s.sheet_value) for s in suggestions(session)] == pending
+
+
+def test_a_later_sheet_row_like_an_earlier_one_is_created_not_linked(session):
+    # The script already ran its duplicate rule before adding the row, so the app keeps both.
+    sync_once(session, row(1, link="https://jobs.example/42"))
+    counts, _ = sync_once(session, row(1, link="https://jobs.example/42"),
+                          row(2, link="https://jobs.example/42"), now=LATER)
+    assert (counts.created, counts.linked) == (1, 0)
+    assert set(apps(session)) == {"app-1", "app-2"}

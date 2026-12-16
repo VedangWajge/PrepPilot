@@ -1,7 +1,14 @@
-"""Sheet -> SQLite sync (spec D5, D6, 6.1, 6.2, R8).
+"""Sheet -> SQLite intake (decision C10, spec 14.4; D6, R8).
 
-Pull-based and idempotent: running it twice changes nothing, not even `updated_at`. The Sheet
-is the source of truth for the cached fields; the app never writes them back from here.
+The app's database is the source of truth. The Sheet is read only as an intake of what the Apps
+Script found in Gmail, and nothing is ever written back to it. For each Sheet row the sync keeps
+a baseline (the row as last seen) and acts only on what changed since then:
+- a new App ID becomes an application, unless the duplicate rule links it to an existing one;
+- a changed field is applied if the app still holds the old value, and otherwise becomes a
+  suggestion for the owner (a locked or unknown status is never applied automatically);
+- new "Needs review" notes, or Review being set, flag the application; only the app clears it;
+- a row removed from the Sheet is kept in the app and marked.
+Pull-based and idempotent: running it twice changes nothing.
 """
 
 from __future__ import annotations
@@ -11,7 +18,7 @@ import threading
 from collections import defaultdict
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any
 
 from sqlalchemy import delete, select
@@ -20,19 +27,36 @@ from sqlalchemy.orm import Session, sessionmaker
 from app.db import get_or_create_owner
 from app.duplicates import Listing, duplicate_check, norm, norm_url
 from app.google.sheets_reader import NotConnected, SheetsReader
-from app.models import Activity, Actor, Application, SyncRun, utcnow
+from app.models import (
+    Activity,
+    Actor,
+    Application,
+    IntakeSuggestion,
+    SheetBaseline,
+    SuggestionState,
+    SyncRun,
+    utcnow,
+)
 from app.settings_store import SHEET_ID, get_setting
-from app.sheet_parse import HeaderMismatch, ParsedSheet, SheetRow, parse_sheet
+from app.sheet_parse import (
+    HeaderMismatch,
+    ParsedSheet,
+    SheetRow,
+    parse_sheet,
+    review_reason_from_notes,
+    review_reasons,
+)
+from app.statuses import LOCKED, STATUSES
 
 log = logging.getLogger(__name__)
 
 KEEP_RUNS = 200
-# SheetRow field -> Application column, for every cached Sheet field.
-FIELDS = (
+# The Sheet fields (B to O) that are merged three ways. P (notes) and S (review) have own rules.
+MERGE_FIELDS = (
     "company", "role", "location", "work_mode", "source", "job_link", "applied_on", "status",
     "resume_label", "legacy_contact", "last_communication_on", "next_followup_on", "salary",
-    "sheet_notes", "needs_review", "review_reason",
 )
+DATE_FIELDS = frozenset({"applied_on", "last_communication_on", "next_followup_on"})
 
 
 class SyncNotReady(Exception):
@@ -53,94 +77,259 @@ class Counts:
     created: int = 0
     updated: int = 0
     removed: int = 0
+    suggested: int = 0
+    linked: int = 0
 
 
-def _add_activity(session: Session, owner_id: str, app_id: str, kind: str, now: datetime,
-                  payload: dict[str, Any] | None = None) -> None:
-    session.add(Activity(owner_id=owner_id, application_id=app_id, type=kind, actor=Actor.SYNC,
-                         payload=payload or {}, occurred_at=now))
+def to_text(value: Any) -> Any:
+    """How a field value is kept in a baseline or a suggestion: dates as YYYY-MM-DD."""
+    return value.isoformat() if isinstance(value, date) else value
+
+
+def from_text(field: str, value: Any) -> Any:
+    if field in DATE_FIELDS and isinstance(value, str):
+        return date.fromisoformat(value)
+    return value
+
+
+def sheet_values(row: SheetRow) -> dict[str, Any]:
+    values = {f: to_text(getattr(row, f)) for f in MERGE_FIELDS}
+    values.update(notes=row.sheet_notes, review=row.needs_review)
+    return values
+
+
+def app_values(app: Application) -> dict[str, Any]:
+    values = {f: to_text(getattr(app, f)) for f in MERGE_FIELDS}
+    values.update(notes=app.sheet_notes, review=app.needs_review)
+    return values
+
+
+class _Intake:
+    """One sync's work on one session. The caller commits."""
+
+    def __init__(self, session: Session, now: datetime) -> None:
+        self.session = session
+        self.now = now
+        self.owner_id = get_or_create_owner(session).id
+        self.apps = {a.id: a for a in session.scalars(select(Application))}
+        self.baselines = {b.sheet_app_id: b for b in session.scalars(select(SheetBaseline))}
+        self.pending = {
+            (s.application_id, s.field): s
+            for s in session.scalars(select(IntakeSuggestion)
+                                     .where(IntakeSuggestion.state == SuggestionState.PENDING))
+        }
+        self.counts = Counts()
+        self.changed: set[str] = set()  # application ids changed in this sync
+        if not self.baselines:
+            self.bootstrap()
+        # A new Sheet row is checked against the applications made in the app, which the script
+        # can't see. Rows the script added were already checked by its own duplicate rule, so two
+        # Sheet rows are never merged here; they are only listed (duplicate_rows).
+        linked = {b.application_id for b in self.baselines.values()}
+        self.pool = [self._listing(a) for a in self.apps.values() if a.id not in linked]
+
+    def bootstrap(self) -> None:
+        """The first sync under C10. Every application imported before it gets a baseline equal
+        to its current values: until then the sync copied the Sheet into the app, so the two
+        agreed at the last sync. Applications created in the app (never synced) get none."""
+        for app in self.apps.values():
+            if app.sheet_synced_at is None:
+                continue
+            base = SheetBaseline(owner_id=self.owner_id, sheet_app_id=app.id,
+                                 application_id=app.id, row_number=app.sheet_row_hint,
+                                 sheet_values=app_values(app), removed_at=app.deleted_in_sheet_at)
+            self.session.add(base)
+            self.baselines[app.id] = base
+
+    @staticmethod
+    def _listing(app: Application) -> Listing:
+        return Listing(app.company, app.role, app.job_link, app.applied_on, key=app.id)
+
+    def activity(self, app_id: str, kind: str, payload: dict[str, Any] | None = None) -> None:
+        self.session.add(Activity(owner_id=self.owner_id, application_id=app_id, type=kind,
+                                  actor=Actor.SYNC, payload=payload or {}, occurred_at=self.now))
+
+    def baseline(self, row: SheetRow, app_id: str, values: dict[str, Any]) -> SheetBaseline:
+        base = SheetBaseline(owner_id=self.owner_id, sheet_app_id=row.app_id,
+                             application_id=app_id, row_number=row.row_number,
+                             sheet_values=values)
+        self.session.add(base)
+        self.baselines[row.app_id] = base
+        return base
+
+    # -- rows the sync has not seen before ---------------------------------------------------
+
+    def new_row(self, row: SheetRow) -> None:
+        candidate = Listing(row.company, row.role, row.job_link, row.applied_on, key=None)
+        result = duplicate_check(self.pool, candidate)
+        if result.kind == "new" or result.match is None:
+            self.create(row)
+            return
+        target = self.apps[result.match.key]  # type: ignore[index]
+        self.pool = [p for p in self.pool if p.key != target.id]
+        values = sheet_values(row)
+        self.baseline(row, target.id, values)
+        self.activity(target.id, "sheet_row_linked",
+                      {"sheet_app_id": row.app_id, "row": row.row_number, "kind": result.kind})
+        # With no baseline to compare, an empty app field takes the Sheet's value and a different
+        # status waits for the owner. Other differences (spelling, say) are left as the owner has
+        # them; the row's later changes are merged three ways from here.
+        for field in MERGE_FIELDS:
+            ours, theirs = to_text(getattr(target, field)), values[field]
+            if theirs in (None, "") or ours == theirs:
+                continue
+            if field == "status":
+                self.suggest(target, row.app_id, field, ours, theirs)
+            elif ours in (None, ""):
+                self.apply(target, field, ours, theirs)
+        if result.kind == "possible":
+            what = f"{row.company}, {row.role or 'no job title'}"
+            self.flag(target, f"Possible duplicate: Sheet row {row.row_number} ({what})")
+        self.counts.linked += 1
+
+    def create(self, row: SheetRow) -> None:
+        fields = {f: getattr(row, f) for f in MERGE_FIELDS}
+        app = Application(id=row.app_id, owner_id=self.owner_id, sheet_row_hint=row.row_number,
+                          sheet_synced_at=self.now, sheet_notes=row.sheet_notes, **fields)
+        if row.needs_review:
+            app.needs_review = True
+            app.review_reason = row.review_reason
+            app.review_set_at = self.now
+        self.session.add(app)
+        self.session.flush()
+        self.apps[app.id] = app
+        self.baseline(row, app.id, sheet_values(row))
+        self.activity(app.id, "imported_from_sheet", {"row": row.row_number})
+        self.counts.created += 1
+
+    # -- rows seen before: the three-way intake ----------------------------------------------
+
+    def merge(self, row: SheetRow, base: SheetBaseline) -> None:
+        app = self.apps[base.application_id]
+        old, new = base.sheet_values or {}, sheet_values(row)
+        for field in MERGE_FIELDS:
+            if old.get(field) == new[field]:
+                continue  # the Sheet didn't change this field
+            ours = to_text(getattr(app, field))
+            if ours == new[field]:
+                continue  # the app already has it
+            unsafe_status = field == "status" and (ours in LOCKED or new[field] not in STATUSES)
+            if ours == old.get(field) and not unsafe_status:
+                self.apply(app, field, ours, new[field])
+            else:
+                self.suggest(app, row.app_id, field, ours, new[field])
+        self.notes_and_review(app, old, new)
+        if row.app_id == app.id and app.sheet_row_hint != row.row_number:
+            app.sheet_row_hint = row.row_number
+            self.changed.add(app.id)
+        if base.sheet_values != new or base.row_number != row.row_number:
+            base.sheet_values, base.row_number = new, row.row_number
+        if base.removed_at is not None:
+            base.removed_at = None
+            if app.deleted_in_sheet_at is not None:
+                app.deleted_in_sheet_at = None
+                self.activity(app.id, "returned_to_sheet")
+                self.changed.add(app.id)
+
+    def apply(self, app: Application, field: str, ours: Any, theirs: Any) -> None:
+        setattr(app, field, from_text(field, theirs))
+        if field == "status":
+            self.activity(app.id, "status_changed", {"from": ours, "to": theirs})
+        else:
+            self.activity(app.id, "sheet_change_applied",
+                          {"field": field, "from": ours, "to": theirs})
+        self.changed.add(app.id)
+
+    def suggest(self, app: Application, sheet_app_id: str, field: str, ours: Any,
+                theirs: Any) -> None:
+        pending = self.pending.get((app.id, field))
+        if pending is not None:  # a newer Sheet value replaces the one still waiting
+            pending.sheet_value, pending.app_value = _str(theirs), _str(ours)
+        else:
+            pending = IntakeSuggestion(owner_id=self.owner_id, application_id=app.id,
+                                       sheet_app_id=sheet_app_id, field=field,
+                                       app_value=_str(ours), sheet_value=_str(theirs))
+            self.session.add(pending)
+            self.pending[(app.id, field)] = pending
+        self.activity(app.id, "sheet_change_suggested",
+                      {"field": field, "app_value": ours, "sheet_value": theirs})
+        self.counts.suggested += 1
+
+    def notes_and_review(self, app: Application, old: dict[str, Any], new: dict[str, Any]) -> None:
+        reason = None
+        if new["notes"] != old.get("notes"):
+            app.sheet_notes = new["notes"]  # column P, shown read-only (C4)
+            self.changed.add(app.id)
+            before, after = review_reasons(old.get("notes")), review_reasons(new["notes"])
+            added = after[len(before):] if after[:len(before)] == before else \
+                [r for r in after if r not in before]
+            reason = added[-1] if added else None
+        if new["review"] and not old.get("review"):
+            reason = reason or review_reason_from_notes(new["notes"]) or "Flagged in the Sheet"
+        if reason:
+            self.flag(app, reason)
+
+    def flag(self, app: Application, reason: str) -> None:
+        if not app.needs_review:
+            app.needs_review, app.review_set_at = True, self.now
+        app.review_reason = reason
+        self.activity(app.id, "review_flagged", {"reason": reason})
+        self.changed.add(app.id)
+
+    # -- rows that left the Sheet ------------------------------------------------------------
+
+    def removed(self, seen: set[str]) -> None:
+        # An application has at most one Sheet row: only applications with no row are linked.
+        for key, base in self.baselines.items():
+            if key in seen or base.removed_at is not None:
+                continue
+            base.removed_at = self.now
+            app = self.apps.get(base.application_id)
+            # The application stays and is shown (C10); it is only marked.
+            if app is not None and app.deleted_in_sheet_at is None:
+                app.deleted_in_sheet_at = self.now
+                self.activity(app.id, "removed_from_sheet")
+                self.counts.removed += 1
+
+
+def _str(value: Any) -> str | None:
+    return None if value is None else str(value)
 
 
 def apply_rows(session: Session, parsed: ParsedSheet, now: datetime) -> tuple[Counts, list]:
-    """Brings the application table in line with the Sheet. The caller commits."""
-    owner = get_or_create_owner(session)
-    existing = {a.id: a for a in session.scalars(select(Application))}
-    counts, conflicts = Counts(), []
+    """Takes in what the script changed in the Sheet since the last sync. The caller commits."""
+    intake = _Intake(session, now)
+    conflicts: list[dict[str, Any]] = []
     seen: set[str] = set()
 
     for number in parsed.without_app_id:
         conflicts.append({"type": "missing_app_id", "row": number})
     conflicts.extend(parsed.warnings)
 
-    if not parsed.rows and any(a.deleted_in_sheet_at is None for a in existing.values()):
+    if not parsed.rows and any(b.removed_at is None for b in intake.baselines.values()):
         # An empty read is far more likely a hiccup than the owner deleting every row.
         raise SyncFailed("The Sheet returned no application rows, so nothing was changed.")
 
     for row in parsed.rows:
-        counts.rows_seen += 1
+        intake.counts.rows_seen += 1
         if row.app_id in seen:
             conflicts.append({"type": "duplicate_app_id", "row": row.row_number,
                               "app_id": row.app_id})
             continue
         seen.add(row.app_id)
-        app = existing.get(row.app_id)
-        if app is None:
-            _create(session, owner.id, row, now)
-            counts.created += 1
-        elif _update(session, owner.id, app, row, now):
-            counts.updated += 1
+        base = intake.baselines.get(row.app_id)
+        if base is None:
+            intake.new_row(row)
+        else:
+            intake.merge(row, base)
 
-    for app_id, app in existing.items():
-        if app_id not in seen and app.deleted_in_sheet_at is None:
-            app.deleted_in_sheet_at = now
-            _add_activity(session, owner.id, app_id, "removed_from_sheet", now)
-            counts.removed += 1
+    intake.removed(seen)
+    for app_id in intake.changed:
+        intake.apps[app_id].sheet_synced_at = now
+    intake.counts.updated = len(intake.changed)
 
     conflicts.extend(_duplicate_rows(parsed.rows))
-    return counts, conflicts
-
-
-def _create(session: Session, owner_id: str, row: SheetRow, now: datetime) -> None:
-    app = Application(id=row.app_id, owner_id=owner_id, sheet_row_hint=row.row_number,
-                      sheet_synced_at=now, **{f: getattr(row, f) for f in FIELDS})
-    if row.needs_review:
-        app.review_set_at = now
-    session.add(app)
-    session.flush()
-    _add_activity(session, owner_id, row.app_id, "imported_from_sheet", now,
-                  {"row": row.row_number})
-
-
-def _update(session: Session, owner_id: str, app: Application, row: SheetRow,
-            now: datetime) -> bool:
-    changed = False
-    old_status, old_review = app.status, app.needs_review
-    for name in FIELDS:
-        new = getattr(row, name)
-        if getattr(app, name) != new:
-            setattr(app, name, new)
-            changed = True
-    if app.sheet_row_hint != row.row_number:
-        app.sheet_row_hint = row.row_number
-        changed = True
-    if app.deleted_in_sheet_at is not None:
-        app.deleted_in_sheet_at = None
-        _add_activity(session, owner_id, app.id, "returned_to_sheet", now)
-        changed = True
-    if not changed:
-        return False
-    app.sheet_synced_at = now
-    if app.status != old_status:
-        _add_activity(session, owner_id, app.id, "status_changed", now,
-                      {"from": old_status, "to": app.status})
-    if app.needs_review and not old_review:
-        app.review_set_at = now
-        _add_activity(session, owner_id, app.id, "review_flagged", now,
-                      {"reason": app.review_reason})
-    elif old_review and not app.needs_review:
-        app.review_set_at = None
-        _add_activity(session, owner_id, app.id, "review_cleared", now)
-    return True
+    return intake.counts, conflicts
 
 
 def _duplicate_rows(rows: list[SheetRow]) -> list[dict[str, Any]]:

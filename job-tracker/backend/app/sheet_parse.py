@@ -74,12 +74,17 @@ def check_headers(header: list[Any]) -> None:
             )
 
 
+def review_reasons(notes: str | None) -> list[str]:
+    """Every 'Needs review: <reason>' note the script appended, oldest first."""
+    if not notes:
+        return []
+    return [r.strip() for r in _REVIEW_NOTE.findall(notes) if r.strip()]
+
+
 def review_reason_from_notes(notes: str | None) -> str | None:
     """The latest 'Needs review: <reason>' note the script appended, if any."""
-    if not notes:
-        return None
-    found = _REVIEW_NOTE.findall(notes)
-    return found[-1].strip() or None if found else None
+    found = review_reasons(notes)
+    return found[-1] if found else None
 
 
 def _text(cell: Any) -> str | None:
