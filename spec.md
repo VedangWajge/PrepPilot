@@ -40,6 +40,8 @@ Requirements and design for building INTENT.md into the PrepPilot codebase.
 
 ## 1. Summary
 
+> **Decision C10 (2026-12-16), §14.4:** the Sheet is now **intake only**. SQLite is the source of truth for every application field and the Needs Review flag, the app never writes to the Sheet, and its Google token stays read-only. Where this spec says the app writes through the script, C10 replaces it.
+
 Phase 1 builds a **local, single-user web app**: a FastAPI backend, a React frontend and a SQLite database. It runs alongside the **existing Google Apps Script and Google Sheet**, which keep running every day at 7 AM IST whether or not the app is open.
 
 - **Who owns what data.** The Sheet stays the source of truth for the existing application fields (columns B–P). SQLite owns everything new: contacts, communications, follow-ups, drafts, resumes and the activity timeline.
@@ -168,10 +170,10 @@ flowchart LR
 | # | Decision | Satisfies | Label |
 |---|---|---|---|
 | D1 | The backend and frontend run **only on the owner's laptop** and listen on `127.0.0.1`. There is no hosting in Phase 1. | INTENT Q4, no-cost rule | [DECIDED Q4] |
-| D2 | **Single writer to the Sheet: the Apps Script.** The backend never calls the Sheets API with write scope. Every write goes to a script function that takes `LockService.getScriptLock()`, the same lock as `dailyRun`. The functions are called through the **Apps Script API `scripts.run` with the owner's OAuth token**. There are **no `doPost` or `doGet` web-app endpoints**. | INTENT Q7, C2 | [INTENT] [DECIDED C2]; feasibility test first (§8.7, R1–R3) |
-| D3 | **Optimistic concurrency.** Each write carries `app_id`, the field, the expected current value and the new value. The script validates the input and rejects the write if the cell has changed since. | INTENT Q7, C2 | [INTENT] [DECIDED C2] |
-| D4 | **Reads** use the Sheets API with `spreadsheets.readonly` for bulk sync. Gmail context reads go through the script via `scripts.run` (it already has Gmail access). | Least privilege | [DESIGN] |
-| D5 | **Hybrid source of truth:** the Sheet owns B–P, SQLite owns the new entities, and the App ID (UUID v4) in column R is the join key. **Exception: the operational Needs Review flag lives in Sheet column S**, and SQLite keeps a synchronised copy plus the review reasons. | INTENT Q2, C3 | [INTENT] [DECIDED C3] |
+| D2 | **Superseded by C10 (§14.4, 2026-12-16):** **Single writer to the Sheet: the Apps Script.** The backend never calls the Sheets API with write scope. Every write goes to a script function that takes `LockService.getScriptLock()`, the same lock as `dailyRun`. The functions are called through the **Apps Script API `scripts.run` with the owner's OAuth token**. There are **no `doPost` or `doGet` web-app endpoints**. | INTENT Q7, C2 | [INTENT] [DECIDED C2]; feasibility test first (§8.7, R1–R3) |
+| D3 | **Superseded by C10 (§14.4, 2026-12-16):** **Optimistic concurrency.** Each write carries `app_id`, the field, the expected current value and the new value. The script validates the input and rejects the write if the cell has changed since. | INTENT Q7, C2 | [INTENT] [DECIDED C2] |
+| D4 | (Still true for reads; the Gmail half is superseded by C10, §14.4.) **Reads** use the Sheets API with `spreadsheets.readonly` for bulk sync. Gmail context reads go through the script via `scripts.run` (it already has Gmail access). | Least privilege | [DESIGN] |
+| D5 | **Superseded by C10 (§14.4, 2026-12-16):** **Hybrid source of truth:** the Sheet owns B–P, SQLite owns the new entities, and the App ID (UUID v4) in column R is the join key. **Exception: the operational Needs Review flag lives in Sheet column S**, and SQLite keeps a synchronised copy plus the review reasons. | INTENT Q2, C3 | [INTENT] [DECIDED C3] |
 | D6 | **Sync is pull-based and idempotent.** It runs on backend start-up, on demand, and every 10 minutes while the app is open. Running it twice changes nothing. | INTENT Data integrity | [DESIGN] |
 | D7 | **The AI is behind a `Provider` interface.** Gemini free tier is the default and the Claude Pro hand-off the fallback. The app never switches to a paid provider by itself. Contact and communication data leaves the machine **only** in a request the user has previewed and approved, one request at a time. | INTENT Q1, C1 | [INTENT] [DECIDED C1] |
 | D8 | **Local-only data.** SQLite and the secrets live outside the git working tree, in the OS user profile. | INTENT Privacy, CLAUDE.md | [DESIGN] |
@@ -193,6 +195,7 @@ flowchart LR
 ## 6. Data model
 
 ### 6.1 Sheet columns (owned by the Sheet and written only by the script)
+**Superseded by C10 (§14.4, 2026-12-16):** the script still writes these columns, but the app only reads them as intake. The "app via script" writers below no longer apply.
 
 | Col | Field | Writer | Notes |
 |---|---|---|---|
@@ -284,19 +287,19 @@ Each requirement lists its acceptance criteria (AC) and the GitHub issue it belo
 
 ### 7.1 Applications (J2, J3: #28, #30, #39, #40)
 - **FR-1 Manual add.** Quick Add requires only Company and Job title; every other field is optional.
-  - AC: saving with only those two fields creates a Sheet row through the script (with an App ID) and a SQLite `application`.
-  - AC: the new row appears on the table and the Kanban board within 2 s of the script call returning.
-  - AC: if the script call fails, nothing is saved half-way. The user sees "Not saved: Sheet unavailable" and a **Retry** button, and the form keeps its input.
+  - AC: saving with only those two fields creates a SQLite `application`. (**Superseded by C10 (§14.4, 2026-12-16):** it no longer creates a Sheet row through the script.)
+  - AC: the new row appears on the table and the Kanban board within 2 s of the save.
+  - AC: if the save fails, nothing is saved half-way. The user sees "Not saved" and a **Retry** button, and the form keeps its input.
 - **FR-2 One model.** Applications from email detection and manual entry are indistinguishable except for `Source`.
 - **FR-3 Duplicates.** Apply §6.4 before every create. AC: adding a duplicate shows the existing record and offers "Open existing" or "Create anyway (flag for review)".
 - **FR-4 Multiple contacts and resumes.** An application links to any number of contacts and to one resume label.
-- **FR-5 Edit.** Edits to Sheet-owned fields go through the script with the expected old value (D3). AC: on a conflict, the UI shows both values and lets the user keep theirs (a fresh write against the new value) or take the Sheet value.
+- **FR-5 Edit.** **Superseded by C10 (§14.4, 2026-12-16):** edits are saved in SQLite; a change from the Sheet that conflicts with an edit becomes a suggestion (§14.4 rule 4). Original: edits to Sheet-owned fields go through the script with the expected old value (D3). AC: on a conflict, the UI shows both values and lets the user keep theirs (a fresh write against the new value) or take the Sheet value.
 
 ### 7.2 Needs Review (J1, J3: #35, #39)
 - **FR-6** Needs Review is a flag, separate from status. AC: a record can be `Applied` and `Needs Review` at once. Clearing the flag never changes the status.
 - **FR-7** [DECIDED C3] Sheet column S is the source of truth for the flag. The script sets Review = `Needs Review`, including while the app is closed, when it creates a row with a missing or uncertain field (a LinkedIn "sent to X" email with no title, an Indeed email with no title), when a confirmation email is a **possible duplicate** of an existing row (the existing row is flagged and no row is created, §6.4 rule 3), when automation sets Offer, and when a row's status is not one of the 14 (§8.1).
 - **FR-8** The dashboard Needs Review list shows each record with its **reason**. Reasons: missing title, possible duplicate, offer to verify, unrecognised status, and so on. The script appends the reason as an automatic note in P (§8.2). Sync copies S into `needs_review` and the latest reason into `review_reason` in SQLite.
-- **FR-8a** [DECIDED C3] The app clears the flag **only** through `apiClearReview` (§8.4). It never sets S itself, and it never treats its SQLite copy as authoritative: if the script call fails, the flag stays set in the app too.
+- **FR-8a** **Superseded by C10 (§14.4, 2026-12-16):** the flag is cleared in the app only. Original: [DECIDED C3] The app clears the flag **only** through `apiClearReview` (§8.4). It never sets S itself, and it never treats its SQLite copy as authoritative: if the script call fails, the flag stays set in the app too.
 
 ### 7.3 Dashboard (J3: #30, #39)
 - **FR-9** The dashboard shows all seven [INTENT] elements:
@@ -342,7 +345,7 @@ Each requirement lists its acceptance criteria (AC) and the GitHub issue it belo
 - **FR-29** Interview Preparation, AI Mock Interviews and Learning appear in navigation with a "Coming Soon" badge and a one-line description. They link to nothing that runs.
 - **FR-30 Settings.** Google connection status, the Gemini key (set or clear, stored in the keyring), the AI provider order, the follow-up day count, the Ghosted day count (default 45, written to the script through `apiSetConfig`, §8.4) [DECIDED C9], the script version check (FR-32), sync status and history, data export (JSON plus CSV), and backup and restore of SQLite.
 - **FR-31 Extension (J6: #26, #25)** [DECIDED C9]. Feasibility first: a spike only, ending in a go or no-go note covering technical effort, LinkedIn's terms, and page-structure reliability. The core app must work fully without it. No scraping or automation that breaks LinkedIn's restrictions is built in any case. If it is a go, the extension may only POST captured contact and conversation text to the local backend, and only after the user clicks a button. It never reads pages in the background.
-- **FR-32 Apps Script version check: writes blocked until verified** [DECIDED C9, I7].
+- **FR-32 Apps Script version check: writes blocked until verified** [DECIDED C9, I7]. **Superseded by C10 (§14.4, 2026-12-16):** app writes no longer involve the script, so nothing is blocked.
   - `Code.js` declares `SCRIPT_VERSION`, and the backend config declares the version it expects.
   - The backend calls `apiPing` at start-up, before each write, and when the user clicks **Check again**. The script counts as **verified** only when `apiPing` succeeds, its version equals the expected version, and it lists every `api*` function the app needs. A missing `apiPing` or an error counts as not verified.
   - **Until it is verified, the backend refuses every call into the script except `apiPing`.** That covers creating and editing applications, status changes, clearing Needs Review, `apiSetConfig` and `apiGmailContext`. The backend enforces this itself (it returns HTTP 409 `script-version-unverified`), so it does not rely on the UI. Nothing is queued to send later.
@@ -402,6 +405,8 @@ First confirm which Indeed confirmation emails actually arrive (the sender and s
 - **Company not found:** no row is created (a row without a company can't be matched or followed up); the email is listed in the Today tab's Review list instead.
 
 ### 8.4 App access functions (#36) [INTENT Q7, DECIDED C2]
+**Superseded by C10 (§14.4, 2026-12-16):** none of these functions is built. Kept as the record of what was decided before C10.
+
 - **Transport [DECIDED C2]:** these are plain functions, called by the backend **only** through the **Apps Script API `scripts.run`**, authenticated with the owner's OAuth token. The script defines **no `doPost` or `doGet`**, and it is never deployed as a web app.
 - **Same lock:** every function takes `LockService.getScriptLock()`, the lock `dailyRun` uses, with `tryLock(30000)`. If the lock is not free in 30 s, the function returns `{ok: false, error: 'busy'}` and writes nothing. The app shows "The Sheet is busy (the daily run may be in progress). Try again in a minute."
 - **Validation:** every function checks its input before writing: the App ID exists, the column is on the allow-list, a status is one of the 14, a date is a valid date, and text fits the cell limit. Invalid input returns `{ok: false, error: 'invalid', details}` and writes nothing.
@@ -438,6 +443,8 @@ Move the pure functions into a section with no Google API calls, so they can run
 Google services are reached only in thin wrappers. CI loads the pure part with `node:test` (§13.2). Deployment stays manual: paste into the Apps Script editor, as `CLAUDE.md` requires. Using `clasp` is optional and not part of Phase 1.
 
 ### 8.7 `scripts.run` feasibility test (first task of #36) [DECIDED C2]
+**Superseded by C10 (§14.4, 2026-12-16):** run as far as the scope check on 2026-12-16 (result on #36), then stopped. Not continued.
+
 This is a small, throwaway test, run **before** any of §8.4 is built. It answers the questions below and writes the answers on #36. **R1 is a blocking risk:** the full #36 integration does not start until the test has shown the actual OAuth scopes `scripts.run` needs, and whether these four can all hold together:
 1. authenticated access (no public endpoint);
 2. the shared `LockService` lock with `dailyRun`;
@@ -458,6 +465,8 @@ If they cannot all hold, work stops and the owner decides. Security is not compr
 ---
 
 ## 9. Backend API
+
+> **Superseded by C10 (§14.4, 2026-12-16):** every write endpoint below saves to SQLite only. `review:clear` clears the app's flag. Ghosted days stay with the script (`apiSetConfig` is not built), and `/ai` Gmail context is unavailable.
 
 The base is `http://127.0.0.1:8765/api`. JSON bodies use Pydantic models. Errors follow RFC 9457 (`application/problem+json`). Every request needs the session token header (§12.3).
 
@@ -750,8 +759,8 @@ The first draft of this spec found nine places where the rules contradicted each
 | # | Conflict | Decision | Where applied |
 |---|---|---|---|
 | **C1** | INTENT's privacy rule vs the Gemini free-tier default | **Accepted.** Contact and communication data stays local by default. It is sent to Gemini or Claude only after explicit approval of **each individual request**, with a preview showing exactly what is shared and which provider receives it. Identifying details are pseudonymised by default, and sources or excerpts can be excluded. Nothing is sent automatically or in the background. The same controls apply to Gemini and the Claude hand-off. Pseudonymisation is not anonymity. Google's current data-use terms are checked before external generation is enabled. Gemini stays the primary provider, with the Claude Pro hand-off as the fallback. | D7, FR-17, §10.1, §10.4–10.6, §12.1 |
-| **C2** | A public `doPost`/`doGet` web app vs "no public endpoint" | **Accepted.** No public `doPost` or `doGet`. The app calls the script through the authenticated **Apps Script API `scripts.run`** with OAuth. All Sheet writes still go through the script (single writer), under the same `LockService` lock as `dailyRun`, with validation, error handling and optimistic concurrency. A small feasibility test of deployment, scopes and quotas comes first. | D2, D3, §8.4, §8.7, T3, T4 |
-| **C3** | Q2 gave SQLite the review flags, but the script sets them | **Accepted. Q2 clarified:** the Sheet (column S) is the source of truth for the operational Needs Review flag. The script sets it, even when the app is closed. The app reads it and clears it only through the script. SQLite keeps a synchronised copy, the review reasons and related metadata. | D5, §6.1, §6.2, FR-7, FR-8, FR-8a, §8.4 |
+| **C2** | **Superseded by C10 (§14.4, 2026-12-16):** A public `doPost`/`doGet` web app vs "no public endpoint" | **Accepted.** No public `doPost` or `doGet`. The app calls the script through the authenticated **Apps Script API `scripts.run`** with OAuth. All Sheet writes still go through the script (single writer), under the same `LockService` lock as `dailyRun`, with validation, error handling and optimistic concurrency. A small feasibility test of deployment, scopes and quotas comes first. | D2, D3, §8.4, §8.7, T3, T4 |
+| **C3** | **Superseded by C10 (§14.4, 2026-12-16):** Q2 gave SQLite the review flags, but the script sets them | **Accepted. Q2 clarified:** the Sheet (column S) is the source of truth for the operational Needs Review flag. The script sets it, even when the app is closed. The app reads it and clears it only through the script. SQLite keeps a synchronised copy, the review reasons and related metadata. | D5, §6.1, §6.2, FR-7, FR-8, FR-8a, §8.4 |
 | **C4** | `addNote` cut column P to 300 characters | **Accepted.** The truncation is removed. Existing P content is kept and stays visible as historical notes. Automatic notes only append and never overwrite user-written text. New detailed notes from the app go to SQLite. | §6.1, §6.2, FR-13, §8.2, §8.4 |
 | **C5** | The status migration vs "never rewrite existing rows" | **Accepted as an explicitly authorised exception**, with a complete backup, a dry-run report, changes to column I only, only the agreed renames, unknown statuses flagged for manual review, owner approval before the real run, and every other column and value preserved. | §8.1 |
 | **C6** | Free manual Kanban moves vs forward-only automation | **Accepted.** Each manual status change records a timestamp. Email events from before it are ignored, and later ones may update the status under the rules. Automation never changes On Hold, Technical Interview or HR Interview, and never downgrades. Manual changes stay unrestricted, subject to confirmation and validation. No freeze toggle in Phase 1. | §6.3, §8.1, §8.4 |
@@ -764,10 +773,10 @@ These do not change the architecture. Each one is checked where stated. If a che
 
 | # | Risk | Comes from | Check, and what happens if it fails |
 |---|---|---|---|
-| **R1** | **BLOCKING. Broad OAuth token.** Google's documentation for `scripts.run` says the caller's token must include the scopes the script uses. `Code.js` uses `GmailApp` (full Gmail access) and `MailApp` (send mail), so the backend's refresh token is expected to carry those powers, although the backend never uses them. This also means FR-28 cannot promise "no send scope on the token", only "no sending code". A separate script project with narrower scopes would **not** share `dailyRun`'s script lock, so it would break C2. | C2 | **Unresolved until the feasibility test (§8.7).** The full #36 integration does not start until the actual scopes are known. The test must show whether all four of these can hold together: authenticated access, the shared `LockService` lock, minimum necessary permissions, and the existing Gmail automation. Narrowing options (for example the Gmail advanced service with read-only scopes inside the same project) are investigated there, not assumed. **Security is not traded away to keep this architecture** [owner decision]: if minimum permissions cannot be met, the owner chooses the way forward, which may mean changing the design. |
-| **R2** | **Deployment and quotas.** `scripts.run` needs a standard Google Cloud project, the Apps Script API turned on, and an API-executable deployment. Execution time and daily call quotas apply. A call waits up to 30 s for the lock while `dailyRun` runs. | C2 | The feasibility test confirms that the 7 AM trigger and the email summary still work after the switch, and measures the limits. |
-| **R3** | **Token expiry.** A personal OAuth client left in "Testing" mode may get refresh tokens that expire after 7 days, which would mean reconnecting Google every week. | C2 | The feasibility test confirms the behaviour. The app shows "Reconnect Google" rather than failing silently (§12.3). |
-| **R4** | **Trigger and backup scopes.** The installable `onEdit` trigger (manual-change timestamps) and `Spreadsheet.copy` (the full backup) may add scopes or behave differently from what is assumed. | C5, C6 | The feasibility test checks both. If the trigger cannot record Sheet edits, only app-made changes get timestamps, and the owner must accept that gap. |
+| **R1** | **Superseded by C10 (§14.4, 2026-12-16):** **BLOCKING. Broad OAuth token.** Google's documentation for `scripts.run` says the caller's token must include the scopes the script uses. `Code.js` uses `GmailApp` (full Gmail access) and `MailApp` (send mail), so the backend's refresh token is expected to carry those powers, although the backend never uses them. This also means FR-28 cannot promise "no send scope on the token", only "no sending code". A separate script project with narrower scopes would **not** share `dailyRun`'s script lock, so it would break C2. | C2 | **Unresolved until the feasibility test (§8.7).** The full #36 integration does not start until the actual scopes are known. The test must show whether all four of these can hold together: authenticated access, the shared `LockService` lock, minimum necessary permissions, and the existing Gmail automation. Narrowing options (for example the Gmail advanced service with read-only scopes inside the same project) are investigated there, not assumed. **Security is not traded away to keep this architecture** [owner decision]: if minimum permissions cannot be met, the owner chooses the way forward, which may mean changing the design. |
+| **R2** | **Superseded by C10 (§14.4, 2026-12-16):** **Deployment and quotas.** `scripts.run` needs a standard Google Cloud project, the Apps Script API turned on, and an API-executable deployment. Execution time and daily call quotas apply. A call waits up to 30 s for the lock while `dailyRun` runs. | C2 | The feasibility test confirms that the 7 AM trigger and the email summary still work after the switch, and measures the limits. |
+| **R3** | (Still applies to the read-only token.) **Token expiry.** A personal OAuth client left in "Testing" mode may get refresh tokens that expire after 7 days, which would mean reconnecting Google every week. | C2 | The feasibility test confirms the behaviour. The app shows "Reconnect Google" rather than failing silently (§12.3). |
+| **R4** | **Superseded by C10 (§14.4, 2026-12-16):** **Trigger and backup scopes.** The installable `onEdit` trigger (manual-change timestamps) and `Spreadsheet.copy` (the full backup) may add scopes or behave differently from what is assumed. | C5, C6 | The feasibility test checks both. If the trigger cannot record Sheet edits, only app-made changes get timestamps, and the owner must accept that gap. |
 | **R5** | **Re-identification.** Message content can identify a person even after pseudonymisation. | C1 | The preview states the limit; per-request approval and excerpt removal are the controls. No technical fix is claimed. |
 | **R6** | **Provider terms.** Gemini free-tier terms may allow Google to use submitted content to improve its products. They can change at any time. | C1 | The terms check gate before Gemini is enabled (§10.1). It is repeated if the terms change. |
 | **R7** | **Notes cell cap.** With truncation removed, column P can grow until it reaches Google Sheets' 50,000-character cell limit. | C4 | Past the cap the script stops appending and reports the note in the Today tab (§8.2). Nothing is cut. |
@@ -778,6 +787,60 @@ These do not change the architecture. Each one is checked where stated. If a che
 - **Colour checks: done 2026-12-15** (§11.6). Every text and mark pair passes. A filled critical chip failed 4.5:1, so status chips are now outlined, with the label in `--text`. The pre-J3 review (C8) still covers contrast against any real brand palette that arrives.
 - **The extension and LinkedIn's terms.** Automated reading of LinkedIn pages may break its User Agreement even when it is user-initiated. That is the first gate in the J6 spike (FR-31).
 
+### 14.4 Decision C10 (2026-12-16): the Sheet becomes intake only
+**Why.** The R1 feasibility check (#36, 16 Dec 2026) showed that calling the existing script
+through `scripts.run` would give the app's token full Gmail (`https://mail.google.com/`),
+send-mail and trigger access. The owner did **not** approve that. A narrower writer script was
+investigated, and it could not share `dailyRun`'s lock, could not see the script's manual-status
+records, and could collide with `dailyRun`'s appends while `Code.js` stayed unchanged. The owner
+then chose to stop writing to the Sheet at all.
+
+**Rules (approved by the owner on 2026-12-16):**
+1. **SQLite is the source of truth** for every application field and for the Needs Review flag.
+   The rows already imported are the starting data. The owner maintains applications in the app.
+2. **The app never writes to the Sheet.** Its Google token keeps only `spreadsheets.readonly`
+   (plus `openid` and the account email). There is no `scripts.run`, no Apps Script API and no
+   Cloud-project deployment.
+3. **The existing Apps Script is unchanged.** It keeps reading Gmail at 7 AM IST, adding rows,
+   updating statuses, setting Review and appending notes in the Sheet, and sending the summary email.
+4. **The sync is an intake.** For each Sheet App ID it keeps a **baseline**: the Sheet values as
+   last seen. Each sync compares the Sheet with the baseline and acts only on what changed:
+   - **A new App ID:** the §6.4 duplicate rule runs against SQLite. A new application is created.
+     For a duplicate, the Sheet row is **linked** to the existing application (so its later changes
+     reach it) and nothing is created. For a possible duplicate, it is linked and the existing
+     application is flagged for review.
+   - **A changed field (B–O):** a three-way comparison of baseline, Sheet and app. If the app still
+     holds the baseline value, the Sheet value is **applied**. If the app already holds the new
+     value, nothing happens. Otherwise the change becomes a **suggestion** that the owner accepts or
+     dismisses in Needs Review. A status is **never applied automatically** if the app's status is
+     locked (On Hold, Technical Interview, HR Interview, Offer, Accepted, Withdrawn) or if it is not
+     one of the 14 statuses; it becomes a suggestion. Each applied change writes an activity entry.
+   - **Notes (P):** P only grows (C4). New text is added to the app's read-only Sheet-notes history.
+     A new `Needs review: …` note sets the app's flag, with that reason.
+   - **Review (S):** a change from empty to `Needs Review` sets the app's flag. The flag is cleared
+     **only in the app**; the Sheet's S is ignored after that.
+   - **A row removed from the Sheet:** the application is **kept** (and shown). An activity entry
+     records it.
+   - Edits made by hand in the Sheet are treated like the script's changes.
+5. **Every manual change is made in the app**, so the manual-change rules (C6, Q5) are applied by
+   the app itself, from its own timeline.
+6. **Daily backups.** The backend backs up the SQLite database once a day (and at start-up if
+   today's backup is missing) with SQLite's online backup, into a backups folder. The default is
+   `backups/` inside the data directory, outside any git repository, and the folder is a setting so
+   it can later point to a Drive-synced folder. Old backups are pruned after a set number of days.
+7. **Known gaps, accepted:** the Today tab and the summary email are built from the Sheet and can
+   drift from the app (turning them off later is a separate `Code.js` change). Edits are made on the
+   laptop only.
+
+**Superseded by C10:** C2 and C3 (and D2–D5); INTENT Q2's hybrid source of truth, Q7 and I1;
+the `api*` functions in §8.4 and the feasibility test in §8.7 (#36); FR-1's and FR-5's "through the
+script"; FR-8a; FR-32 as a gate on app writes; risks R1–R4 and R9's effect on app writes.
+**Without a decision:** Q6 (Gmail thread context for AI) and the Gmail half of Q9 (reply
+detection) were to come through `scripts.run`. They are **unavailable** until the owner decides
+another way (for example the Gmail API with a read-only scope, which needs its own approval).
+Logged communications still work.
+
+
 ---
 
 ## 15. Decisions still needed
@@ -787,12 +850,12 @@ These do not change the architecture. Each one is checked where stated. If a che
 | Item | Decision | Date | Where |
 |---|---|---|---|
 | **Q1** AI provider | Gemini free tier first, Claude Pro hand-off as fallback | 2026-12-15 | §10 |
-| **Q2** Database and source of truth | SQLite + SQLAlchemy; hybrid source of truth; App ID in R (clarified by C3) | 2026-12-15 | §5.2, §6 |
+| **Q2** Database and source of truth | SQLite + SQLAlchemy; **source of truth changed by C10 (§14.4)**; was: hybrid source of truth; App ID in R (clarified by C3) | 2026-12-15 | §5.2, §6 |
 | **Q3** Status mapping | The mapping in §6.3; one backed-up migration (C5) | 2026-12-15 | §6.3, §8.1 |
 | **Q4** Deployment | Phase 1 runs locally on the owner's laptop | 2026-12-15 | D1, §12.3 |
 | **Q5** Manual status changes | Any status to any status; confirmation for Accepted, Rejected and Withdrawn; a timeline entry for every manual change | 2026-12-15 | §6.3 |
-| **Q6** Gmail context | `apiGmailContext` through authenticated `scripts.run`, **subject to R1** | 2026-12-15 | §8.4, §10.2 |
-| **Q7** Write coordination | All writes through the script, same lock, optimistic concurrency; transport `scripts.run` (C2) | 2026-12-15 | §8.4 |
+| **Q6** Gmail context | **Unavailable after C10 (§14.4)**; needs a new owner decision. Was: `apiGmailContext` through `scripts.run`, subject to R1 | 2026-12-15 | §8.4, §10.2 |
+| **Q7** Write coordination | **Superseded by C10 (§14.4):** the app does not write to the Sheet. Was: all writes through the script, same lock, optimistic concurrency; transport `scripts.run` (C2) | 2026-12-15 | §8.4 |
 | **Q8** Duplicate rule | Same job URL, or same company + title within ±3 days = duplicate. Title missing + same company within 3 days, any source = possible duplicate: the existing row is flagged for review and no row is added. Anything else is a new application. (Refined 2026-12-15.) | 2026-12-15 | §6.4 |
 | **Q9** Reply detection | A reply after the last follow-up pauses it: "Reply received: review" | 2026-12-15 | FR-21 |
 | **Q10** Phone number | Optional, with country code, for WhatsApp links; sending stays manual | 2026-12-15 | §6.2, FR-27 |
@@ -806,7 +869,7 @@ These do not change the architecture. Each one is checked where stated. If a che
 ### 15.2 Owner checks that gate a component
 | Check | Gates | Recorded on |
 |---|---|---|
-| **R1 (blocking):** the feasibility test shows the actual scopes, and whether authenticated access, the shared lock, minimum permissions and the Gmail automation can all hold. The owner accepts the result (R1–R4). | the full #36 integration | #36 |
+| **Superseded by C10 (§14.4, 2026-12-16):** **R1 (blocking):** the feasibility test shows the actual scopes, and whether authenticated access, the shared lock, minimum permissions and the Gmail automation can all hold. The owner accepts the result (R1–R4). | the full #36 integration | #36 |
 | Approval of the migration dry-run report (C5) | the real migration in #34 | #34 |
 | Google's current Gemini data-use terms (C1, R6) | enabling Gemini in #44 | #44 |
 | Review of branding, contrast, accessibility and security (C8) | J3 UI work | #30 |
