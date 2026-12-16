@@ -26,15 +26,9 @@ from sqlalchemy import delete, select
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.db import get_or_create_owner
-from app.duplicates import (
-    NEAR_DAYS,
-    Listing,
-    duplicate_check,
-    is_unknown_company,
-    norm,
-    norm_url,
-)
+from app.duplicates import Listing, duplicate_check, norm, norm_url
 from app.google.sheets_reader import NotConnected, SheetsReader
+from app.matching import find_matches, possible_duplicate_note
 from app.models import (
     Activity,
     Actor,
@@ -159,43 +153,18 @@ class _Intake:
 
     # -- rows the sync has not seen before ---------------------------------------------------
 
-    def matches(self, row: SheetRow) -> tuple[str, list[Application]]:
-        """The owner's duplicate rule for a new Sheet row, against every application:
-        - the same job link as exactly one application: "duplicate";
-        - the same job link as several, or the same company and job title (or a missing title)
-          with dates within NEAR_DAYS: "possible", with every match;
-        - otherwise "new"."""
-        url = norm_url(row.job_link)
-        if url:
-            same = [a for a in self.apps.values() if norm_url(a.job_link) == url]
-            if len(same) == 1:
-                return "duplicate", same
-            if same:
-                return "possible", same
-        if is_unknown_company(row.company) or row.applied_on is None:
-            return "new", []
-        company, role = norm(row.company), norm(row.role or "")
-        near = [
-            a for a in self.apps.values()
-            if not is_unknown_company(a.company) and norm(a.company) == company
-            and a.applied_on is not None and abs((a.applied_on - row.applied_on).days) <= NEAR_DAYS
-            and (not role or not a.role or norm(a.role) == role)
-        ]
-        return ("possible", near) if near else ("new", [])
-
     def new_row(self, row: SheetRow) -> None:
-        kind, found = self.matches(row)
+        kind, found = find_matches(self.apps.values(), company=row.company, role=row.role,
+                                   job_link=row.job_link, applied_on=row.applied_on)
         if kind == "duplicate":
             self.link(row, found[0])
             return
         app = self.create(row)
         if kind == "possible":
             # Never merged automatically: the owner compares them in Needs Review.
-            ids = sorted(a.id for a in found)
-            listed = "; ".join(f"{a.company}, {a.role or 'no job title'}"
-                               for a in sorted(found, key=lambda a: a.id))
+            ids, reason = possible_duplicate_note(found)
             self.activity(app.id, "possible_duplicate", {"matches": ids})
-            self.flag(app, f"Possible duplicate of {listed}")
+            self.flag(app, reason)
             self.counts.possible += 1
 
     def link(self, row: SheetRow, target: Application) -> None:

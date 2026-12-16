@@ -102,6 +102,28 @@ nothing already imported changes.
 Both are read-only. Each application carries `pending_suggestions` (how many Sheet changes wait
 for you) and `removed_from_sheet_at` (set when its Sheet row was removed; it is still listed).
 
+## Changing applications
+All changes are saved in the local database only (decision C10); nothing is written to the Sheet.
+Each one is a single transaction with its entry in the activity timeline, and any change can be
+made with the session token only.
+- `POST /api/applications`: Quick Add. Needs `company` and `role`; `status` defaults to
+  `Applied`. The same job link as one existing application is a **409** naming it. A possible
+  duplicate (the rule above) is created and flagged for review, never merged.
+- `PATCH /api/applications/{id}` with `{"changes": {"location": {"expected": "Pune", "value":
+  "Mumbai"}}}`. Each field carries the value the screen was showing; if any has changed since,
+  the reply is a **409** listing `conflicts` and nothing is saved. An empty value clears an
+  optional field. Editable: company, role, location, work_mode, source, job_link, applied_on,
+  resume_label, last_communication_on, next_followup_on, salary, notes_long, job_description.
+- `POST /api/applications/{id}/status` with `{"expected": "Applied", "value": "Assessment"}`.
+  Any of the 14 statuses can move to any other. Accepted, Rejected and Withdrawn are a **409**
+  with `confirmation_required` until the request repeats with `"confirm": true`.
+- `POST /api/applications/{id}/review:clear` clears the flag and never touches the status.
+- `POST /api/applications/{id}/suggestions/{suggestion_id}/accept` applies the Sheet's value
+  (a status follows the same rules, including `confirm`); `.../dismiss` keeps yours. A dismissed
+  suggestion comes back only if the Sheet changes that field again.
+Errors are `application/problem+json`: 404 for an unknown application or suggestion, 409 for a
+conflict or a missing confirmation, 422 for a value that isn't valid.
+
 ## Backups
 The database is the only record of your edits (decision C10), so the backend backs it up every
 day it runs: at start-up if today's copy is missing, and then checked every hour.

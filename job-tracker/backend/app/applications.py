@@ -1,8 +1,7 @@
 """Read-only application endpoints for the dashboard (spec Â§9: FR-10, FR-11, FR-12, FR-13).
 
-Nothing here writes. Under decision C10 (spec 14.4) edits are saved in SQLite by the write API,
-which comes in its own change. Applications whose Sheet row was removed are kept and shown, with
-`removed_from_sheet_at` set.
+Nothing here writes; the changes are in `application_writes.py`. Applications whose Sheet row
+was removed are kept and shown, with `removed_from_sheet_at` set (decision C10).
 """
 
 from __future__ import annotations
