@@ -1,5 +1,6 @@
 import { NavLink, Outlet } from "react-router-dom";
 import styles from "./Layout.module.css";
+import { QuickAdd } from "./QuickAdd";
 import { ThemeToggle } from "./ThemeToggle";
 
 const LINKS = [
@@ -27,6 +28,7 @@ export function Layout() {
             ))}
           </ul>
         </nav>
+        <QuickAdd />
         <ThemeToggle />
       </header>
       <main id="main" tabIndex={-1} className={styles.main}>
