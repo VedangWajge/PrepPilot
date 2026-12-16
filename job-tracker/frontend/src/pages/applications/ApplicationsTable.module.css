@@ -47,6 +47,21 @@
 .arrow { width: 10px; color: var(--text-muted); }
 
 .company { font-weight: 600; }
+
+.clickable { cursor: pointer; }
+.clickable:hover td,
+.clickable:hover th { background: var(--bg); }
+
+.open {
+  border: 0;
+  background: transparent;
+  padding: 0 2px;
+  min-height: 24px;
+  font-weight: 600;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
 .small { font-size: 0.875rem; }
 .clip {
   max-width: 220px;

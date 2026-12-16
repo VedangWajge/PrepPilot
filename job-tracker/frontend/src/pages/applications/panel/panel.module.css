@@ -1,0 +1,111 @@
+.backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgb(0 0 0 / 40%);
+  z-index: 20;
+}
+
+.panel {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: min(480px, 100vw);
+  overflow-y: auto;
+  background: var(--surface);
+  color: var(--text);
+  border-left: 1px solid var(--border);
+  box-shadow: -8px 0 24px rgb(0 0 0 / 20%);
+  padding: 16px 20px 32px;
+  z-index: 21;
+}
+.panel:focus { outline: none; }
+
+.header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+.header h2 { margin: 0; font-size: 1.25rem; overflow-wrap: anywhere; }
+.header p { margin: 4px 0 0; }
+
+.body { display: flex; flex-direction: column; }
+
+.section {
+  padding: 12px 0;
+  border-top: 1px solid var(--border);
+}
+.section h3 { margin: 0 0 8px; font-size: 1rem; }
+.section p { margin: 4px 0; }
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 12px;
+}
+.field label { font-weight: 600; font-size: 0.875rem; }
+
+.panel input,
+.panel select,
+.panel textarea {
+  font: inherit;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  min-height: 32px;
+  padding: 4px 8px;
+  max-width: 100%;
+}
+.panel textarea { resize: vertical; }
+.panel [aria-invalid="true"] { border-color: var(--status-warning); }
+
+.confirm {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  padding: 8px 12px;
+  margin: 8px 0;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+}
+.confirm p { flex-basis: 100%; margin: 0; }
+
+.problem {
+  margin: 8px 0;
+  padding: 8px 12px;
+  border: 1px solid var(--status-critical);
+  border-radius: 8px;
+}
+
+.plain { list-style: none; margin: 0; padding: 0; }
+.suggestion { padding: 8px 0; border-bottom: 1px solid var(--border); }
+.suggestion:last-child { border-bottom: 0; }
+
+.readonly { margin: 0 0 12px; }
+.readonly dt { font-weight: 600; font-size: 0.875rem; }
+.readonly dd { margin: 0 0 8px; overflow-wrap: anywhere; }
+
+.timeline { margin: 0; padding-left: 20px; }
+.timeline li { margin-bottom: 8px; }
+
+.small { font-size: 0.875rem; }
+
+.skeleton {
+  height: 240px;
+  border-radius: 8px;
+  background: var(--bg);
+}

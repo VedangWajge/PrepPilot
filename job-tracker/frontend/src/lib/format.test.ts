@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { daysFrom, formatAgo, formatDate, formatRelative, todayInIndia } from "./format";
+import { daysFrom, formatAgo, formatDate, formatDateTime, formatRelative, todayInIndia } from "./format";
 
 describe("formatDate", () => {
   it("writes 15 Dec 2026", () => {
@@ -49,5 +49,25 @@ describe("formatAgo", () => {
   });
   it("never goes negative", () => {
     expect(formatAgo("2026-12-15T12:05:00Z", now)).toBe("just now");
+  });
+});
+
+describe("formatDateTime", () => {
+  it("shows a UTC time in India with am or pm", () => {
+    expect(formatDateTime("2026-12-01T09:00:00Z")).toBe("1 Dec 2026, 2:30 pm");
+  });
+
+  it("treats a time with no zone as UTC, because that is what the backend means", () => {
+    expect(formatDateTime("2026-12-01T09:00:00")).toBe("1 Dec 2026, 2:30 pm");
+    expect(formatDateTime("2026-12-01T09:00:00+00:00")).toBe("1 Dec 2026, 2:30 pm");
+  });
+
+  it("moves to the next day when India is already there", () => {
+    expect(formatDateTime("2026-12-01T20:00:00Z")).toBe("2 Dec 2026, 1:30 am");
+  });
+
+  it("is empty for nothing or nonsense", () => {
+    expect(formatDateTime(null)).toBe("");
+    expect(formatDateTime("not a date")).toBe("");
   });
 });

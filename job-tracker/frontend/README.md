@@ -30,7 +30,7 @@ npm run build
 - `src/components/`: the app shell (skip link, navigation, theme button) and the outlined
   `StatusChip` (icon + label, never colour alone).
 - `src/lib/safeUrl.ts`: links from emails and notes render only for http, https and mailto.
-- `src/pages/`: Settings shows the backend status; Dashboard and Applications are placeholders
+- `src/pages/`: Settings shows the backend status. Applications is the table with filters and sync, and a side panel (`applications/panel/`) to edit one application, change its status, clear its review flag, take or keep Sheet changes, and read its history. Dashboard is still a placeholder
   until the next step.
 
 Versions are pinned exactly in `package.json`, and `package-lock.json` is committed.

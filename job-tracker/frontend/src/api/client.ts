@@ -7,11 +7,15 @@ export class ApiError extends Error {
   readonly status: number;
   readonly detail: string;
 
-  constructor(status: number, title: string, detail: string) {
+  /** The whole problem+json body, for extras such as `conflicts` or `confirmation_required`. */
+  readonly problem: Record<string, unknown>;
+
+  constructor(status: number, title: string, detail: string, problem: Record<string, unknown> = {}) {
     super(detail || title);
     this.name = "ApiError";
     this.status = status;
     this.detail = detail;
+    this.problem = problem;
   }
 }
 
@@ -41,8 +45,14 @@ export async function api<T>(path: string, init: { method?: string; body?: unkno
   }
   if (!response.ok) {
     // Errors are RFC 9457 problem+json: { title, detail }.
-    const problem = (await response.json().catch(() => ({}))) as { title?: string; detail?: string };
-    throw new ApiError(response.status, problem.title ?? "Request failed", problem.detail ?? `HTTP ${response.status}`);
+    const body: unknown = await response.json().catch(() => ({}));
+    const problem = (body && typeof body === "object" ? body : {}) as { title?: string; detail?: string };
+    throw new ApiError(
+      response.status,
+      problem.title ?? "Request failed",
+      problem.detail ?? `HTTP ${response.status}`,
+      problem as Record<string, unknown>,
+    );
   }
   return (await response.json()) as T;
 }

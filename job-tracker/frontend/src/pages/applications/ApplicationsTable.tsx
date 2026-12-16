@@ -22,9 +22,10 @@ interface Props {
   sort: string;
   onSort: (sort: string) => void;
   today: string;
+  onOpen: (id: string) => void;
 }
 
-export function ApplicationsTable({ items, sort, onSort, today }: Props) {
+export function ApplicationsTable({ items, sort, onSort, today, onOpen }: Props) {
   return (
     // Focusable so the keyboard can scroll a table that is wider than the screen.
     <div className={styles.scroller} role="region" aria-label="Applications table" tabIndex={0}>
@@ -51,7 +52,7 @@ export function ApplicationsTable({ items, sort, onSort, today }: Props) {
         </thead>
         <tbody>
           {items.map((a) => (
-            <Row key={a.id} a={a} today={today} />
+            <Row key={a.id} a={a} today={today} onOpen={onOpen} />
           ))}
         </tbody>
       </table>
@@ -59,11 +60,23 @@ export function ApplicationsTable({ items, sort, onSort, today }: Props) {
   );
 }
 
-function Row({ a, today }: { a: ApplicationSummary; today: string }) {
+function Row({ a, today, onOpen }: { a: ApplicationSummary; today: string; onOpen: (id: string) => void }) {
   return (
-    <tr>
+    // The whole row opens the panel with a click; the company button is the keyboard way in.
+    <tr className={styles.clickable} onClick={() => onOpen(a.id)}>
       <th scope="row" className={styles.company}>
-        {a.company}
+        <button
+          type="button"
+          className={styles.open}
+          data-open-id={a.id}
+          aria-haspopup="dialog"
+          onClick={(e) => {
+            e.stopPropagation();
+            onOpen(a.id);
+          }}
+        >
+          {a.company}
+        </button>
         {a.removed_from_sheet_at && <div className={`${styles.small} muted`}>Removed from the Sheet</div>}
       </th>
       <td>{a.role ?? <span className="muted">No job title</span>}</td>
