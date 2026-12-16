@@ -159,7 +159,8 @@ def test_an_empty_read_is_refused_instead_of_removing_everything(session):
     assert all(a.deleted_in_sheet_at is None for a in apps(session).values())
 
 
-def test_duplicate_looking_rows_are_listed_not_changed(session):
+def test_duplicate_looking_rows_in_one_read_are_listed_linked_or_flagged(session):
+    # The owner's rule (2026-12-16): every new row is checked against every application.
     _, conflicts = sync_once(
         session,
         row(1, "Acme Corp", role="Backend Engineer", applied=D),
@@ -171,7 +172,13 @@ def test_duplicate_looking_rows_are_listed_not_changed(session):
     assert {"type": "duplicate_rows", "rows": [2, 3]} in conflicts
     assert {"type": "duplicate_rows", "rows": [4, 5]} in conflicts
     assert len([c for c in conflicts if c["type"] == "duplicate_rows"]) == 2
-    assert len(apps(session)) == 5
+    a = apps(session)
+    # row 4 has row 3's job link: linked to it, not created
+    assert set(a) == {"app-1", "app-2", "app-3", "app-5"}
+    # row 2 is the same company and job title two days later: created and flagged
+    assert (a["app-2"].needs_review, a["app-2"].review_reason) == (
+        True, "Possible duplicate of Acme Corp, Backend Engineer")
+    assert not a["app-1"].needs_review and not a["app-5"].needs_review
 
 
 def test_rows_with_no_known_company_are_not_called_duplicates(session):
@@ -453,18 +460,56 @@ def test_a_linked_row_with_a_different_status_suggests_it(session):
     assert (s.field, s.app_value, s.sheet_value) == ("status", "Applied", "Assessment")
 
 
-def test_a_possible_duplicate_is_linked_and_flagged(session):
-    sync_once(session, row(1, "Globex"))
-    session.add(Application(id="local-1", owner_id=apps(session)["app-1"].owner_id,
-                            company="Acme Corp", role="Backend Engineer", status="Applied",
-                            applied_on=D))
+def add_local(session, app_id, **fields):
+    """An application created in the app."""
+    owner = apps(session)["app-1"].owner_id
+    session.add(Application(id=app_id, owner_id=owner, status="Applied", **fields))
     session.commit()
+
+
+@pytest.mark.parametrize("role", ["Backend Engineer", "backend engineer", ""])
+def test_a_possible_duplicate_is_created_and_flagged_not_merged(session, role):
+    sync_once(session, row(1, "Globex"))
+    add_local(session, "local-1", company="Acme Corp", role="Backend Engineer",
+              applied_on=D)
     counts, _ = sync_once(session, row(1, "Globex"),
-                          row(2, "Acme Corp", role="", applied=D), now=LATER)
-    assert (counts.created, counts.linked) == (0, 1)
-    a = apps(session)["local-1"]
-    assert a.needs_review is True
-    assert a.review_reason.startswith("Possible duplicate: Sheet row 3")
+                          row(2, "Acme Corp Pvt Ltd", role=role, applied=D + timedelta(days=3)),
+                          now=LATER)
+    assert (counts.created, counts.linked, counts.possible) == (1, 0, 1)
+    a = apps(session)
+    assert a["local-1"].needs_review is False  # the existing application is left alone
+    assert (a["app-2"].needs_review, a["app-2"].review_reason) == (
+        True, "Possible duplicate of Acme Corp, Backend Engineer")
+    act = session.scalars(select(Activity).where(Activity.type == "possible_duplicate")).one()
+    assert (act.application_id, act.payload) == ("app-2", {"matches": ["local-1"]})
+
+
+@pytest.mark.parametrize("change", [
+    {"role": "Data Engineer"},  # a different job title
+    {"applied": D + timedelta(days=4)},  # outside the 3-day window
+    {"company": "Initech"},
+])
+def test_a_row_that_does_not_match_is_created_unflagged(session, change):
+    sync_once(session, row(1, "Globex"))
+    add_local(session, "local-1", company="Acme Corp", role="Backend Engineer", applied_on=D)
+    fields = {"role": "Backend Engineer", "applied": D, **change}
+    company = fields.pop("company", "Acme Corp")
+    counts, _ = sync_once(session, row(1, "Globex"), row(2, company, **fields), now=LATER)
+    assert (counts.created, counts.possible) == (1, 0)
+    assert apps(session)["app-2"].needs_review is False
+
+
+def test_several_matches_are_never_merged(session):
+    sync_once(session, row(1, "Globex"))
+    add_local(session, "local-1", company="Acme", role="SDE", job_link="https://jobs.example/9")
+    add_local(session, "local-2", company="Acme", role="SDE 1", job_link="https://jobs.example/9")
+    counts, _ = sync_once(session, row(1, "Globex"), row(2, "Acme", link="https://jobs.example/9"),
+                          now=LATER)
+    assert (counts.created, counts.linked, counts.possible) == (1, 0, 1)
+    a = apps(session)["app-2"]
+    assert a.review_reason == "Possible duplicate of Acme, SDE; Acme, SDE 1"
+    act = session.scalars(select(Activity).where(Activity.type == "possible_duplicate")).one()
+    assert act.payload == {"matches": ["local-1", "local-2"]}
 
 
 def test_rows_imported_before_c10_get_a_baseline_from_the_app(session):
@@ -502,10 +547,36 @@ def test_the_intake_is_idempotent_with_suggestions_and_links(session):
     assert [(s.field, s.sheet_value) for s in suggestions(session)] == pending
 
 
-def test_a_later_sheet_row_like_an_earlier_one_is_created_not_linked(session):
-    # The script already ran its duplicate rule before adding the row, so the app keeps both.
+def test_a_later_sheet_row_with_an_imported_rows_link_is_linked_to_it(session):
+    # Every application is checked, imported ones too (a row re-added to the Sheet, say).
     sync_once(session, row(1, link="https://jobs.example/42"))
     counts, _ = sync_once(session, row(1, link="https://jobs.example/42"),
-                          row(2, link="https://jobs.example/42"), now=LATER)
-    assert (counts.created, counts.linked) == (1, 0)
-    assert set(apps(session)) == {"app-1", "app-2"}
+                          row(2, link="https://jobs.example/42/"), now=LATER)
+    assert (counts.created, counts.linked) == (0, 1)
+    assert set(apps(session)) == {"app-1"}
+
+
+def test_an_application_linked_to_two_rows_stays_in_the_sheet_while_one_is(session):
+    sync_once(session, row(1, link="https://jobs.example/42"))
+    sync_once(session, row(1, link="https://jobs.example/42"),
+              row(2, link="https://jobs.example/42"), now=LATER)
+    counts, _ = sync_once(session, row(2, link="https://jobs.example/42"),
+                          now=LATER + timedelta(hours=1))
+    assert counts.removed == 0
+    assert apps(session)["app-1"].deleted_in_sheet_at is None
+    counts, _ = sync_once(session, row(3, "Globex"), now=LATER + timedelta(hours=2))
+    assert counts.removed == 1
+    assert apps(session)["app-1"].deleted_in_sheet_at == LATER + timedelta(hours=2)
+
+
+def test_a_run_lists_what_the_intake_did(make_sync, session_factory, reader):
+    ready(session_factory)
+    reader.values = sheet(row(1, applied=D, link="https://jobs.example/1"),
+                          row(2, applied=D + timedelta(days=1)))
+    out = make_sync().run()
+    assert {"type": "possible_duplicates", "count": 1} in out["conflicts"]
+    reader.values = sheet(row(1, applied=D, link="https://jobs.example/1"),
+                          row(2, applied=D + timedelta(days=1)),
+                          row(3, link="https://jobs.example/1"))
+    out = make_sync().run()
+    assert {"type": "linked_rows", "count": 1} in out["conflicts"]
