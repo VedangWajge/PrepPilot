@@ -40,3 +40,39 @@ export interface ApplicationList {
   total: number;
   items: ApplicationSummary[];
 }
+
+export interface Suggestion {
+  id: string;
+  field: string;
+  app_value: string | null;
+  sheet_value: string | null;
+  sheet_app_id: string;
+  created_at: string;
+}
+
+export interface ActivityEntry {
+  id: string;
+  type: string;
+  actor: string;
+  payload: Record<string, unknown> | null;
+  occurred_at: string;
+}
+
+/** What GET /api/applications/{id} and every write call return. */
+export interface ApplicationDetail extends ApplicationSummary {
+  legacy_contact: string | null;
+  sheet_notes: string | null;
+  notes_long: string | null;
+  job_description: string | null;
+  sheet_synced_at: string | null;
+  created_at: string;
+  suggestions: Suggestion[];
+  activity: ActivityEntry[];
+}
+
+/** One field that changed on the server since the screen loaded (a 409 from PATCH or status). */
+export interface FieldConflict {
+  field: string;
+  expected: string | null;
+  current: string | null;
+}

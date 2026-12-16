@@ -44,3 +44,21 @@ export function formatAgo(iso: string, now: Date = new Date()): string {
   if (hours < 48) return `${hours} h ago`;
   return `${Math.round(hours / 24)} days ago`;
 }
+
+/** "15 Dec 2026, 3:42 pm" in India. The backend's times are UTC, with or without a trailing Z. */
+export function formatDateTime(iso: string | null | undefined): string {
+  if (!iso) return "";
+  const utc = /(Z|[+-]\d{2}:?\d{2})$/.test(iso) ? iso : `${iso}Z`;
+  const when = new Date(utc);
+  if (Number.isNaN(when.getTime())) return "";
+  const day = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(when);
+  const time = new Intl.DateTimeFormat("en-IN", {
+    timeZone: "Asia/Kolkata",
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true,
+  })
+    .format(when)
+    .replace(/\s?([ap]m)$/i, (_, m: string) => ` ${m.toLowerCase()}`);
+  return `${formatDate(day)}, ${time}`;
+}

@@ -1,0 +1,46 @@
+import type { ActivityEntry } from "../../api/types";
+import { displayValue as show, fieldLabel } from "./fields";
+
+function change(field: string, from: unknown, to: unknown): string {
+  return `${fieldLabel(field)}: ${show(field, from)} → ${show(field, to)}`;
+}
+
+/** One plain-language line for each kind of activity entry. Unknown kinds still read sensibly. */
+export function describeActivity(entry: ActivityEntry): string {
+  const p = entry.payload ?? {};
+  switch (entry.type) {
+    case "created":
+      return "Added in the app";
+    case "imported_from_sheet":
+      return "Brought in from the Sheet";
+    case "sheet_row_linked":
+      return "A Sheet row for the same job was linked to this application";
+    case "possible_duplicate":
+      return "Flagged as a possible duplicate";
+    case "status_changed":
+      return change("status", p.from, p.to);
+    case "edited": {
+      const changes = (p.changes ?? {}) as Record<string, { from?: unknown; to?: unknown }>;
+      const lines = Object.entries(changes).map(([f, c]) => change(f, c.from, c.to));
+      return lines.length ? `Edited. ${lines.join("; ")}` : "Edited";
+    }
+    case "sheet_change_applied":
+      return `The Sheet changed. ${change(String(p.field), p.from, p.to)}`;
+    case "sheet_change_suggested":
+      return `The Sheet suggested a change. ${fieldLabel(String(p.field))}: ${show(String(p.field), p.app_value)} → ${show(String(p.field), p.sheet_value)}`;
+    case "suggestion_accepted":
+      return `Accepted the Sheet's ${fieldLabel(String(p.field)).toLowerCase()}`;
+    case "suggestion_dismissed":
+      return `Kept your ${fieldLabel(String(p.field)).toLowerCase()}, not the Sheet's`;
+    case "review_flagged":
+      return `Marked as needing review${p.reason ? `: ${String(p.reason)}` : ""}`;
+    case "review_cleared":
+      return "Review cleared";
+    case "removed_from_sheet":
+      return "No longer in the Sheet (kept here)";
+    case "returned_to_sheet":
+      return "Back in the Sheet";
+    default:
+      return entry.type.replace(/_/g, " ");
+  }
+}

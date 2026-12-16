@@ -6,6 +6,7 @@ import type { ApplicationList } from "../../api/types";
 import { StatusChip } from "../../components/StatusChip";
 import { todayInIndia } from "../../lib/format";
 import { ApplicationsTable, TableSkeleton } from "./ApplicationsTable";
+import { ApplicationPanel } from "./panel/ApplicationPanel";
 import { FilterBar } from "./FilterBar";
 import { apiQuery, hasFilters, readFilters, writeFilters, type Filters } from "./filters";
 import styles from "./ApplicationsPage.module.css";
@@ -17,6 +18,7 @@ export function ApplicationsPage() {
   const [params, setParams] = useSearchParams();
   const filters = useMemo(() => readFilters(params), [params]);
   const [search, setSearch] = useState(filters.q);
+  const [openId, setOpenId] = useState<string | null>(null);
 
   const update = (next: Filters) => setParams(writeFilters(next), { replace: true });
 
@@ -33,6 +35,15 @@ export function ApplicationsPage() {
     queryFn: () => api<ApplicationList>(`/api/applications?${apiQuery(filters)}`),
     placeholderData: (previous) => previous, // keep the rows on screen while a filter loads
   });
+
+  // Closing returns focus to the row that opened the panel (after it has left the screen).
+  const closePanel = () => {
+    const id = openId;
+    setOpenId(null);
+    setTimeout(() => {
+      document.querySelector<HTMLElement>(`[data-open-id="${CSS.escape(id ?? "")}"]`)?.focus();
+    }, 0);
+  };
 
   const clear = () => {
     setSearch("");
@@ -93,8 +104,11 @@ export function ApplicationsPage() {
           sort={filters.sort}
           onSort={(sort) => update({ ...filters, sort })}
           today={todayInIndia()}
+          onOpen={setOpenId}
         />
       )}
+
+      {openId && <ApplicationPanel key={openId} id={openId} onClose={closePanel} />}
     </section>
   );
 }

@@ -70,6 +70,14 @@ describe("api", () => {
     expect(error).toMatchObject({ status: 409, detail: "No Sheet has been set.", message: "No Sheet has been set." });
   });
 
+  it("keeps the whole problem body, so callers can read extras such as conflicts", async () => {
+    setToken("tok");
+    const conflicts = [{ field: "role", expected: "SDE", current: "SDE II" }];
+    mockFetch({ ok: false, status: 409, json: async () => ({ title: "Conflict", detail: "Changed.", conflicts }) });
+    const error = (await api("/api/applications/a1", { method: "PATCH", body: {} }).catch((e) => e)) as ApiError;
+    expect(error.problem.conflicts).toEqual(conflicts);
+  });
+
   it("copes with an error body that isn't JSON", async () => {
     setToken("tok");
     mockFetch({
