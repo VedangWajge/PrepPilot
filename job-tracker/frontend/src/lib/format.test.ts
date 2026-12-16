@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { daysFrom, formatAgo, formatDate, formatDateTime, formatRelative, todayInIndia } from "./format";
+import { companyLabel, daysFrom, formatAgo, formatDate, formatDateTime, formatRelative, isUnknownCompany, todayInIndia } from "./format";
+import { statusTone } from "./statuses";
 
 describe("formatDate", () => {
   it("writes 15 Dec 2026", () => {
@@ -69,5 +70,31 @@ describe("formatDateTime", () => {
   it("is empty for nothing or nonsense", () => {
     expect(formatDateTime(null)).toBe("");
     expect(formatDateTime("not a date")).toBe("");
+  });
+});
+
+describe("companyLabel", () => {
+  it("turns the sync placeholder into readable text, keeping the source", () => {
+    expect(companyLabel("(Company not in email – Indeed)")).toBe("Company unknown (Indeed)");
+    expect(companyLabel("(Company not in email - SmartRecruiters)")).toBe("Company unknown (SmartRecruiters)");
+    expect(isUnknownCompany("(Company not in email – Indeed)")).toBe(true);
+  });
+
+  it("leaves real names alone and covers an empty one", () => {
+    expect(companyLabel("FreJun")).toBe("FreJun");
+    expect(isUnknownCompany("FreJun")).toBe(false);
+    expect(companyLabel("  ")).toBe("Company unknown");
+    expect(companyLabel(null)).toBe("Company unknown");
+  });
+});
+
+describe("statusTone", () => {
+  it("groups the statuses by stage", () => {
+    expect(statusTone("Applied")).toBe("blue");
+    expect(statusTone("Technical Interview")).toBe("violet");
+    expect(statusTone("Offer")).toBe("green");
+    expect(statusTone("Rejected")).toBe("red");
+    expect(statusTone("Ghosted")).toBe("grey");
+    expect(statusTone(null)).toBe("grey");
   });
 });

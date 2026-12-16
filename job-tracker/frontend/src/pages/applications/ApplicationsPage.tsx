@@ -8,7 +8,7 @@ import { Dialog } from "../../components/Dialog";
 import { EmptyState } from "../../components/EmptyState";
 import { Icon } from "../../components/Icon";
 import { StatusChip } from "../../components/StatusChip";
-import { todayInIndia } from "../../lib/format";
+import { companyLabel, todayInIndia } from "../../lib/format";
 import { ApplicationsTable, TableSkeleton } from "./ApplicationsTable";
 import { NEEDS_CONFIRMATION } from "./fields";
 import { KanbanBoard } from "./KanbanBoard";
@@ -72,9 +72,9 @@ export function ApplicationsPage() {
     setMoveError("");
     try {
       await changeStatus(app.id, app.status, status, confirm);
-      setMoved(`Moved ${app.company} to ${status}.`);
+      setMoved(`Moved ${companyLabel(app.company)} to ${status}.`);
     } catch (e) {
-      setMoveError(`Couldn't move ${app.company}. ${e instanceof Error ? e.message : ""} Nothing was changed.`);
+      setMoveError(`Couldn't move ${companyLabel(app.company)}. ${e instanceof Error ? e.message : ""} Nothing was changed.`);
     } finally {
       setMovingId(null);
       void queryClient.invalidateQueries({ queryKey: ["applications"] });
@@ -186,7 +186,7 @@ export function ApplicationsPage() {
       {pending && (
         <Dialog title="Confirm the move" role="alertdialog" onClose={() => setPending(null)} initialFocus="button">
           <p>
-            Move <strong>{pending.app.company}</strong> to <strong>{pending.status}</strong>? You can change it again later.
+            Move <strong>{companyLabel(pending.app.company)}</strong> to <strong>{pending.status}</strong>? You can change it again later.
           </p>
           <div className={styles.actions}>
             <button type="button" onClick={() => setPending(null)}>

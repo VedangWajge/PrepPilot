@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { getApplication } from "../../../api/applications";
 import { Icon } from "../../../components/Icon";
 import { StatusBadge } from "../../../components/StatusBadge";
+import { companyLabel } from "../../../lib/format";
 import { EditForm, dirtyKeys, type Draft } from "./EditForm";
 import { ReviewSection } from "./ReviewSection";
 import { StatusSection } from "./StatusSection";
@@ -69,7 +70,7 @@ export function ApplicationPanel({ id, onClose }: Props) {
       >
         <header className={styles.header}>
           <div>
-            <h2 id="panel-title">{detail ? detail.company : "Application"}</h2>
+            <h2 id="panel-title">{detail ? companyLabel(detail.company) : "Application"}</h2>
             {detail && (
               <p className={styles.sub}>
                 <span className="muted">{detail.role ?? "No job title"}</span>
