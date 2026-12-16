@@ -44,8 +44,8 @@ Each step is one issue and one PR. A **Gate** line means stop until the owner ha
    1. The owner runs the dry run.
    2. Gate: the owner approves the report.
    3. The owner runs the approved migration.
-4. **#36, step 1:** the `scripts.run` feasibility test, against a copy of the Sheet. Gate (**R1, blocking**): the owner accepts the scopes, or decides the way forward.
-5. **#36, step 2:** the `api*` functions and `SCRIPT_VERSION`.
+4. ~~**#36, step 1:** the `scripts.run` feasibility test, against a copy of the Sheet. Gate (**R1, blocking**): the owner accepts the scopes, or decides the way forward.
+5. **#36, step 2:** the `api*` functions and `SCRIPT_VERSION`.~~ **Superseded by C10 (2026-12-16, spec §14.4):** the scope check showed full Gmail access; the app no longer writes to the Sheet, so #36 is closed as superseded.
 6. **#24:** the Indeed parser. First inspect which Indeed emails actually arrive, then parse genuine confirmations only (Q11, decided).
 
 Steps 2, 3 and 4 can run in parallel once step 1 is merged.
@@ -55,8 +55,11 @@ Steps 2, 3 and 4 can run in parallel once step 1 is merged.
 2. **#37:** SQLAlchemy models and the first Alembic migration. Resumes are labels with an optional local path or link (Q13, decided).
 3. **#38:** the Sheet sync and the shared duplicate rule (Q8, decided).
 4. **#31:** the `backend` CI job.
+5. **C10 intake sync** (spec §14.4): a baseline per Sheet row, apply-or-suggest changes, Sheet rows linked to existing applications, removed rows kept.
+6. **Local write API:** create, edit, status change and clear review, saved in SQLite, each with an activity entry.
+7. **Daily backups** of the database to `backups/` in the data directory (a setting, so it can move to a Drive folder later).
 
-**J3: Dashboard and applications.** Gate: the pre-J3 review (C8), recorded on #30.
+**J3: Dashboard and applications.** Gate: the pre-J3 review (C8), recorded on #30 (passed 2026-12-15). After C10, J3's write actions save locally and no longer wait for #36.
 1. Frontend skeleton, tokens and the `frontend` CI job.
 2. **#30:** the table view, Kanban and side panel. Confirmation for Accepted, Rejected and Withdrawn; a timeline entry for every manual change (Q5, decided).
 3. **#39:** Quick Add and the Needs Review list. **#40:** the full application page.
@@ -66,8 +69,8 @@ Steps 2, 3 and 4 can run in parallel once step 1 is merged.
 2. **#42:** the communication log and AI summaries. The summaries use the Claude hand-off only until the J5 Gemini gate passes.
 
 **J5: Follow-ups with AI**
-1. **#43:** follow-up scheduling and history. Reply detection (Q9, decided); the Gmail part waits for R1 (#36).
-2. **#44:** the provider interface, context preview, pseudonymisation and check, with the Claude hand-off first. Gate before Gemini is turned on: the owner checks Google's current terms. Gmail context (Q6, decided) waits for R1 (#36).
+1. **#43:** follow-up scheduling and history. Reply detection (Q9, decided); the Gmail part is unavailable after C10 until a new decision.
+2. **#44:** the provider interface, context preview, pseudonymisation and check, with the Claude hand-off first. Gate before Gemini is turned on: the owner checks Google's current terms. Gmail context (Q6) is unavailable after C10 until a new decision.
 3. **#45:** the email, LinkedIn and WhatsApp drafts.
 
 **J6: Extension spike** (in parallel with J2–J5)
@@ -75,7 +78,7 @@ Steps 2, 3 and 4 can run in parallel once step 1 is merged.
 2. **#25:** personal use or publish, only if the spike is a go.
 
 ## Risks
-- **R1 (blocking): the `scripts.run` OAuth scopes.** The token may need full Gmail and send-mail access. Mitigation: no #36 step 2 work before the owner accepts the scopes.
+- **Resolved by C10 (2026-12-16):** R1 (blocking): the `scripts.run` OAuth scopes. The token may need full Gmail and send-mail access. Mitigation: no #36 step 2 work before the owner accepts the scopes.
 - **R2–R4: deployment, token expiry and triggers.** Moving the script to a standard Cloud project could affect the 7 AM trigger, Testing-mode tokens may expire every 7 days, and `onEdit` or `Spreadsheet.copy` may need extra scopes. Mitigation: the feasibility test checks each one.
 - **The live Sheet is the only copy of the real data.** Mitigation:
   - every J1 change is tried on a copy of the Sheet first;

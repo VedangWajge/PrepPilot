@@ -1,5 +1,5 @@
 # Intent: personal job-search tracker with grounded AI follow-ups
-Author: Vedang Wajge. Status: draft, updated 2026-12-15 (all sixteen open questions decided; spec conflicts C1–C9 and interpretations I1–I7 decided; see the Decision log at the end).
+Author: Vedang Wajge. Status: draft, updated 2026-12-16 (all sixteen open questions decided; spec conflicts C1–C9 and interpretations I1–I7 decided; C10 makes the Sheet intake only; see the Decision log at the end).
 Sources: `docs/requirements/final_talk.md` (requirements interview, the latest decision wins), `job-tracker/apps-script/Code.js` (the live Apps Script), `docs/PLAN-prep-app-and-job-tracker.md` (earlier plan, now superseded where it disagrees with this file).
 
 How to read this file: **Confirmed** means decided in the requirements interview. **Proposed** means suggested but not yet decided. **Recommendation** is the author's suggested default for an open question and is not a requirement until it is accepted. A coding agent must not turn Proposed or Recommendation items into features without that sign-off.
@@ -29,7 +29,7 @@ One personal web app, a **command centre for the job search**, that works alongs
 - When email detection finds an application but a field is missing, ambiguous or uncertain, it **still creates the record** and marks it `Needs Review`. A LinkedIn "sent to X" confirmation, which has no job title, is the main case.
 - `Needs Review` is a **data-quality flag, separate from status**. A record can be `Applied` and `Needs Review` at the same time.
 - I open the record, fill or correct the fields, and clear the flag.
-- **Where the flag lives (Decided, C3):** the Google Sheet is the source of truth for the Needs Review flag. The Apps Script sets it, even when the app is closed. The app reads and shows it, and clears it only through the authenticated Apps Script write path. SQLite keeps a synchronised copy, with the review reasons and related details.
+- **Superseded by C10 (2026-12-16):** the flag now lives in the app; the Sheet's Review column is read as intake only, and the flag is cleared in the app. Original: **Where the flag lives (Decided, C3):** the Google Sheet is the source of truth for the Needs Review flag. The Apps Script sets it, even when the app is closed. The app reads and shows it, and clears it only through the authenticated Apps Script write path. SQLite keeps a synchronised copy, with the review reasons and related details.
 
 **3. Statuses (Confirmed)**
 Fixed list for Phase 1 (statuses are not customisable):
@@ -54,7 +54,7 @@ Status rules (Decided, C6):
 - Automation never changes On Hold, Technical Interview or HR Interview, and never moves an application back to an earlier stage.
 - No separate per-application "freeze automation" toggle in Phase 1.
 - Ghosted (Decided, C9 and I3): applications still Applied after 45 days with no reply become Ghosted, as today. The number of days is configurable, and the safeguards above still apply. The 45-day count restarts **only when I manually move an application into Applied**; other status changes and edits do not reset it.
-- Direct edits to the Status column in the Sheet count as manual changes too (Decided, I1).
+- Direct edits to the Status column in the Sheet count as manual changes too (Decided, I1). **Superseded by C10 (2026-12-16):** status changes are made in the app; a hand edit in the Sheet is treated as intake, like the script's changes.
 
 **4. Dashboard (Confirmed: all seven elements)**
 1. Total applications.
@@ -181,7 +181,7 @@ AI-based follow-up scheduling, custom statuses, a dedicated Networking Dashboard
 - **This repository (PrepPilot)**: the new FastAPI backend and React frontend live here, under `job-tracker/`, next to `interview-prep/` and `.claude/agents/`, which Phase 2 reuses. The milestones M0–M5 in `docs/PLAN-prep-app-and-job-tracker.md` and on GitHub must be **regrouped around Phase 1 and Phase 2** before work starts.
 
 ## Constraints
-**Tech direction (Confirmed):** React frontend, Python FastAPI backend, the existing Apps Script and Google Sheet, Gmail.
+**Tech direction (Confirmed):** React frontend, Python FastAPI backend, the existing Apps Script and Google Sheet, Gmail. (**Changed by C10, 2026-12-16:** the Apps Script and the Sheet stay, as the email intake; the app's own database is the record.)
 
 **Migration (Confirmed: gradual)**
 - Phase 1 keeps the Apps Script, its 7 AM run, and its email summary.
@@ -275,7 +275,7 @@ Each question is now decided. The original context is kept so the reasoning stay
 1. **AI provider for Phase 1.** **DECIDED:** a hybrid, provider-independent design. Gemini free tier is the default, and the Claude Pro manual hand-off is the fallback. The full rules are under Constraints > AI provider and cost.
 2. **Database and source of truth.** **DECIDED:** all three recommendations accepted.
    - **SQLite with the SQLAlchemy ORM** for Phase 1, so it can move to Postgres later.
-   - **Hybrid source of truth:** the Sheet owns the existing application fields (columns B–P). SQLite owns the new entities: contacts, application–contact links, communications, follow-up history and resumes, plus the review reasons and related details.
+   - **Superseded by C10 (2026-12-16):** SQLite is the source of truth for all application data. Original: **Hybrid source of truth:** the Sheet owns the existing application fields (columns B–P). SQLite owns the new entities: contacts, application–contact links, communications, follow-up history and resumes, plus the review reasons and related details.
    - **Clarified by C3:** the operational **Needs Review flag** lives in the Sheet, which is its source of truth. SQLite keeps a synchronised copy. (The earlier wording gave "review flags" to SQLite.)
    - A **stable UUID-based App ID** in new column R of the Sheet, because row numbers and the formula column A are not stable.
 3. **Status mapping and the Apps Script status logic.** **DECIDED:** accepted.
@@ -291,8 +291,8 @@ Each question is now decided. The original context is kept so the reasoning stay
    - Moves to **Accepted, Rejected or Withdrawn** ask for confirmation.
    - **Every** manual status change writes a timeline entry.
    - Automation still only moves statuses forward (C6).
-6. **How to fetch Gmail threads for grounding.** **DECIDED:** an Apps Script function returns recent thread text for a given company or contact email. The app calls it through the authenticated Apps Script API (`scripts.run`), **subject to the blocking risk R1** (see question 7). Phase 2 can move this to the Gmail API in FastAPI.
-7. **How the app and the Apps Script avoid writing over each other.** **DECIDED:** accepted; transport set by C2.
+6. **How to fetch Gmail threads for grounding.** **Unavailable after C10 (2026-12-16)** until a new decision (the `scripts.run` path was rejected). Original: **DECIDED:** an Apps Script function returns recent thread text for a given company or contact email. The app calls it through the authenticated Apps Script API (`scripts.run`), **subject to the blocking risk R1** (see question 7). Phase 2 can move this to the Gmail API in FastAPI.
+7. **How the app and the Apps Script avoid writing over each other.** **Superseded by C10 (2026-12-16):** the app does not write to the Sheet, so they cannot write over each other. Original: **DECIDED:** accepted; transport set by C2.
    - The app writes to the Sheet **only through the Apps Script**, in functions that take the same `LockService` lock as `dailyRun`, so the two never write at the same moment.
    - **Transport (C2):** the app calls these functions through Google's authenticated Apps Script API (`scripts.run`) with OAuth. There is no public `doPost` or `doGet` endpoint. (The earlier wording named a `doPost` endpoint.) A small feasibility test of deployment, OAuth scopes and quotas comes before the full build.
    - **Blocking risk (R1):** `scripts.run` may require the app's token to carry every scope the script uses, including full Gmail and send-mail. The full integration does not start until the test shows the actual scopes, and whether authenticated access, the shared lock, minimum necessary permissions and the existing Gmail automation can all hold together. Security is not compromised just to keep this architecture; if they cannot all hold, I decide the way forward.
@@ -302,10 +302,10 @@ Each question is now decided. The original context is kept so the reasoning stay
    - The same normalised company and title, applied within ±3 days: a duplicate.
    - **Refined:** no job title on one side, but the same company and a confirmation within 3 days, **from any source** (for example, a second LinkedIn "sent to Acme" email, or LinkedIn and then Indeed for Acme, both without a title): a **possible duplicate**. A different source does not prove a different job. No new row is created; the existing row is flagged for review, with the email's details, so a genuinely different application is never silently discarded.
    - Anything else is a new application. Two applications to the same company are not assumed to be the same job.
-9. **How to tell the recruiter has replied and stop the reminder.** **DECIDED:** any inbound email from the linked contact, or any communication I log for the pair, dated after the last outbound follow-up, pauses that follow-up and shows "Reply received: review" on the dashboard. **Until R1 passes**, Gmail thread retrieval (question 6) and automatic reply detection from Gmail are unavailable; communications I log by hand still work, and authentication or security is never weakened to get around R1.
+9. **How to tell the recruiter has replied and stop the reminder.** **DECIDED** (the Gmail half is unavailable after C10 until a new decision; logged communications still work): any inbound email from the linked contact, or any communication I log for the pair, dated after the last outbound follow-up, pauses that follow-up and shows "Reply received: review" on the dashboard. **Until R1 passes**, Gmail thread retrieval (question 6) and automatic reply detection from Gmail are unavailable; communications I log by hand still work, and authentication or security is never weakened to get around R1.
 10. **Phone number for WhatsApp.** **DECIDED:** an optional phone field (with country code) on the contact profile, used only to build the chat link `https://wa.me/<number>?text=<message>`. Sending stays manual. Phone numbers stay in local SQLite, are never committed to git, and are replaced with placeholders before any AI request. Tests use made-up numbers.
 11. **Indeed detection.** (The script has no Indeed parser, and it ignores `match.indeed` emails, which are job alerts.) **DECIDED:** first inspect which Indeed emails actually arrive, then add a parser for **genuine application confirmations only**, following the LinkedIn pattern and setting `Needs Review` when a field is missing.
-12. **Needs Review in the Sheet.** **DECIDED:** Sheet column **S**, named `Review`. Formula column Q stays as it is. The script sets the flag when it creates a row with missing fields; the app clears it through the script (C3). Unmatched status emails stay in the Today tab's Review list, because guessing a row would risk a false update.
+12. **Needs Review in the Sheet.** (The script still sets column S; after C10 the app reads it as intake and clears the flag in its own database.) **DECIDED:** Sheet column **S**, named `Review`. Formula column Q stays as it is. The script sets the flag when it creates a row with missing fields; the app clears it through the script (C3). Unmatched status emails stay in the Today tab's Review list, because guessing a row would risk a false update.
 13. **Storing resumes.** **DECIDED:** each resume is a label (for example `Backend-v3`) plus an optional local path or link. Each application records which label was sent. No files are uploaded to any server in Phase 1.
 14. **Ghosted after 45 days.** **DECIDED (through C9):** keep the 45-day default, make the number of days configurable, and keep the agreed status safeguards.
 15. **Chrome extension feasibility.** **DECIDED:** a one-to-two-day spike, using Manifest V3 and reading only the page I am viewing. Go or no-go is decided on page-structure stability, LinkedIn's terms, and effort compared with manual logging. It is built in Phase 1 only if it is feasible **and** compliant.
@@ -331,3 +331,10 @@ Each question is now decided. The original context is kept so the reasoning stay
 **2026-12-15: remaining open questions 4–6, 8–13, 15 and 16.** All decided, as written under each question above. Earlier decisions are unchanged: SQLite + SQLAlchemy, the hybrid source of truth, C2, C3, C5, C6, I1–I7, and **R1** as a blocking risk (it now also covers questions 6 and 9's Gmail part). Question 8 was then refined the same day: a title-less possible duplicate, from any source, flags the existing row instead of creating a new one; I decide whether to merge it or add it separately.
 
 `spec.md` §14.2 lists the implementation risks these decisions create, and §15 lists the owner checks that still gate work.
+
+**2026-12-16: C10, the Sheet becomes intake only (`spec.md` §14.4).** The R1 check on #36 showed that calling the script through `scripts.run` would give the app's token full Gmail, send-mail and trigger access. That was **not approved**. A narrower writer script could not share the daily run's lock or its manual-change records, so I chose to stop writing to the Sheet:
+- My own database (SQLite) is the source of truth for every application field and the Needs Review flag. I maintain applications in the dashboard.
+- The app never writes to the Sheet. Its Google access stays read-only.
+- The Apps Script and the 7 AM Gmail run stay as they are. The app reads the Sheet as an **intake**: new rows become applications; a change from the script is applied when I haven't changed that field in the app, and otherwise becomes a suggestion I accept or dismiss; a status is never changed automatically if mine is a locked one; rows removed from the Sheet are kept.
+- The database is backed up automatically every day to a local backups folder, which can later point to Google Drive.
+- Superseded: C2, C3, the hybrid source of truth in question 2, question 7 and I1. Gmail context (question 6) and Gmail reply detection (question 9) are unavailable until I decide another way.

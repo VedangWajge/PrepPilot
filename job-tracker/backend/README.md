@@ -71,6 +71,17 @@ and unreadable dates are listed in the run's `conflicts` and never guessed at. I
 have moved, the sync stops and names the column. Old status names are shown as the new names;
 nothing is written back to the Sheet.
 
+## Reading applications
+- `GET /api/applications` lists them for the table and Kanban. Query: `status` (repeat it for
+  several), `needs_review=true|false`, `q` (searches company, job title and location, matching
+  `%` and `_` literally), `sort` (for example `-applied_on`; empty values always come last),
+  `limit` (default 500, at most 1000) and `offset`. The reply is `{total, items}`.
+- `GET /api/applications/{id}` returns the full record for the side panel and full page: the
+  long notes, the job description, linked contacts (without phone numbers), communications and
+  the activity timeline, newest first.
+
+Both are read-only. Rows that have left the Sheet are hidden.
+
 ## Backups
 The database is the only record of your edits (decision C10), so the backend backs it up every
 day it runs: at start-up if today's copy is missing, and then checked every hour.
