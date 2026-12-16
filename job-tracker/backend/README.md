@@ -70,9 +70,13 @@ run any number of times: a second run changes nothing.
 
 - Rows are matched by their App ID (column R). For each one the app keeps a **baseline**, the
   row as last seen, and acts only on what changed since.
-- A **new row** becomes an application, unless it matches one you created in the app (the same
-  duplicate rule as the script). Then the row is **linked** to it; a possible match is linked
-  and flagged for review.
+- A **new row** is checked against every application:
+  - the same job link as exactly one application: the row is **linked** to it (no new
+    application; the row's later changes reach it);
+  - the same job link as several, or the same company and job title (or a missing title) with
+    dates within 3 days: it is created and **flagged** as a possible duplicate, naming the
+    matches. Nothing is merged automatically;
+  - otherwise it becomes a new application.
 - A **changed field** is applied if the app still holds the old value. If you changed that
   field in the app, the Sheet's value becomes a **suggestion** instead. A status is never
   changed automatically when the app's status is On Hold, Technical Interview, HR Interview,

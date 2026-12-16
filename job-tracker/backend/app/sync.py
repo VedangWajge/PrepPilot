@@ -3,7 +3,8 @@
 The app's database is the source of truth. The Sheet is read only as an intake of what the Apps
 Script found in Gmail, and nothing is ever written back to it. For each Sheet row the sync keeps
 a baseline (the row as last seen) and acts only on what changed since then:
-- a new App ID becomes an application, unless the duplicate rule links it to an existing one;
+- a new App ID is checked against every application: one with the same job link gets the row
+  linked to it; a less certain match is created and flagged with its matches; else it is created;
 - a changed field is applied if the app still holds the old value, and otherwise becomes a
   suggestion for the owner (a locked or unknown status is never applied automatically);
 - new "Needs review" notes, or Review being set, flag the application; only the app clears it;
@@ -25,7 +26,14 @@ from sqlalchemy import delete, select
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.db import get_or_create_owner
-from app.duplicates import Listing, duplicate_check, norm, norm_url
+from app.duplicates import (
+    NEAR_DAYS,
+    Listing,
+    duplicate_check,
+    is_unknown_company,
+    norm,
+    norm_url,
+)
 from app.google.sheets_reader import NotConnected, SheetsReader
 from app.models import (
     Activity,
@@ -79,6 +87,7 @@ class Counts:
     removed: int = 0
     suggested: int = 0
     linked: int = 0
+    possible: int = 0
 
 
 def to_text(value: Any) -> Any:
@@ -122,11 +131,6 @@ class _Intake:
         self.changed: set[str] = set()  # application ids changed in this sync
         if not self.baselines:
             self.bootstrap()
-        # A new Sheet row is checked against the applications made in the app, which the script
-        # can't see. Rows the script added were already checked by its own duplicate rule, so two
-        # Sheet rows are never merged here; they are only listed (duplicate_rows).
-        linked = {b.application_id for b in self.baselines.values()}
-        self.pool = [self._listing(a) for a in self.apps.values() if a.id not in linked]
 
     def bootstrap(self) -> None:
         """The first sync under C10. Every application imported before it gets a baseline equal
@@ -140,10 +144,6 @@ class _Intake:
                                  sheet_values=app_values(app), removed_at=app.deleted_in_sheet_at)
             self.session.add(base)
             self.baselines[app.id] = base
-
-    @staticmethod
-    def _listing(app: Application) -> Listing:
-        return Listing(app.company, app.role, app.job_link, app.applied_on, key=app.id)
 
     def activity(self, app_id: str, kind: str, payload: dict[str, Any] | None = None) -> None:
         self.session.add(Activity(owner_id=self.owner_id, application_id=app_id, type=kind,
@@ -159,18 +159,51 @@ class _Intake:
 
     # -- rows the sync has not seen before ---------------------------------------------------
 
+    def matches(self, row: SheetRow) -> tuple[str, list[Application]]:
+        """The owner's duplicate rule for a new Sheet row, against every application:
+        - the same job link as exactly one application: "duplicate";
+        - the same job link as several, or the same company and job title (or a missing title)
+          with dates within NEAR_DAYS: "possible", with every match;
+        - otherwise "new"."""
+        url = norm_url(row.job_link)
+        if url:
+            same = [a for a in self.apps.values() if norm_url(a.job_link) == url]
+            if len(same) == 1:
+                return "duplicate", same
+            if same:
+                return "possible", same
+        if is_unknown_company(row.company) or row.applied_on is None:
+            return "new", []
+        company, role = norm(row.company), norm(row.role or "")
+        near = [
+            a for a in self.apps.values()
+            if not is_unknown_company(a.company) and norm(a.company) == company
+            and a.applied_on is not None and abs((a.applied_on - row.applied_on).days) <= NEAR_DAYS
+            and (not role or not a.role or norm(a.role) == role)
+        ]
+        return ("possible", near) if near else ("new", [])
+
     def new_row(self, row: SheetRow) -> None:
-        candidate = Listing(row.company, row.role, row.job_link, row.applied_on, key=None)
-        result = duplicate_check(self.pool, candidate)
-        if result.kind == "new" or result.match is None:
-            self.create(row)
+        kind, found = self.matches(row)
+        if kind == "duplicate":
+            self.link(row, found[0])
             return
-        target = self.apps[result.match.key]  # type: ignore[index]
-        self.pool = [p for p in self.pool if p.key != target.id]
+        app = self.create(row)
+        if kind == "possible":
+            # Never merged automatically: the owner compares them in Needs Review.
+            ids = sorted(a.id for a in found)
+            listed = "; ".join(f"{a.company}, {a.role or 'no job title'}"
+                               for a in sorted(found, key=lambda a: a.id))
+            self.activity(app.id, "possible_duplicate", {"matches": ids})
+            self.flag(app, f"Possible duplicate of {listed}")
+            self.counts.possible += 1
+
+    def link(self, row: SheetRow, target: Application) -> None:
+        """The row is the same job as `target` (same link): its changes reach `target` from now."""
         values = sheet_values(row)
         self.baseline(row, target.id, values)
         self.activity(target.id, "sheet_row_linked",
-                      {"sheet_app_id": row.app_id, "row": row.row_number, "kind": result.kind})
+                      {"sheet_app_id": row.app_id, "row": row.row_number})
         # With no baseline to compare, an empty app field takes the Sheet's value and a different
         # status waits for the owner. Other differences (spelling, say) are left as the owner has
         # them; the row's later changes are merged three ways from here.
@@ -182,12 +215,9 @@ class _Intake:
                 self.suggest(target, row.app_id, field, ours, theirs)
             elif ours in (None, ""):
                 self.apply(target, field, ours, theirs)
-        if result.kind == "possible":
-            what = f"{row.company}, {row.role or 'no job title'}"
-            self.flag(target, f"Possible duplicate: Sheet row {row.row_number} ({what})")
         self.counts.linked += 1
 
-    def create(self, row: SheetRow) -> None:
+    def create(self, row: SheetRow) -> Application:
         fields = {f: getattr(row, f) for f in MERGE_FIELDS}
         app = Application(id=row.app_id, owner_id=self.owner_id, sheet_row_hint=row.row_number,
                           sheet_synced_at=self.now, sheet_notes=row.sheet_notes, **fields)
@@ -201,6 +231,7 @@ class _Intake:
         self.baseline(row, app.id, sheet_values(row))
         self.activity(app.id, "imported_from_sheet", {"row": row.row_number})
         self.counts.created += 1
+        return app
 
     # -- rows seen before: the three-way intake ----------------------------------------------
 
@@ -279,14 +310,15 @@ class _Intake:
     # -- rows that left the Sheet ------------------------------------------------------------
 
     def removed(self, seen: set[str]) -> None:
-        # An application has at most one Sheet row: only applications with no row are linked.
+        # An application linked to several rows is still in the Sheet while one of them is.
+        present = {b.application_id for k, b in self.baselines.items() if k in seen}
         for key, base in self.baselines.items():
             if key in seen or base.removed_at is not None:
                 continue
             base.removed_at = self.now
             app = self.apps.get(base.application_id)
             # The application stays and is shown (C10); it is only marked.
-            if app is not None and app.deleted_in_sheet_at is None:
+            if app is not None and app.id not in present and app.deleted_in_sheet_at is None:
                 app.deleted_in_sheet_at = self.now
                 self.activity(app.id, "removed_from_sheet")
                 self.counts.removed += 1
@@ -428,8 +460,11 @@ class SyncService:
                       finished_at=self._clock(), rows_seen=counts.rows_seen,
                       created=counts.created, updated=counts.updated, conflicts=conflicts,
                       error=error)
-        if counts.removed:
-            run.conflicts = [*conflicts, {"type": "removed_rows", "count": counts.removed}]
+        info = [{"type": kind, "count": n} for kind, n in (
+            ("removed_rows", counts.removed), ("suggested_changes", counts.suggested),
+            ("linked_rows", counts.linked), ("possible_duplicates", counts.possible)) if n]
+        if info:
+            run.conflicts = [*conflicts, *info]
         session.add(run)
         session.flush()
         old = session.scalars(select(SyncRun.id).order_by(SyncRun.started_at.desc())

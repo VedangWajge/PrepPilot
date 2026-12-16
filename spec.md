@@ -805,10 +805,14 @@ then chose to stop writing to the Sheet at all.
    updating statuses, setting Review and appending notes in the Sheet, and sending the summary email.
 4. **The sync is an intake.** For each Sheet App ID it keeps a **baseline**: the Sheet values as
    last seen. Each sync compares the Sheet with the baseline and acts only on what changed:
-   - **A new App ID:** the §6.4 duplicate rule runs against SQLite. A new application is created.
-     For a duplicate, the Sheet row is **linked** to the existing application (so its later changes
-     reach it) and nothing is created. For a possible duplicate, it is linked and the existing
-     application is flagged for review.
+   - **A new App ID** (rule set by the owner on 2026-12-16, replacing "a possible duplicate is
+     linked") is checked against **every** application in SQLite, imported or created in the app:
+     - the same job link (normalised) as exactly one application: a **duplicate**. The Sheet row
+       is **linked** to it (its later changes reach it) and nothing is created;
+     - the same job link as several applications, or the same normalised company and job title
+       (or a missing title) with applied dates within ±3 days: a **possible duplicate**. The row is
+       **created and flagged** for review, naming every match. Nothing is merged automatically;
+     - otherwise a new application is created.
    - **A changed field (B–O):** a three-way comparison of baseline, Sheet and app. If the app still
      holds the baseline value, the Sheet value is **applied**. If the app already holds the new
      value, nothing happens. Otherwise the change becomes a **suggestion** that the owner accepts or
