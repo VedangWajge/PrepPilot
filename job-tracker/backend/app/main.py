@@ -13,6 +13,7 @@ from pydantic import BaseModel, ConfigDict
 from sqlalchemy.orm import Session, sessionmaker
 
 from app import __version__
+from app.backup import BackupError, BackupService
 from app.config import Settings
 from app.db import database_url, make_engine, make_session_factory
 from app.google.auth import GoogleAuth, GoogleAuthError, GoogleNotConfigured
@@ -47,6 +48,7 @@ def create_app(
     google: GoogleAuth | None = None,
     session_factory: sessionmaker[Session] | None = None,
     sync: SyncService | None = None,
+    backups: BackupService | None = None,
 ) -> FastAPI:
     settings = settings or Settings.from_env()
     token = token or new_token()
@@ -59,14 +61,19 @@ def create_app(
         GoogleSheetsReader(google.credentials),
         is_connected=lambda: google.status().connected,
     )
+    backups = backups or BackupService(
+        settings.database_path, settings.backups_dir, keep_days=settings.backup_keep_days
+    )
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
-        task = None
+        tasks = []
         if settings.sync_interval_seconds > 0:
-            task = asyncio.create_task(_sync_loop(sync, settings.sync_interval_seconds))
+            tasks.append(asyncio.create_task(_sync_loop(sync, settings.sync_interval_seconds)))
+        if settings.backup_check_seconds > 0:
+            tasks.append(asyncio.create_task(_backup_loop(backups, settings.backup_check_seconds)))
         yield
-        if task:
+        for task in tasks:
             task.cancel()
 
     # The interactive docs and the OpenAPI schema are off: nothing needs them in this local app.
@@ -76,6 +83,7 @@ def create_app(
     app.state.google = google
     app.state.sessions = session_factory
     app.state.sync = sync
+    app.state.backups = backups
     app.add_middleware(LocalOnlyMiddleware, settings=settings, token=token)
     install_problem_handlers(app)
 
@@ -112,6 +120,7 @@ def create_app(
             "google": request.app.state.google.status().as_dict(),
             "sync": {"ready": service.readiness() is None, "not_ready_reason": service.readiness(),
                      "last_run": runs[0] if runs else None},
+            "backup": request.app.state.backups.status(),
         }
 
     @api.post("/google/connect")
@@ -161,8 +170,34 @@ def create_app(
     def sync_runs(request: Request, limit: int = 20) -> list[dict]:
         return request.app.state.sync.runs(limit=max(1, min(limit, 100)))
 
+    @api.get("/backups")
+    def list_backups(request: Request) -> dict:
+        service: BackupService = request.app.state.backups
+        return {**service.status(), "backups": [b.as_dict() for b in service.list()]}
+
+    @api.post("/backup", response_model=None)
+    def backup_now(request: Request) -> dict | JSONResponse:
+        # A plain `def`: copying the database runs in a worker thread.
+        try:
+            return request.app.state.backups.backup_now().as_dict()
+        except BackupError as exc:
+            return problem(500, f"Backup failed: {exc}")
+
     app.include_router(api)
     return app
+
+
+async def _backup_loop(service: BackupService, interval: float) -> None:
+    """Makes today's backup at start-up if it is missing, then checks again every `interval`
+    seconds, so a backup is made each day the app is open. Never lets an error end the loop."""
+    while True:
+        try:
+            await asyncio.to_thread(service.ensure_today)
+        except BackupError as exc:
+            log.warning("backup failed: %s", exc)
+        except Exception as exc:  # keep the loop alive
+            log.warning("backup error: %s", type(exc).__name__)
+        await asyncio.sleep(interval)
 
 
 async def _sync_loop(service: SyncService, interval: float) -> None:
