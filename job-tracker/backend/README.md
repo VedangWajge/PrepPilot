@@ -81,3 +81,24 @@ nothing is written back to the Sheet.
   the activity timeline, newest first.
 
 Both are read-only. Rows that have left the Sheet are hidden.
+
+## Backups
+The database is the only record of your edits (decision C10), so the backend backs it up every
+day it runs: at start-up if today's copy is missing, and then checked every hour.
+- Where: `backups\` inside the data directory (`%LOCALAPPDATA%\PrepPilot\backups`), one file per
+  day, named `preppilot-YYYY-MM-DD.db`. Copies older than 30 days are removed; the newest is always
+  kept. A folder inside a git repository is refused.
+- Move it (for example to a Google Drive folder later): set `PREPPILOT_BACKUP_DIR` to that folder
+  and restart the backend.
+- Back up now: `POST /api/backup`. See them: `GET /api/backups`. The last one is also in
+  `GET /api/system/status`.
+- Each copy is made with SQLite's online backup and must pass `PRAGMA integrity_check` before it
+  is kept.
+
+**Restore:**
+1. Stop the backend.
+2. In the data directory, rename `preppilot.db` **and** any `preppilot.db-wal` and
+   `preppilot.db-shm` next to it (for example add `.old`). Keep them together until you are sure:
+   the `-wal` file holds the old database's latest changes.
+3. Copy the backup you want into the data directory as `preppilot.db`.
+4. Start the backend.

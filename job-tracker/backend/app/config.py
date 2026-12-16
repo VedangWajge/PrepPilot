@@ -15,6 +15,7 @@ from pathlib import Path
 HOST = "127.0.0.1"
 PORT = 8765
 ENV_DATA_DIR = "PREPPILOT_DATA_DIR"
+ENV_BACKUP_DIR = "PREPPILOT_BACKUP_DIR"  # for example a Google Drive-synced folder, later
 
 
 class ConfigError(Exception):
@@ -52,10 +53,21 @@ class Settings:
     port: int = PORT
     sync_interval_seconds: float = 600  # spec D6: every 10 minutes while the app is open; 0 = off
     frontend_dist: Path = field(default_factory=default_frontend_dist)
+    # Daily backups (spec §14.4 rule 6). None means `backups/` in the data directory.
+    backup_folder: Path | None = None
+    backup_keep_days: int = 30
+    backup_check_seconds: float = 3600  # how often to check that today's backup exists; 0 = off
 
     @classmethod
     def from_env(cls, env: Mapping[str, str] | None = None) -> Settings:
-        return cls(data_dir=default_data_dir(env))
+        env = os.environ if env is None else env
+        folder = env.get(ENV_BACKUP_DIR)
+        return cls(data_dir=default_data_dir(env),
+                   backup_folder=Path(folder).expanduser() if folder else None)
+
+    @property
+    def backups_dir(self) -> Path:
+        return self.backup_folder or self.data_dir / "backups"
 
     @property
     def origin(self) -> str:
