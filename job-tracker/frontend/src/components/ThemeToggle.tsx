@@ -1,7 +1,7 @@
 import { useState } from "react";
 
 export type Theme = "system" | "light" | "dark";
-const KEY = "preppilot-theme"; // the only thing the app keeps in localStorage; never a secret
+const KEY = "preppilot-theme"; // with the Applications view below, the only things the app keeps in localStorage; never a secret
 const ORDER: Theme[] = ["system", "light", "dark"];
 
 export function applyTheme(theme: Theme): void {

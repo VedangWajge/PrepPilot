@@ -1,26 +1,84 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
+import { changeStatus } from "../../api/applications";
 import { api } from "../../api/client";
-import type { ApplicationList } from "../../api/types";
+import type { ApplicationList, ApplicationSummary } from "../../api/types";
+import { Dialog } from "../../components/Dialog";
 import { StatusChip } from "../../components/StatusChip";
 import { todayInIndia } from "../../lib/format";
 import { ApplicationsTable, TableSkeleton } from "./ApplicationsTable";
+import { NEEDS_CONFIRMATION } from "./fields";
+import { KanbanBoard } from "./KanbanBoard";
 import { ApplicationPanel } from "./panel/ApplicationPanel";
 import { FilterBar } from "./FilterBar";
 import { apiQuery, hasFilters, readFilters, writeFilters, type Filters } from "./filters";
 import styles from "./ApplicationsPage.module.css";
 import { SyncLine } from "./SyncLine";
+import { isView, ViewSwitch, type View } from "./ViewSwitch";
 
 const SEARCH_DELAY_MS = 250;
+const VIEW_KEY = "preppilot-view"; // the last view chosen, kept in this browser only
 
 export function ApplicationsPage() {
   const [params, setParams] = useSearchParams();
   const filters = useMemo(() => readFilters(params), [params]);
   const [search, setSearch] = useState(filters.q);
-  const [openId, setOpenId] = useState<string | null>(null);
+  const queryClient = useQueryClient();
+  const [pending, setPending] = useState<{ app: ApplicationSummary; status: string } | null>(null);
+  const [movingId, setMovingId] = useState<string | null>(null);
+  const [moved, setMoved] = useState("");
+  const [moveError, setMoveError] = useState("");
 
-  const update = (next: Filters) => setParams(writeFilters(next), { replace: true });
+  // The open application and the view live in the address too; filter changes keep them.
+  const openId = params.get("app");
+  const view: View = isView(params.get("view"))
+    ? (params.get("view") as View)
+    : isView(localStorage.getItem(VIEW_KEY))
+      ? (localStorage.getItem(VIEW_KEY) as View)
+      : "table";
+  const withKept = (p: URLSearchParams) => {
+    for (const key of ["view", "app"]) {
+      const value = params.get(key);
+      if (value) p.set(key, value);
+    }
+    return p;
+  };
+  const update = (next: Filters) => setParams(withKept(writeFilters(next)), { replace: true });
+  const setOpenId = (id: string | null) => {
+    const p = new URLSearchParams(params);
+    if (id) p.set("app", id);
+    else p.delete("app");
+    setParams(p, { replace: true });
+  };
+  const chooseView = (next: View) => {
+    localStorage.setItem(VIEW_KEY, next);
+    const p = new URLSearchParams(params);
+    p.set("view", next);
+    setParams(p, { replace: true });
+  };
+
+  /** Moves one application. Accepted, Rejected and Withdrawn are confirmed first (Q5). */
+  const requestMove = (app: ApplicationSummary, status: string) => {
+    if (NEEDS_CONFIRMATION.includes(status)) setPending({ app, status });
+    else void saveMove(app, status, false);
+  };
+  const saveMove = async (app: ApplicationSummary, status: string, confirm: boolean) => {
+    setPending(null);
+    setMovingId(app.id);
+    setMoved("");
+    setMoveError("");
+    try {
+      await changeStatus(app.id, app.status, status, confirm);
+      setMoved(`Moved ${app.company} to ${status}.`);
+    } catch (e) {
+      setMoveError(`Couldn't move ${app.company}. ${e instanceof Error ? e.message : ""} Nothing was changed.`);
+    } finally {
+      setMovingId(null);
+      void queryClient.invalidateQueries({ queryKey: ["applications"] });
+      void queryClient.invalidateQueries({ queryKey: ["application", app.id] });
+    }
+  };
 
   // The search box types freely; the list follows once typing pauses.
   useEffect(() => {
@@ -57,6 +115,17 @@ export function ApplicationsPage() {
         <SyncLine />
       </div>
       <FilterBar filters={filters} search={search} onSearch={setSearch} onChange={update} />
+      <div className={styles.viewRow}>
+        <ViewSwitch view={view} onChange={chooseView} />
+        <p role="status" className="muted">
+          {moved}
+        </p>
+      </div>
+      {moveError && (
+        <p role="alert" className={styles.problem}>
+          {moveError}
+        </p>
+      )}
       <div aria-live="polite" className={`${styles.count} muted`}>
         {query.data &&
           (query.data.total > query.data.items.length
@@ -98,7 +167,11 @@ export function ApplicationsPage() {
         </div>
       )}
 
-      {query.data && query.data.items.length > 0 && (
+      {query.data && query.data.items.length > 0 && view === "kanban" && (
+        <KanbanBoard items={query.data.items} onOpen={setOpenId} onMove={requestMove} movingId={movingId} />
+      )}
+
+      {query.data && query.data.items.length > 0 && view === "table" && (
         <ApplicationsTable
           items={query.data.items}
           sort={filters.sort}
@@ -109,6 +182,22 @@ export function ApplicationsPage() {
       )}
 
       {openId && <ApplicationPanel key={openId} id={openId} onClose={closePanel} />}
+
+      {pending && (
+        <Dialog title="Confirm the move" role="alertdialog" onClose={() => setPending(null)} initialFocus="button">
+          <p>
+            Move <strong>{pending.app.company}</strong> to <strong>{pending.status}</strong>? You can change it again later.
+          </p>
+          <div className={styles.actions}>
+            <button type="button" onClick={() => setPending(null)}>
+              Cancel
+            </button>
+            <button type="button" onClick={() => void saveMove(pending.app, pending.status, true)}>
+              Yes, move to {pending.status}
+            </button>
+          </div>
+        </Dialog>
+      )}
     </section>
   );
 }

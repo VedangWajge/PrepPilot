@@ -1,0 +1,73 @@
+.toggle { display: inline-flex; align-items: center; gap: 8px; margin: 4px 0 12px; }
+
+.scroller {
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  padding: 12px;
+}
+
+.board { display: flex; gap: 12px; align-items: flex-start; width: max-content; }
+
+.column {
+  width: 260px;
+  flex: none;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  padding: 8px;
+}
+.column.over { border-style: dashed; border-color: var(--accent); }
+
+/* Empty columns shrink to a narrow labelled strip. */
+.collapsed { width: 44px; padding: 8px 4px; min-height: 140px; }
+.collapsed .heading { writing-mode: vertical-rl; margin: 0 auto; white-space: nowrap; }
+
+/* Neutral headers: text with a hairline border, no hue per status (C7). */
+.heading {
+  margin: 0 0 8px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--border);
+  font-size: 0.9375rem;
+}
+
+.cards { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+
+.card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 8px 10px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  cursor: grab;
+}
+.card[aria-busy="true"] { opacity: 0.6; }
+
+.open {
+  border: 0;
+  background: transparent;
+  padding: 0 2px;
+  min-height: 24px;
+  font-weight: 600;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.small { font-size: 0.875rem; }
+
+.move { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 4px; }
+.move select {
+  font: inherit;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  min-height: 32px;
+  max-width: 100%;
+}
+.moveButton { margin-top: 4px; }

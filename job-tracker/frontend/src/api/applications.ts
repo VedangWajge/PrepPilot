@@ -27,3 +27,15 @@ export const dismissSuggestion = (id: string, suggestionId: string) =>
   api<ApplicationDetail>(`${base(id)}/suggestions/${encodeURIComponent(suggestionId)}/dismiss`, {
     method: "POST",
   });
+
+export interface NewApplication {
+  company: string;
+  role: string;
+  status?: string;
+  location?: string | null;
+  job_link?: string | null;
+  applied_on?: string | null;
+}
+
+export const createApplication = (body: NewApplication) =>
+  api<ApplicationDetail>("/api/applications", { method: "POST", body });

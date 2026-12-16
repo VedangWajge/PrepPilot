@@ -1,0 +1,28 @@
+.button { margin-left: auto; display: inline-flex; align-items: center; gap: 8px; }
+.key {
+  font: inherit;
+  font-size: 0.75rem;
+  padding: 0 6px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  color: var(--text-muted);
+}
+.notice { font-size: 0.875rem; color: var(--text-muted); max-width: 360px; }
+
+.field { display: flex; flex-direction: column; gap: 4px; margin-bottom: 12px; }
+.field label { font-weight: 600; font-size: 0.875rem; }
+.field input,
+.field select {
+  font: inherit;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  min-height: 32px;
+  padding: 4px 8px;
+}
+
+.problem { margin: 8px 0; padding: 8px 12px; border: 1px solid var(--status-critical); border-radius: 8px; }
+.problem p { margin: 0 0 8px; }
+
+.actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px; }
