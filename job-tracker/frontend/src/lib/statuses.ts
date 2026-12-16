@@ -21,3 +21,27 @@ export type Status = (typeof STATUSES)[number];
 export function isStatus(value: string): value is Status {
   return (STATUSES as readonly string[]).includes(value);
 }
+
+export type Tone = "blue" | "violet" | "green" | "red" | "grey";
+
+/** The colour family of a status: where it sits in the search. The label always stays, so colour is never the only cue. */
+export function statusTone(status: string | null): Tone {
+  switch (status) {
+    case "Applied":
+    case "Referral Requested":
+      return "blue";
+    case "Assessment":
+    case "Shortlisted":
+    case "Interview Scheduled":
+    case "Technical Interview":
+    case "HR Interview":
+      return "violet";
+    case "Offer":
+    case "Accepted":
+      return "green";
+    case "Rejected":
+      return "red";
+    default:
+      return "grey"; // Wishlist, On Hold, Withdrawn, Ghosted
+  }
+}
