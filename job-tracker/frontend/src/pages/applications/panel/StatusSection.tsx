@@ -1,7 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { changeStatus } from "../../../api/applications";
 import type { ApplicationDetail } from "../../../api/types";
-import { StatusBadge } from "../../../components/StatusBadge";
 import { STATUSES } from "../../../lib/statuses";
 import { NEEDS_CONFIRMATION } from "../fields";
 import { Problem } from "./Problem";
@@ -37,9 +36,6 @@ export function StatusSection({ detail }: { detail: ApplicationDetail }) {
   return (
     <section aria-labelledby={`${selectId}-h`} className={styles.section}>
       <h3 id={`${selectId}-h`}>Status</h3>
-      <p>
-        <StatusBadge status={detail.status} />
-      </p>
       <div className={styles.row}>
         <label htmlFor={selectId}>Change to</label>
         <select
@@ -59,6 +55,7 @@ export function StatusSection({ detail }: { detail: ApplicationDetail }) {
         </select>
         <button
           type="button"
+          className="btn-primary"
           disabled={same || !target || busy}
           onClick={() => (needsConfirm ? setConfirming(true) : submit(false))}
         >
@@ -73,7 +70,7 @@ export function StatusSection({ detail }: { detail: ApplicationDetail }) {
           <button type="button" ref={cancel} onClick={() => setConfirming(false)}>
             Cancel
           </button>
-          <button type="button" disabled={busy} onClick={() => submit(true)}>
+          <button type="button" className="btn-primary" disabled={busy} onClick={() => submit(true)}>
             Yes, move to {target}
           </button>
         </div>

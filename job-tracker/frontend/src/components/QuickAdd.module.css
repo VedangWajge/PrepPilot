@@ -1,28 +1,20 @@
-.button { margin-left: auto; display: inline-flex; align-items: center; gap: 8px; }
+/* On the accent button, the shortcut hint takes the button's own colours. */
 .key {
-  font: inherit;
-  font-size: 0.75rem;
-  padding: 0 6px;
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  color: var(--text-muted);
+  background: transparent;
+  border-color: currentcolor;
+  color: inherit;
 }
-.notice { font-size: 0.875rem; color: var(--text-muted); max-width: 360px; }
+.notice { font-size: var(--text-sm); color: var(--text-muted); max-width: 420px; }
 
 .field { display: flex; flex-direction: column; gap: 4px; margin-bottom: 12px; }
-.field label { font-weight: 600; font-size: 0.875rem; }
+.field label { font-size: var(--text-sm); }
 .field input,
-.field select {
-  font: inherit;
-  color: var(--text);
-  background: var(--bg);
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  min-height: 32px;
-  padding: 4px 8px;
-}
+.field select { width: 100%; }
 
-.problem { margin: 8px 0; padding: 8px 12px; border: 1px solid var(--status-critical); border-radius: 8px; }
+.problem { margin: 8px 0; padding: 8px 12px; border: 1px solid var(--status-critical); border-radius: var(--radius-lg); }
 .problem p { margin: 0 0 8px; }
 
-.actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px; }
+.actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+.notice { order: -1; }
+
+.lede { margin: 0 0 12px; }

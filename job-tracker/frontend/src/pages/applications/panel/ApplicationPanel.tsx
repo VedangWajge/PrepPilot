@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { getApplication } from "../../../api/applications";
+import { Icon } from "../../../components/Icon";
 import { StatusBadge } from "../../../components/StatusBadge";
 import { EditForm, dirtyKeys, type Draft } from "./EditForm";
 import { ReviewSection } from "./ReviewSection";
@@ -70,13 +71,14 @@ export function ApplicationPanel({ id, onClose }: Props) {
           <div>
             <h2 id="panel-title">{detail ? detail.company : "Application"}</h2>
             {detail && (
-              <p className="muted">
-                {detail.role ?? "No job title"} · <StatusBadge status={detail.status} />
+              <p className={styles.sub}>
+                <span className="muted">{detail.role ?? "No job title"}</span>
+                <StatusBadge status={detail.status} />
               </p>
             )}
           </div>
-          <button type="button" onClick={requestClose} aria-label="Close">
-            ✕
+          <button type="button" className="btn-quiet btn-icon" onClick={requestClose} aria-label="Close">
+            <Icon name="x" size={18} />
           </button>
         </header>
 
@@ -86,20 +88,21 @@ export function ApplicationPanel({ id, onClose }: Props) {
             <button type="button" onClick={() => setAskingToDiscard(false)}>
               Keep editing
             </button>
-            <button type="button" onClick={onClose}>
+            <button type="button" className="btn-primary" onClick={onClose}>
               Discard and close
             </button>
           </div>
         )}
 
         {query.isPending && (
-          <div aria-busy="true">
+          <div aria-busy="true" className={styles.body}>
             <p className="sr-only">Loading application</p>
+            <div className={styles.skeleton} aria-hidden="true" />
             <div className={styles.skeleton} aria-hidden="true" />
           </div>
         )}
         {query.isError && (
-          <div role="alert" className={styles.problem}>
+          <div role="alert" className={`${styles.problem} ${styles.inset}`}>
             <p>{query.error.message}</p>
             <button type="button" onClick={() => void query.refetch()}>
               Retry

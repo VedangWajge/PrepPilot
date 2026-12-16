@@ -24,6 +24,13 @@ function conflictsOf(error: Error): FieldConflict[] {
   return Array.isArray(list) ? (list as FieldConflict[]) : [];
 }
 
+/** How the 13 fields are grouped in the panel. Short fields sit two to a row. */
+const GROUPS: Array<{ legend: string; keys: readonly FieldKey[]; short?: boolean }> = [
+  { legend: "Job", keys: ["company", "role", "location", "work_mode", "source", "job_link", "resume_label", "salary"] },
+  { legend: "Dates", keys: ["applied_on", "last_communication_on", "next_followup_on"], short: true },
+  { legend: "Notes", keys: ["notes_long", "job_description"] },
+];
+
 interface Props {
   detail: ApplicationDetail;
   draft: Draft;
@@ -73,45 +80,51 @@ export function EditForm({ detail, draft, setDraft }: Props) {
   };
 
   return (
-    <section aria-labelledby={`${idBase}-h`} className={styles.section}>
-      <h3 id={`${idBase}-h`}>Details</h3>
+    <section aria-label="Details" className={styles.section}>
       <form
         onSubmit={(e) => {
           e.preventDefault();
           if (dirty.length && !busy) void save();
         }}
       >
-        {EDIT_FIELDS.map((f) => {
-          const id = `${idBase}-${f.key}`;
-          const conflicting = shown.some((c) => c.field === f.key);
-          return (
-            <div key={f.key} className={styles.field}>
-              <label htmlFor={id}>{f.label}</label>
-              {f.kind === "long" ? (
-                <textarea
-                  id={id}
-                  rows={4}
-                  value={valueOf(f.key)}
-                  aria-invalid={conflicting || undefined}
-                  onChange={(e) => edit(f.key, e.target.value)}
-                />
-              ) : (
-                <input
-                  id={id}
-                  type={f.kind === "date" ? "date" : "text"}
-                  value={valueOf(f.key)}
-                  aria-invalid={conflicting || undefined}
-                  onChange={(e) => edit(f.key, e.target.value)}
-                />
-              )}
-              {f.key === "job_link" && href && (
-                <a href={href} target="_blank" rel="noopener noreferrer" className={styles.small}>
-                  Open the job link
-                </a>
-              )}
+        {GROUPS.map((group) => (
+          <fieldset key={group.legend} className={styles.group}>
+            <legend>{group.legend}</legend>
+            <div className={group.short ? styles.grid : undefined}>
+              {EDIT_FIELDS.filter((f) => group.keys.includes(f.key)).map((f) => {
+                const id = `${idBase}-${f.key}`;
+                const conflicting = shown.some((c) => c.field === f.key);
+                return (
+                  <div key={f.key} className={styles.field}>
+                    <label htmlFor={id}>{f.label}</label>
+                    {f.kind === "long" ? (
+                      <textarea
+                        id={id}
+                        rows={4}
+                        value={valueOf(f.key)}
+                        aria-invalid={conflicting || undefined}
+                        onChange={(e) => edit(f.key, e.target.value)}
+                      />
+                    ) : (
+                      <input
+                        id={id}
+                        type={f.kind === "date" ? "date" : "text"}
+                        value={valueOf(f.key)}
+                        aria-invalid={conflicting || undefined}
+                        onChange={(e) => edit(f.key, e.target.value)}
+                      />
+                    )}
+                    {f.key === "job_link" && href && (
+                      <a href={href} target="_blank" rel="noopener noreferrer" className={styles.small}>
+                        Open the job link
+                      </a>
+                    )}
+                  </div>
+                );
+              })}
             </div>
-          );
-        })}
+          </fieldset>
+        ))}
 
         {(detail.legacy_contact || detail.sheet_notes) && (
           <dl className={styles.readonly}>
@@ -145,7 +158,7 @@ export function EditForm({ detail, draft, setDraft }: Props) {
               <button type="button" onClick={useCurrent}>
                 Use the current values
               </button>
-              <button type="button" disabled={busy} onClick={keepMine}>
+              <button type="button" className="btn-primary" disabled={busy} onClick={keepMine}>
                 Save my edits anyway
               </button>
             </div>
@@ -153,17 +166,17 @@ export function EditForm({ detail, draft, setDraft }: Props) {
         )}
         {shown.length === 0 && <Problem error={error} />}
 
-        <div className={styles.row}>
-          <button type="submit" disabled={dirty.length === 0 || busy}>
-            Save changes
-          </button>
+        <div className={styles.footer}>
+          <p role="status" className={styles.footerNote}>
+            {dirty.length > 0 ? `${dirty.length} unsaved ${dirty.length === 1 ? "change" : "changes"}` : notice}
+          </p>
           <button type="button" disabled={dirty.length === 0 || busy} onClick={() => setDraft({})}>
             Discard edits
           </button>
+          <button type="submit" className="btn-primary" disabled={dirty.length === 0 || busy}>
+            Save changes
+          </button>
         </div>
-        <p role="status" className="muted">
-          {dirty.length > 0 ? `${dirty.length} unsaved ${dirty.length === 1 ? "change" : "changes"}` : notice}
-        </p>
       </form>
     </section>
   );
