@@ -1,0 +1,12 @@
+/* Spec 11.6 (C7): status badges are neutral, text with a hairline border. Colour is reserved. */
+.badge {
+  display: inline-block;
+  padding: 2px 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 0.875rem;
+  line-height: 1.5;
+  white-space: nowrap;
+}
