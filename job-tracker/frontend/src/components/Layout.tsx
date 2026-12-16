@@ -1,39 +1,61 @@
 import { NavLink, Outlet } from "react-router-dom";
+import { Icon, type IconName } from "./Icon";
 import styles from "./Layout.module.css";
 import { QuickAdd } from "./QuickAdd";
 import { ThemeToggle } from "./ThemeToggle";
 
-const LINKS = [
-  { to: "/", label: "Dashboard", end: true },
-  { to: "/applications", label: "Applications", end: false },
-  { to: "/settings", label: "Settings", end: false },
+const LINKS: Array<{ to: string; label: string; icon: IconName; end: boolean }> = [
+  { to: "/", label: "Dashboard", icon: "dashboard", end: true },
+  { to: "/applications", label: "Applications", icon: "applications", end: false },
 ];
+const SETTINGS = { to: "/settings", label: "Settings", icon: "settings" as IconName, end: false };
+
+function NavItem({ to, label, icon, end }: (typeof LINKS)[number]) {
+  return (
+    <NavLink to={to} end={end} className={({ isActive }) => (isActive ? `${styles.link} ${styles.active}` : styles.link)}>
+      <Icon name={icon} size={18} />
+      <span className={styles.label}>{label}</span>
+    </NavLink>
+  );
+}
 
 export function Layout() {
   return (
-    <>
+    <div className={styles.shell}>
       <a className={styles.skip} href="#main">
         Skip to main content
       </a>
-      <header className={styles.header}>
-        <strong className={styles.brand}>PrepPilot</strong>
-        <nav aria-label="Main">
-          <ul className={styles.nav}>
+      <aside className={styles.sidebar}>
+        <strong className={styles.brand}>
+          <span className={styles.mark} aria-hidden="true">
+            P
+          </span>
+          <span className={styles.label}>PrepPilot</span>
+        </strong>
+        <nav aria-label="Main" className={styles.nav}>
+          <ul>
             {LINKS.map((l) => (
               <li key={l.to}>
-                <NavLink to={l.to} end={l.end} className={({ isActive }) => (isActive ? styles.active : styles.link)}>
-                  {l.label}
-                </NavLink>
+                <NavItem {...l} />
               </li>
             ))}
           </ul>
+          <ul className={styles.bottom}>
+            <li>
+              <NavItem {...SETTINGS} />
+            </li>
+          </ul>
         </nav>
-        <QuickAdd />
-        <ThemeToggle />
-      </header>
-      <main id="main" tabIndex={-1} className={styles.main}>
-        <Outlet />
-      </main>
-    </>
+      </aside>
+      <div className={styles.column}>
+        <header className={styles.topbar}>
+          <QuickAdd />
+          <ThemeToggle />
+        </header>
+        <main id="main" tabIndex={-1} className={styles.main}>
+          <Outlet />
+        </main>
+      </div>
+    </div>
   );
 }
