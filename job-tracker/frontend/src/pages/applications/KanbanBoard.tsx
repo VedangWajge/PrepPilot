@@ -1,5 +1,6 @@
 import { useId, useRef, useState } from "react";
 import type { ApplicationSummary } from "../../api/types";
+import { Icon } from "../../components/Icon";
 import { StatusChip } from "../../components/StatusChip";
 import { formatDate } from "../../lib/format";
 import { STATUSES } from "../../lib/statuses";
@@ -37,6 +38,7 @@ export function KanbanBoard({ items, onOpen, onMove, movingId }: Props) {
 
   return (
     <div>
+      <h2 className="sr-only">Board</h2>
       <label className={styles.toggle}>
         <input type="checkbox" checked={showEmpty} onChange={(e) => setShowEmpty(e.target.checked)} />
         Show empty columns
@@ -64,7 +66,8 @@ export function KanbanBoard({ items, onOpen, onMove, movingId }: Props) {
                 }}
               >
                 <h3 id={`${base}-col${index}`} className={styles.heading}>
-                  {c.name} <span className="muted">{c.cards.length}</span>
+                  <span className={styles.name}>{c.name}</span>{" "}
+                  <span className={styles.count}>{c.cards.length}</span>
                 </h3>
                 {!collapsed && (
                   <ul className={styles.cards}>
@@ -118,16 +121,33 @@ function Card({ a, moving, onOpen, onMove, onDragStart, onDragEnd }: CardProps) 
       }}
       onDragEnd={onDragEnd}
     >
-      <button type="button" className={styles.open} data-open-id={a.id} aria-haspopup="dialog" onClick={() => onOpen(a.id)}>
-        {a.company}
-      </button>
-      <div>{a.role ?? <span className="muted">No job title</span>}</div>
+      <div className={styles.top}>
+        <button type="button" className={styles.open} data-open-id={a.id} aria-haspopup="dialog" onClick={() => onOpen(a.id)}>
+          {a.company}
+        </button>
+        {/* The non-drag way to move a card (WCAG 2.5.7). */}
+        {!picking && (
+          <button
+            type="button"
+            className={`btn-quiet btn-icon ${styles.moveButton}`}
+            disabled={moving}
+            aria-label={`Move ${a.company} to…`}
+            title="Move to…"
+            onClick={() => {
+              setTarget(a.status ?? "");
+              setPicking(true);
+            }}
+          >
+            <Icon name="arrow-right" />
+          </button>
+        )}
+      </div>
+      <div className={styles.role}>{a.role ?? <span className="muted">No job title</span>}</div>
       {a.applied_on && <div className={`${styles.small} muted`}>Applied {formatDate(a.applied_on)}</div>}
       {a.needs_review && <StatusChip kind="warning" label="Needs review" />}
       {moving && <div className={`${styles.small} muted`}>Moving…</div>}
 
-      {/* The non-drag way to move a card (WCAG 2.5.7). */}
-      {picking ? (
+      {picking && (
         <div className={styles.move}>
           <label htmlFor={selectId} className="sr-only">
             Move {a.company} to
@@ -154,19 +174,6 @@ function Card({ a, moving, onOpen, onMove, onDragStart, onDragEnd }: CardProps) 
             Cancel
           </button>
         </div>
-      ) : (
-        <button
-          type="button"
-          className={styles.moveButton}
-          disabled={moving}
-          aria-label={`Move ${a.company} to…`}
-          onClick={() => {
-            setTarget(a.status ?? "");
-            setPicking(true);
-          }}
-        >
-          Move to…
-        </button>
       )}
     </li>
   );

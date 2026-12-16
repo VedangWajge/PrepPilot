@@ -96,6 +96,9 @@ function renderPage(path = "/applications?view=kanban") {
 
 const column = (name: string) => screen.getByRole("group", { name: new RegExp(`^${name} \\d+$`) });
 
+// The toolbar's Status menu button (the table also has a "Status" column header button).
+const statusMenu = () => screen.getAllByRole("button", { name: /^Status/ }).find((b) => b.hasAttribute("aria-expanded"))!;
+
 beforeEach(() => {
   sent = [];
 });
@@ -193,7 +196,8 @@ describe("choosing the view", () => {
     const user = userEvent.setup();
     renderPage("/applications?view=kanban");
     await screen.findByRole("region", { name: "Kanban board" });
-    await user.click(screen.getByRole("button", { name: /Applied/, pressed: false }));
+    await user.click(statusMenu());
+    await user.click(screen.getByRole("checkbox", { name: "Applied" }));
     await waitFor(() => expect(screen.getByTestId("where")).toHaveTextContent("status=Applied"));
     expect(screen.getByTestId("where")).toHaveTextContent("view=kanban");
     await user.click(screen.getByRole("button", { name: "Table" }));
