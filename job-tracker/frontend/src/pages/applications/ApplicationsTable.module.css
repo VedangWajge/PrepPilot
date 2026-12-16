@@ -1,0 +1,65 @@
+.scroller {
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+}
+
+.table {
+  width: 100%;
+  min-width: 860px;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.table th,
+.table td {
+  padding: 8px 12px;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid var(--border);
+}
+
+.table tbody tr:last-child td { border-bottom: 0; }
+
+/* The header stays in view while the rows scroll (spec 11.2). */
+.table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--surface);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.sort {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 4px;
+  border: 0;
+  background: transparent;
+  font-weight: 600;
+}
+.sort:hover { background: var(--bg); }
+
+.arrow { width: 10px; color: var(--text-muted); }
+
+.company { font-weight: 600; }
+.small { font-size: 0.875rem; }
+.clip {
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.review { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
+
+.bar {
+  display: block;
+  height: 14px;
+  border-radius: 4px;
+  background: var(--border);
+}
+.date { white-space: nowrap; }

@@ -1,0 +1,53 @@
+import { describe, expect, it } from "vitest";
+import { daysFrom, formatAgo, formatDate, formatRelative, todayInIndia } from "./format";
+
+describe("formatDate", () => {
+  it("writes 15 Dec 2026", () => {
+    expect(formatDate("2026-12-15")).toBe("15 Dec 2026");
+    expect(formatDate("2026-01-05")).toBe("5 Jan 2026");
+  });
+  it("shows nothing for a missing or unreadable date", () => {
+    expect(formatDate(null)).toBe("");
+    expect(formatDate(undefined)).toBe("");
+    expect(formatDate("soon")).toBe("");
+  });
+  it("does not shift a date by the browser's time zone", () => {
+    expect(formatDate("2026-12-31")).toBe("31 Dec 2026");
+  });
+});
+
+describe("relative dates", () => {
+  const today = "2026-12-15";
+  it("counts whole days", () => {
+    expect(daysFrom("2026-12-17", today)).toBe(2);
+    expect(daysFrom("2026-12-10", today)).toBe(-5);
+    expect(daysFrom("2027-01-01", "2026-12-31")).toBe(1);
+    expect(daysFrom("nope", today)).toBeNull();
+  });
+  it("words them", () => {
+    expect(formatRelative("2026-12-15", today)).toBe("today");
+    expect(formatRelative("2026-12-16", today)).toBe("tomorrow");
+    expect(formatRelative("2026-12-14", today)).toBe("yesterday");
+    expect(formatRelative("2026-12-17", today)).toBe("in 2 days");
+    expect(formatRelative("2026-12-10", today)).toBe("5 days ago");
+    expect(formatRelative("nope", today)).toBe("");
+  });
+  it("takes today in India, not UTC", () => {
+    // 20:00 UTC on 14 Dec is already 15 Dec 01:30 in Asia/Kolkata.
+    expect(todayInIndia(new Date("2026-12-14T20:00:00Z"))).toBe("2026-12-15");
+    expect(todayInIndia(new Date("2026-12-14T18:00:00Z"))).toBe("2026-12-14");
+  });
+});
+
+describe("formatAgo", () => {
+  const now = new Date("2026-12-15T12:00:00Z");
+  it("uses minutes, hours then days", () => {
+    expect(formatAgo("2026-12-15T11:59:40Z", now)).toBe("just now");
+    expect(formatAgo("2026-12-15T11:55:00Z", now)).toBe("5 min ago");
+    expect(formatAgo("2026-12-15T09:00:00Z", now)).toBe("3 h ago");
+    expect(formatAgo("2026-12-12T12:00:00Z", now)).toBe("3 days ago");
+  });
+  it("never goes negative", () => {
+    expect(formatAgo("2026-12-15T12:05:00Z", now)).toBe("just now");
+  });
+});
