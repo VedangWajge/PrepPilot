@@ -1,0 +1,14 @@
+.page { max-width: 720px; }
+.page h1 { margin-bottom: 16px; }
+
+.list { margin: 0; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); }
+.row { display: grid; grid-template-columns: minmax(180px, 1fr) 2fr; gap: 8px 24px; padding: 14px 16px; }
+.row + .row { border-top: 1px solid var(--border); }
+.row dt { font-weight: 600; }
+.row dd { margin: 0; }
+.hint { display: block; font-weight: 400; font-size: var(--text-sm); }
+.last { margin-top: 6px; font-size: var(--text-sm); }
+
+.problem { padding: 8px 12px; border: 1px solid var(--status-critical); border-radius: var(--radius-lg); }
+
+@media (max-width: 600px) { .row { grid-template-columns: 1fr; } }
