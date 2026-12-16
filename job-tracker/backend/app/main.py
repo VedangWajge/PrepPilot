@@ -13,6 +13,7 @@ from pydantic import BaseModel, ConfigDict
 from sqlalchemy.orm import Session, sessionmaker
 
 from app import __version__
+from app.application_writes import build_write_router
 from app.applications import build_router as build_applications_router
 from app.backup import BackupError, BackupService
 from app.config import Settings
@@ -172,6 +173,8 @@ def create_app(
         return request.app.state.sync.runs(limit=max(1, min(limit, 100)))
 
     api.include_router(build_applications_router())
+    api.include_router(build_write_router())
+
     @api.get("/backups")
     def list_backups(request: Request) -> dict:
         service: BackupService = request.app.state.backups

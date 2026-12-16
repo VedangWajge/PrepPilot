@@ -474,11 +474,12 @@ The base is `http://127.0.0.1:8765/api`. JSON bodies use Pydantic models. Errors
 |---|---|---|
 | `GET /dashboard` | Totals, counts by status, due follow-ups, upcoming items, Needs Review list, recent activity | 9 |
 | `GET /applications` | List with filters `status`, `needs_review`, `q`, `sort` | 10–11 |
-| `POST /applications` | Manual add (duplicate check, then the script, then SQLite) | 1, 3 |
+| `POST /applications` | Manual add. **After C10 (§14.4):** saved in SQLite; the same job link as one application is a 409 naming it; a possible duplicate is created and flagged. | 1, 3 |
 | `GET /applications/{id}` | Full detail, including contacts, communications and timeline | 13 |
-| `PATCH /applications/{id}` | Edit. Sheet fields go to `apiUpdateFields`; app fields go to SQLite. Returns 409 with conflicts. | 5 |
+| `PATCH /applications/{id}` | Edit. **After C10:** every field is saved in SQLite, each with the expected old value; a 409 lists the conflicts and saves nothing. | 5 |
 | `POST /applications/{id}/status` | Manual status change with the expected old value | §6.3 |
 | `POST /applications/{id}/review:clear` | Clear Needs Review | 6 |
+| `POST /applications/{id}/suggestions/{sid}/accept`, `…/dismiss` | **C10:** apply or dismiss a Sheet change that was held back. A status follows the manual-change rules, with `confirm` for Accepted, Rejected and Withdrawn. | §14.4 |
 | `GET/POST /contacts`, `GET/PATCH /contacts/{id}` | Contacts directory | 14 |
 | `POST/PATCH/DELETE /applications/{id}/contacts/{contactId}` | Link, update the link fields, unlink | 4, 14 |
 | `POST /communications`, `GET /communications?application_id=&contact_id=` | Log a communication and list them (de-duplicated) | 15–18 |
