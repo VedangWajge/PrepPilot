@@ -1,4 +1,5 @@
 import { NavLink, Outlet } from "react-router-dom";
+import { useReviewQueue } from "../pages/dashboard/useReviewQueue";
 import { Icon, type IconName } from "./Icon";
 import styles from "./Layout.module.css";
 import { QuickAdd } from "./QuickAdd";
@@ -10,16 +11,25 @@ const LINKS: Array<{ to: string; label: string; icon: IconName; end: boolean }> 
 ];
 const SETTINGS = { to: "/settings", label: "Settings", icon: "settings" as IconName, end: false };
 
-function NavItem({ to, label, icon, end }: (typeof LINKS)[number]) {
+function NavItem({ to, label, icon, end, badge }: (typeof LINKS)[number] & { badge?: number }) {
   return (
     <NavLink to={to} end={end} className={({ isActive }) => (isActive ? `${styles.link} ${styles.active}` : styles.link)}>
       <Icon name={icon} size={18} />
       <span className={styles.label}>{label}</span>
+      {badge ? (
+        <>
+          <span className={`${styles.badge} num`} aria-hidden="true">
+            {badge}
+          </span>
+          <span className="sr-only">{`, ${badge} need review`}</span>
+        </>
+      ) : null}
     </NavLink>
   );
 }
 
 export function Layout() {
+  const review = useReviewQueue();
   return (
     <div className={styles.shell}>
       <a className={styles.skip} href="#main">
@@ -36,7 +46,7 @@ export function Layout() {
           <ul>
             {LINKS.map((l) => (
               <li key={l.to}>
-                <NavItem {...l} />
+                <NavItem {...l} badge={l.to === "/" ? review.data?.total : undefined} />
               </li>
             ))}
           </ul>
