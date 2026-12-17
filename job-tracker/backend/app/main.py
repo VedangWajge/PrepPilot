@@ -17,6 +17,7 @@ from app.application_writes import build_write_router
 from app.applications import build_router as build_applications_router
 from app.backup import BackupError, BackupService
 from app.config import Settings
+from app.contacts import build_router as build_contacts_router
 from app.dashboard import build_router as build_dashboard_router
 from app.db import database_url, make_engine, make_session_factory
 from app.google.auth import GoogleAuth, GoogleAuthError, GoogleNotConfigured
@@ -175,6 +176,7 @@ def create_app(
 
     api.include_router(build_applications_router())
     api.include_router(build_dashboard_router())
+    api.include_router(build_contacts_router())
     api.include_router(build_write_router())
 
     @api.get("/backups")
