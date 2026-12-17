@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { Link } from "react-router-dom";
 import { getApplication } from "../../../api/applications";
 import { Icon } from "../../../components/Icon";
 import { StatusBadge } from "../../../components/StatusBadge";
@@ -78,9 +79,24 @@ export function ApplicationPanel({ id, onClose }: Props) {
               </p>
             )}
           </div>
-          <button type="button" className="btn-quiet btn-icon" onClick={requestClose} aria-label="Close">
-            <Icon name="x" size={18} />
-          </button>
+          <div className={styles.headerActions}>
+            {detail && (
+              <Link to={`/applications/${encodeURIComponent(detail.id)}`} className={styles.fullLink}
+                onClick={(e) => {
+                  // Unsaved edits are never dropped silently: ask first, as closing does.
+                  if (unsaved) {
+                    e.preventDefault();
+                    setAskingToDiscard(true);
+                  }
+                }}
+              >
+                Open full page
+              </Link>
+            )}
+            <button type="button" className="btn-quiet btn-icon" onClick={requestClose} aria-label="Close">
+              <Icon name="x" size={18} />
+            </button>
+          </div>
         </header>
 
         {askingToDiscard && (
