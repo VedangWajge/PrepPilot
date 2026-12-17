@@ -68,8 +68,10 @@ def clean_phone(value: Any) -> str | None:
         return None
     squeezed = re.sub(r"[\s.\-()]", "", text)
     if not PHONE.match(squeezed):
-        raise WriteError(422, "Enter the phone number with its country code, starting with + (for example +1, then the number).",
-                         field="phone_e164")
+        raise WriteError(
+            422, "Enter the phone number with its country code, starting with +.",
+            field="phone_e164",
+        )
     return squeezed
 
 
