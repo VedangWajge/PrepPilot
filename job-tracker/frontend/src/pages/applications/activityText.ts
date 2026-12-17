@@ -36,6 +36,20 @@ export function describeActivity(entry: ActivityEntry): string {
       return `Marked as needing review${p.reason ? `: ${String(p.reason)}` : ""}`;
     case "review_cleared":
       return "Review cleared";
+    case "contact_created":
+      return "Contact added";
+    case "contact_edited": {
+      const fields = Array.isArray(p.fields) ? (p.fields as unknown[]).map((f) => String(f).replace(/_e164$|_url$/, "").replace(/_/g, " ")) : [];
+      return fields.length ? `Contact edited: ${fields.join(", ")}` : "Contact edited";
+    }
+    case "contact_linked":
+      return `Linked ${String(p.contact_name ?? "a contact")}`;
+    case "contact_unlinked":
+      return `Unlinked ${String(p.contact_name ?? "a contact")}`;
+    case "contact_link_edited": {
+      const fields = Array.isArray(p.fields) ? (p.fields as unknown[]).map((f) => String(f).replace(/_/g, " ")) : [];
+      return `${String(p.contact_name ?? "A contact")}: ${fields.join(", ") || "link"} changed`;
+    }
     case "removed_from_sheet":
       return "No longer in the Sheet (kept here)";
     case "returned_to_sheet":

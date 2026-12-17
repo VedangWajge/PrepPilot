@@ -1,0 +1,10 @@
+.field { display: flex; flex-direction: column; gap: 4px; margin-bottom: 12px; }
+.field label { font-size: var(--text-sm); }
+.field input, .field select, .field textarea { width: 100%; }
+.hint { font-size: var(--text-xs); }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
+@media (max-width: 479px) { .pair { grid-template-columns: 1fr; } }
+.problem { margin: 0 0 12px; padding: 8px 12px; border: 1px solid var(--status-critical); border-radius: var(--radius-lg); }
+.problem p { margin: 0 0 8px; }
+.problem p:last-child { margin: 0; }
+.actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }

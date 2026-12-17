@@ -105,3 +105,48 @@ export interface Dashboard {
   needs_review: DashboardApps;
   recent_activity: DashboardActivity[];
 }
+
+export interface ContactSummary {
+  id: string;
+  name: string;
+  email: string | null;
+  company: string | null;
+  designation: string | null;
+  contact_type: string | null;
+  linkedin_url: string | null;
+  linked_applications: number;
+}
+
+export interface ContactList {
+  total: number;
+  items: ContactSummary[];
+}
+
+export interface ContactLinkedApplication {
+  link_id: string;
+  application_id: string;
+  company: string;
+  role: string | null;
+  status: string | null;
+  role_on_application: string | null;
+  referral_status: string;
+  connection_status: string;
+  last_communication_at: string | null;
+}
+
+/** GET /api/contacts/{id}. The phone number comes only from this call (spec Q10). */
+export interface ContactDetail {
+  id: string;
+  name: string;
+  email: string | null;
+  phone_e164: string | null;
+  linkedin_url: string | null;
+  company: string | null;
+  designation: string | null;
+  contact_type: string | null;
+  notes: string | null;
+  created_at: string;
+  updated_at: string;
+  applications: ContactLinkedApplication[];
+  activity: Array<ActivityEntry & { application_id: string | null }>;
+}
