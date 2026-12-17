@@ -1,12 +1,20 @@
 import { useSearchParams } from "react-router-dom";
+import { EmptyState } from "../../components/EmptyState";
 import { ApplicationPanel } from "../applications/panel/ApplicationPanel";
+import { AppRows } from "./AppRows";
 import styles from "./Dashboard.module.css";
+import { RecentActivity } from "./RecentActivity";
 import { ReviewList } from "./ReviewList";
+import { StatTiles } from "./StatTiles";
+import { StatusBars } from "./StatusBars";
+import { useDashboard } from "./useDashboard";
 
-/** The dashboard so far: the Needs Review list. The tiles and the other lists arrive in later steps. */
+/** The dashboard (FR-9): the headline numbers, what is due, what needs a look, recent activity and the status chart. Quick Add is in the top bar. */
 export function Dashboard() {
   const [params, setParams] = useSearchParams();
   const openId = params.get("app");
+  const query = useDashboard();
+  const data = query.data;
 
   const setOpenId = (id: string | null) => {
     const p = new URLSearchParams(params);
@@ -25,9 +33,63 @@ export function Dashboard() {
   return (
     <section>
       <h1>Dashboard</h1>
-      <div className={styles.body}>
-        <ReviewList onOpen={setOpenId} />
+
+      {query.isError && (
+        <div role="alert" className={styles.problem}>
+          <p>Couldn&apos;t load the dashboard numbers. Nothing was changed.</p>
+          <button type="button" onClick={() => void query.refetch()}>
+            Retry
+          </button>
+        </div>
+      )}
+
+      {query.isPending && (
+        <div role="status" aria-label="Loading the dashboard" className={styles.skeletons}>
+          <div className={styles.skeleton} />
+          <div className={styles.skeleton} />
+          <div className={styles.skeleton} />
+          <div className={styles.skeleton} />
+        </div>
+      )}
+
+      {data && <StatTiles data={data} />}
+
+      <div className={styles.columns}>
+        <div className={styles.column}>
+          <section aria-labelledby="due-heading">
+            <h2 id="due-heading">Due today</h2>
+            {data &&
+              (data.followups.items.length === 0 ? (
+                <EmptyState title="No follow-ups due" icon="check">
+                  Dates you set on an application appear here when they arrive.
+                </EmptyState>
+              ) : (
+                <AppRows items={data.followups.items} today={data.today} total={data.followups.total} onOpen={setOpenId} />
+              ))}
+          </section>
+          <section aria-labelledby="coming-heading">
+            <h2 id="coming-heading">Coming up</h2>
+            {data &&
+              (data.upcoming.items.length === 0 ? (
+                <EmptyState title="No interviews or assessments" icon="inbox">
+                  Applications at an assessment or interview stage appear here.
+                </EmptyState>
+              ) : (
+                <AppRows items={data.upcoming.items} today={data.today} total={data.upcoming.total} onOpen={setOpenId} />
+              ))}
+          </section>
+        </div>
+        <div className={styles.column}>
+          <ReviewList onOpen={setOpenId} />
+          <section aria-labelledby="activity-heading">
+            <h2 id="activity-heading">Recent activity</h2>
+            {data && <RecentActivity items={data.recent_activity} onOpen={setOpenId} />}
+          </section>
+        </div>
       </div>
+
+      {data && <StatusBars counts={data.by_status} other={data.other_status} />}
+
       {openId && <ApplicationPanel key={openId} id={openId} onClose={close} />}
     </section>
   );
