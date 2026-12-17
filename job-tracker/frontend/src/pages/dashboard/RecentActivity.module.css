@@ -1,0 +1,8 @@
+.list { margin: 0; padding: 0; list-style: none; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); }
+.row { padding: 10px 16px; }
+.row + .row { border-top: 1px solid var(--border); }
+.what { display: grid; gap: 1px; margin: 0; overflow-wrap: anywhere; }
+.text { font-size: var(--text-sm); }
+.when { margin: 2px 0 0; font-size: var(--text-sm); }
+.open { justify-self: start; min-height: 0; padding: 0; border: 0; background: transparent; box-shadow: none; font-weight: 600; color: var(--text); text-align: left; }
+.open:hover:not(:disabled) { background: transparent; text-decoration: underline; text-underline-offset: 3px; }

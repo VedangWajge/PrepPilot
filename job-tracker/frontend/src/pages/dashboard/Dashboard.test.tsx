@@ -4,7 +4,8 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "../../App";
-import type { ApplicationSummary } from "../../api/types";
+import type { ApplicationSummary, Dashboard as DashboardData } from "../../api/types";
+import { STATUSES } from "../../lib/statuses";
 
 function app(over: Partial<ApplicationSummary> = {}): ApplicationSummary {
   return {
@@ -32,9 +33,28 @@ function app(over: Partial<ApplicationSummary> = {}): ApplicationSummary {
 
 let flagged: ApplicationSummary[];
 let requested: string[];
+let dashboard: DashboardData;
+let dashboardFails = false;
 
-function setUp(list: ApplicationSummary[], failList = false) {
+function dashboardData(over: Partial<DashboardData> = {}): DashboardData {
+  return {
+    today: "2026-12-17",
+    total: 0,
+    added_this_week: 0,
+    by_status: STATUSES.map((status) => ({ status, count: 0 })),
+    other_status: 0,
+    followups: { total: 0, items: [], due_today: 0, overdue: 0 },
+    upcoming: { total: 0, items: [] },
+    needs_review: { total: 0, items: [] },
+    recent_activity: [],
+    ...over,
+  };
+}
+
+function setUp(list: ApplicationSummary[], failList = false, data: DashboardData = dashboardData()) {
   flagged = list;
+  dashboard = data;
+  dashboardFails = false;
   requested = [];
   const meta = document.createElement("meta");
   meta.name = "preppilot-token";
@@ -46,6 +66,10 @@ function setUp(list: ApplicationSummary[], failList = false) {
       const method = init?.method ?? "GET";
       const [path, query = ""] = url.split("?");
       requested.push(`${method} ${path}${query ? "?" + query : ""}`);
+      if (path === "/api/dashboard") {
+        if (dashboardFails) return { ok: false, status: 500, json: async () => ({ title: "Server error", detail: "Boom" }) };
+        return { ok: true, json: async () => dashboard };
+      }
       if (path === "/api/applications") {
         if (failList) return { ok: false, status: 500, json: async () => ({ title: "Server error", detail: "Boom" }) };
         return { ok: true, json: async () => ({ total: flagged.length, items: flagged }) };
@@ -118,5 +142,116 @@ describe("the dashboard's Needs Review list", () => {
     await waitFor(() => expect(requested).toContain("POST /api/applications/a1/review:clear"));
     await waitFor(() => expect(screen.getByText("Nothing needs review")).toBeInTheDocument());
     expect(screen.queryByText(/need review/)).not.toBeInTheDocument();
+  });
+});
+
+function row(over: Partial<ApplicationSummary> = {}) {
+  return app({ needs_review: false, review_reason: null, ...over });
+}
+
+describe("the dashboard's numbers and lists", () => {
+  const rich = () =>
+    dashboardData({
+      total: 181,
+      added_this_week: 28,
+      by_status: STATUSES.map((status) => ({ status, count: status === "Applied" ? 59 : status === "Ghosted" ? 108 : status === "Rejected" ? 10 : 0 })),
+      followups: {
+        total: 3,
+        due_today: 1,
+        overdue: 2,
+        items: [
+          row({ id: "f1", company: "Overdue Co", next_followup_on: "2026-12-14" }),
+          row({ id: "f2", company: "Today Co", next_followup_on: "2026-12-17" }),
+        ],
+      },
+      upcoming: { total: 1, items: [row({ id: "u1", company: "Interview Co", status: "Technical Interview", next_followup_on: "2026-12-20" })] },
+      needs_review: { total: 1, items: [app()] },
+      recent_activity: [
+        { id: "r1", type: "status_changed", actor: "me", payload: { from: "Applied", to: "Offer" }, occurred_at: "2026-12-17T04:00:00Z", application_id: "a1", company: "Acme", role: "Backend Engineer" },
+        { id: "r2", type: "imported_from_sheet", actor: "sync", payload: null, occurred_at: "2026-12-16T04:00:00Z", application_id: null, company: null, role: null },
+      ],
+    });
+
+  it("shows the four stat tiles with their notes", async () => {
+    setUp([app()], false, rich());
+    renderDashboard();
+    const tiles = within(await screen.findByRole("group", { name: "Summary" }));
+    expect(tiles.getByText("181")).toBeInTheDocument();
+    expect(tiles.getByText("+28 this week")).toBeInTheDocument();
+    expect(tiles.getByText("2 overdue")).toBeInTheDocument();
+    expect(tiles.getByText("Next: 20 Dec 2026")).toBeInTheDocument();
+    expect(tiles.getByText("Needs a look")).toBeInTheDocument();
+  });
+
+  it("lists due and overdue follow-ups with an Overdue chip only on the late one", async () => {
+    setUp([app()], false, rich());
+    renderDashboard();
+    const due = within(await screen.findByRole("region", { name: "Due today" }));
+    expect(await due.findByText("Overdue Co")).toBeInTheDocument();
+    expect(due.getByText("Today Co")).toBeInTheDocument();
+    expect(due.getAllByText("Overdue")).toHaveLength(1);
+    expect(due.getByText(/Showing 2 of 3/)).toBeInTheDocument();
+    const coming = within(screen.getByRole("region", { name: "Coming up" }));
+    expect(coming.getByText("Interview Co")).toBeInTheDocument();
+  });
+
+  it("opens the side panel from a dashboard row", async () => {
+    setUp([app()], false, rich());
+    renderDashboard();
+    await userEvent.click(await within(await screen.findByRole("region", { name: "Coming up" })).findByRole("button", { name: "Interview Co" }));
+    expect(await screen.findByRole("dialog")).toBeInTheDocument();
+  });
+
+  it("draws one bar per status in pipeline order, each linking to the filtered list", async () => {
+    setUp([app()], false, rich());
+    renderDashboard();
+    const chart = within(await screen.findByRole("region", { name: "By status" }));
+    const links = chart.getAllByRole("link");
+    expect(links).toHaveLength(14);
+    expect(links[0]).toHaveAccessibleName(/^Wishlist: 0/);
+    expect(links[13]).toHaveAccessibleName(/^Ghosted: 108/);
+    expect(links[1]).toHaveAttribute("href", "/applications?status=Applied");
+  });
+
+  it("switches the status chart to a table with counts and shares", async () => {
+    setUp([app()], false, rich());
+    renderDashboard();
+    await userEvent.click(await screen.findByRole("button", { name: "Show table" }));
+    const table = screen.getByRole("table");
+    const applied = within(table).getByRole("row", { name: /Applied/ });
+    expect(applied).toHaveTextContent("59");
+    expect(applied).toHaveTextContent("33%");
+    await userEvent.click(screen.getByRole("button", { name: "Show chart" }));
+    expect(screen.queryByRole("table")).not.toBeInTheDocument();
+  });
+
+  it("lists recent activity in words, newest first", async () => {
+    setUp([app()], false, rich());
+    renderDashboard();
+    const feed = within(await screen.findByRole("region", { name: "Recent activity" }));
+    const items = await feed.findAllByRole("listitem");
+    expect(items[0]).toHaveTextContent("Acme");
+    expect(items[0]).toHaveTextContent("Applied → Offer");
+    expect(items[1]).toHaveTextContent("Brought in from the Sheet");
+    expect(items[1]).toHaveTextContent("Sheet sync");
+  });
+
+  it("explains each empty list instead of leaving a blank", async () => {
+    setUp([]);
+    renderDashboard();
+    expect(await screen.findByText("No follow-ups due")).toBeInTheDocument();
+    expect(screen.getByText("No interviews or assessments")).toBeInTheDocument();
+    expect(screen.getByText("No activity yet")).toBeInTheDocument();
+    expect(screen.getByText("All clear")).toBeInTheDocument();
+  });
+
+  it("shows an error with Retry when the numbers cannot load, and recovers", async () => {
+    setUp([], false, rich());
+    dashboardFails = true;
+    renderDashboard();
+    expect(await screen.findByText(/Couldn.t load the dashboard numbers/)).toBeInTheDocument();
+    dashboardFails = false;
+    await userEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(await screen.findByText("181")).toBeInTheDocument();
   });
 });

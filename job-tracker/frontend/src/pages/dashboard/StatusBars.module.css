@@ -1,0 +1,19 @@
+.card { padding: 16px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); }
+.head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
+.head h2 { margin: 0; }
+
+.bars { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.bar { display: grid; grid-template-columns: 150px minmax(0, 1fr) 40px; align-items: center; gap: 12px; min-height: 28px; color: var(--text); text-decoration: none; border-radius: var(--radius-sm); }
+.bar:hover { background: var(--sunken); }
+.name { font-size: var(--text-sm); }
+.track { display: block; height: 10px; }
+/* One hue, anchored to the baseline, rounded only at the data end. */
+.fill { display: block; height: 100%; min-width: 2px; background: var(--chart-bar); border-radius: 0 4px 4px 0; }
+.value { font-size: var(--text-sm); text-align: right; }
+
+.table { width: 100%; border-collapse: collapse; font-size: var(--text-sm); }
+.table th, .table td { padding: 6px 8px; text-align: left; border-bottom: 1px solid var(--border); }
+.table td { text-align: right; }
+.table thead th:not(:first-child) { text-align: right; }
+.table tbody th { font-weight: 400; }
+@media (max-width: 599px) { .bar { grid-template-columns: 110px minmax(0, 1fr) 32px; } }

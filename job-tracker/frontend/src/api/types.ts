@@ -76,3 +76,32 @@ export interface FieldConflict {
   expected: string | null;
   current: string | null;
 }
+
+/** What GET /api/dashboard returns (spec 9, FR-9). Lists hold at most 20 rows; `total` is the whole count. */
+export interface DashboardApps {
+  total: number;
+  items: ApplicationSummary[];
+}
+
+export interface DashboardActivity {
+  id: string;
+  type: string;
+  actor: string;
+  payload: Record<string, unknown> | null;
+  occurred_at: string;
+  application_id: string | null;
+  company: string | null;
+  role: string | null;
+}
+
+export interface Dashboard {
+  today: string;
+  total: number;
+  added_this_week: number;
+  by_status: Array<{ status: string; count: number }>;
+  other_status: number;
+  followups: DashboardApps & { due_today: number; overdue: number };
+  upcoming: DashboardApps;
+  needs_review: DashboardApps;
+  recent_activity: DashboardActivity[];
+}
