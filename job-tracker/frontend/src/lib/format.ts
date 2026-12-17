@@ -62,3 +62,19 @@ export function formatDateTime(iso: string | null | undefined): string {
     .replace(/\s?([ap]m)$/i, (_, m: string) => ` ${m.toLowerCase()}`);
   return `${formatDate(day)}, ${time}`;
 }
+
+/** Older syncs wrote "(Company not in email – Indeed)" when an email named no company. */
+const UNKNOWN_COMPANY = /^\(\s*company not in email\s*[–-]\s*(.*?)\s*\)$/i;
+
+/** What to show for a company. The placeholder reads as "Company unknown (Indeed)"; the stored value is untouched. */
+export function companyLabel(company: string | null | undefined): string {
+  const name = (company ?? "").trim();
+  const m = UNKNOWN_COMPANY.exec(name);
+  if (m) return m[1] ? `Company unknown (${m[1]})` : "Company unknown";
+  return name || "Company unknown";
+}
+
+export function isUnknownCompany(company: string | null | undefined): boolean {
+  const name = (company ?? "").trim();
+  return !name || UNKNOWN_COMPANY.test(name);
+}

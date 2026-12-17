@@ -84,3 +84,4 @@
 
 .bar { display: block; height: 12px; border-radius: var(--radius-sm); background: var(--sunken); animation: pulse 1.4s ease-in-out infinite; }
 @keyframes pulse { 50% { opacity: 0.55; } }
+.open.unknown { font-weight: 400; color: var(--text-muted); font-style: italic; }

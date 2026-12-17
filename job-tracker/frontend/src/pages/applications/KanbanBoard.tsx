@@ -2,8 +2,8 @@ import { useId, useRef, useState } from "react";
 import type { ApplicationSummary } from "../../api/types";
 import { Icon } from "../../components/Icon";
 import { StatusChip } from "../../components/StatusChip";
-import { formatDate } from "../../lib/format";
-import { STATUSES } from "../../lib/statuses";
+import { companyLabel, formatDate, isUnknownCompany } from "../../lib/format";
+import { STATUSES, statusTone } from "../../lib/statuses";
 import styles from "./KanbanBoard.module.css";
 
 const NO_STATUS = "No status";
@@ -66,6 +66,7 @@ export function KanbanBoard({ items, onOpen, onMove, movingId }: Props) {
                 }}
               >
                 <h3 id={`${base}-col${index}`} className={styles.heading}>
+                  <span className={styles.dot} style={{ background: `var(--tone-${statusTone(c.name)}-fg)` }} aria-hidden="true" />
                   <span className={styles.name}>{c.name}</span>{" "}
                   <span className={styles.count}>{c.cards.length}</span>
                 </h3>
@@ -122,8 +123,14 @@ function Card({ a, moving, onOpen, onMove, onDragStart, onDragEnd }: CardProps) 
       onDragEnd={onDragEnd}
     >
       <div className={styles.top}>
-        <button type="button" className={styles.open} data-open-id={a.id} aria-haspopup="dialog" onClick={() => onOpen(a.id)}>
-          {a.company}
+        <button
+          type="button"
+          className={`${styles.open} ${isUnknownCompany(a.company) ? styles.unknown : ""}`}
+          data-open-id={a.id}
+          aria-haspopup="dialog"
+          onClick={() => onOpen(a.id)}
+        >
+          {companyLabel(a.company)}
         </button>
         {/* The non-drag way to move a card (WCAG 2.5.7). */}
         {!picking && (
@@ -131,7 +138,7 @@ function Card({ a, moving, onOpen, onMove, onDragStart, onDragEnd }: CardProps) 
             type="button"
             className={`btn-quiet btn-icon ${styles.moveButton}`}
             disabled={moving}
-            aria-label={`Move ${a.company} to…`}
+            aria-label={`Move ${companyLabel(a.company)} to…`}
             title="Move to…"
             onClick={() => {
               setTarget(a.status ?? "");
@@ -150,7 +157,7 @@ function Card({ a, moving, onOpen, onMove, onDragStart, onDragEnd }: CardProps) 
       {picking && (
         <div className={styles.move}>
           <label htmlFor={selectId} className="sr-only">
-            Move {a.company} to
+            Move {companyLabel(a.company)} to
           </label>
           <select id={selectId} value={target} onChange={(e) => setTarget(e.target.value)}>
             {!a.status && <option value="">No status</option>}

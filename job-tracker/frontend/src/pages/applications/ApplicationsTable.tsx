@@ -2,7 +2,7 @@ import type { ApplicationSummary } from "../../api/types";
 import { Icon } from "../../components/Icon";
 import { StatusBadge } from "../../components/StatusBadge";
 import { StatusChip } from "../../components/StatusChip";
-import { formatDate, formatRelative } from "../../lib/format";
+import { companyLabel, formatDate, formatRelative, isUnknownCompany } from "../../lib/format";
 import { nextSort, sortState, type SortColumn } from "./filters";
 import styles from "./ApplicationsTable.module.css";
 
@@ -66,7 +66,7 @@ function Row({ a, today, onOpen }: { a: ApplicationSummary; today: string; onOpe
       <th scope="row" className={styles.company}>
         <button
           type="button"
-          className={styles.open}
+          className={`${styles.open} ${isUnknownCompany(a.company) ? styles.unknown : ""}`}
           data-open-id={a.id}
           aria-haspopup="dialog"
           onClick={(e) => {
@@ -74,7 +74,7 @@ function Row({ a, today, onOpen }: { a: ApplicationSummary; today: string; onOpe
             onOpen(a.id);
           }}
         >
-          {a.company}
+          {companyLabel(a.company)}
         </button>
         {a.removed_from_sheet_at && <span className={`${styles.removed} muted`}>Removed from the Sheet</span>}
       </th>
