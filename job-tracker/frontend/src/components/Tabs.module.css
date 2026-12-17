@@ -1,0 +1,20 @@
+.list { display: flex; gap: 4px; border-bottom: 1px solid var(--border); overflow-x: auto; overflow-y: hidden; }
+.tab {
+  position: relative;
+  flex: none;
+  min-height: 40px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--radius) var(--radius) 0 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+  font-weight: 500;
+}
+.tab:hover:not(:disabled) { background: var(--sunken); color: var(--text); }
+.tab[aria-selected="true"] { color: var(--text); }
+/* The selected tab sits on a 2px accent rule that overlaps the list's border. */
+.tab[aria-selected="true"]::after { content: ""; position: absolute; left: 8px; right: 8px; bottom: 0; height: 2px; background: var(--accent); }
+.hint { margin-left: 6px; font-size: var(--text-xs); font-weight: 400; color: var(--text-muted); }
+.panel { padding: 16px 0; }
+.panel:focus-visible { outline-offset: 2px; }

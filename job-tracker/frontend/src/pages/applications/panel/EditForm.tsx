@@ -25,19 +25,29 @@ function conflictsOf(error: Error): FieldConflict[] {
 }
 
 /** How the 13 fields are grouped in the panel. Short fields sit two to a row. */
-const GROUPS: Array<{ legend: string; keys: readonly FieldKey[]; short?: boolean }> = [
+/** The group names, for a screen that shows only some of them. */
+export type GroupName = "Job" | "Dates" | "Job description" | "Notes";
+
+const GROUPS: Array<{ legend: GroupName; keys: readonly FieldKey[]; short?: boolean }> = [
   { legend: "Job", keys: ["company", "role", "location", "work_mode", "source", "job_link", "resume_label", "salary"] },
   { legend: "Dates", keys: ["applied_on", "last_communication_on", "next_followup_on"], short: true },
-  { legend: "Notes", keys: ["notes_long", "job_description"] },
+  { legend: "Notes", keys: ["notes_long"] },
+  { legend: "Job description", keys: ["job_description"] },
 ];
 
 interface Props {
   detail: ApplicationDetail;
   draft: Draft;
   setDraft: (next: Draft) => void;
+  /** Show only these groups (the full page splits them across tabs). Default: all. */
+  groups?: readonly GroupName[];
+  /** Show the Sheet-only data (old contact text and notes) under the fields. The full page shows it elsewhere. */
+  showSheetData?: boolean;
+  /** On the full page the save bar sits in the page, not edge to edge in a drawer. */
+  inline?: boolean;
 }
 
-export function EditForm({ detail, draft, setDraft }: Props) {
+export function EditForm({ detail, draft, setDraft, groups, showSheetData = true, inline = false }: Props) {
   const idBase = useId();
   const { run, busy, error, notice, setError } = useAction(detail.id);
   const dirty = dirtyKeys(draft);
@@ -87,9 +97,9 @@ export function EditForm({ detail, draft, setDraft }: Props) {
           if (dirty.length && !busy) void save();
         }}
       >
-        {GROUPS.map((group) => (
+        {GROUPS.filter((g) => !groups || groups.includes(g.legend)).map((group) => (
           <fieldset key={group.legend} className={styles.group}>
-            <legend>{group.legend}</legend>
+            <legend className={groups?.length === 1 ? "sr-only" : undefined}>{group.legend}</legend>
             <div className={group.short ? styles.grid : undefined}>
               {EDIT_FIELDS.filter((f) => group.keys.includes(f.key)).map((f) => {
                 const id = `${idBase}-${f.key}`;
@@ -126,7 +136,7 @@ export function EditForm({ detail, draft, setDraft }: Props) {
           </fieldset>
         ))}
 
-        {(detail.legacy_contact || detail.sheet_notes) && (
+        {showSheetData && (detail.legacy_contact || detail.sheet_notes) && (
           <dl className={styles.readonly}>
             {detail.legacy_contact && (
               <>
@@ -166,7 +176,7 @@ export function EditForm({ detail, draft, setDraft }: Props) {
         )}
         {shown.length === 0 && <Problem error={error} />}
 
-        <div className={styles.footer}>
+        <div className={inline ? `${styles.footer} ${styles.footerInline}` : styles.footer}>
           <p role="status" className={styles.footerNote}>
             {dirty.length > 0 ? `${dirty.length} unsaved ${dirty.length === 1 ? "change" : "changes"}` : notice}
           </p>

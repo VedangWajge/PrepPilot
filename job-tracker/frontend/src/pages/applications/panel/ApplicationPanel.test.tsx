@@ -144,11 +144,11 @@ describe("opening and closing the panel", () => {
   it("keeps Tab inside the panel, wrapping in both directions", async () => {
     setUp(detail());
     const { user, dialog } = await openPanel();
-    const close = within(dialog).getByRole("button", { name: "Close" });
+    const first = within(dialog).getByRole("link", { name: "Open full page" }); // the first control, left of Close
     const last = within(dialog).getByLabelText("Job description"); // the last control in the panel
     last.focus();
     await user.tab();
-    expect(close).toHaveFocus(); // wrapped to the first control
+    expect(first).toHaveFocus(); // wrapped to the first control
     await user.tab({ shift: true });
     expect(last).toHaveFocus(); // and back to the last
   });
