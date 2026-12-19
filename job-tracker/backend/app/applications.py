@@ -15,11 +15,11 @@ from pydantic import BaseModel
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
+from app.communications import list_communications
 from app.models import (
     Activity,
     Application,
     ApplicationContact,
-    Communication,
     Contact,
     IntakeSuggestion,
     SuggestionState,
@@ -147,10 +147,7 @@ def application_detail(session: Session, app_id: str) -> dict[str, Any] | None:
         .where(ApplicationContact.application_id == app_id)
         .order_by(Contact.name, ApplicationContact.id)
     ).all()
-    communications = session.scalars(
-        select(Communication).where(Communication.application_id == app_id)
-        .order_by(Communication.occurred_at.desc(), Communication.id)
-    ).all()
+    communications = list_communications(session, application_id=app_id)
     activity = session.scalars(
         select(Activity).where(Activity.application_id == app_id)
         .order_by(Activity.occurred_at.desc(), Activity.id)
@@ -175,11 +172,7 @@ def application_detail(session: Session, app_id: str) -> dict[str, Any] | None:
             }
             for link, c in contacts
         ],
-        "communications": [
-            {"id": m.id, "channel": m.channel, "direction": m.direction, "source": m.source,
-             "occurred_at": _iso(m.occurred_at), "original_text": m.original_text}
-            for m in communications
-        ],
+        "communications": communications,
         "suggestions": [
             {"id": x.id, "field": x.field, "app_value": x.app_value, "sheet_value": x.sheet_value,
              "sheet_app_id": x.sheet_app_id, "created_at": _iso(x.created_at)}

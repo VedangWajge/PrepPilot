@@ -28,7 +28,7 @@ from app.models import (
     new_id,
     utcnow,
 )
-from app.problems import problem
+from app.problems import WriteError, problem
 from app.statuses import STATUSES
 
 # field -> (kind, longest allowed, required). "text" and "long" are stripped; "" becomes empty.
@@ -52,12 +52,6 @@ FIELD_RULES: dict[str, tuple[str, int | None, bool]] = {
 EDITABLE = tuple(f for f in FIELD_RULES if f != "legacy_contact")
 # Moving to one of these asks for confirmation first (Q5).
 NEEDS_CONFIRMATION = frozenset({"Accepted", "Rejected", "Withdrawn"})
-
-
-class WriteError(Exception):
-    def __init__(self, status: int, detail: str, **extra: Any) -> None:
-        super().__init__(detail)
-        self.status, self.detail, self.extra = status, detail, extra
 
 
 def to_text(value: Any) -> Any:

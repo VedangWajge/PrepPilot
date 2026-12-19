@@ -24,6 +24,7 @@ from sqlalchemy.orm import Session
 
 from app.application_writes import WriteError
 from app.applications import application_detail
+from app.communications import list_communications
 from app.db import get_or_create_owner
 from app.models import (
     Activity,
@@ -246,6 +247,7 @@ def contact_detail(session: Session, contact_id: str) -> dict[str, Any] | None:
              "occurred_at": _iso(a.occurred_at), "application_id": a.application_id}
             for a in activity
         ],
+        "communications": list_communications(session, contact_id=contact_id),
     }
 
 
