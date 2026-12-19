@@ -4,6 +4,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { ApiError } from "../../api/client";
 import { editContact, getContact, type ContactFields } from "../../api/contacts";
 import type { ContactDetail } from "../../api/types";
+import { CommunicationLog } from "../../components/CommunicationLog";
 import { EmptyState } from "../../components/EmptyState";
 import { Icon } from "../../components/Icon";
 import { StatusBadge } from "../../components/StatusBadge";
@@ -176,6 +177,14 @@ export function ContactPage() {
                 ))}
               </ul>
             )}
+          </section>
+
+          <section className={styles.card}>
+            <CommunicationLog
+              entries={c.communications}
+              contactId={c.id}
+              choices={c.applications.map((a) => ({ id: a.application_id, label: `${companyLabel(a.company)}${a.role ? ` · ${a.role}` : ""}` }))}
+            />
           </section>
 
           <section className={styles.card} aria-labelledby="hist-h">
