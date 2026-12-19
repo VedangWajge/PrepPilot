@@ -11,7 +11,7 @@ const COLUMNS: Array<{ key: SortColumn; label: string }> = [
   { key: "role", label: "Job title" },
   { key: "status", label: "Status" },
   { key: "applied_on", label: "Applied" },
-  { key: "next_followup_on", label: "Next follow-up" },
+  { key: "followup_due_on", label: "Next follow-up" },
   { key: "location", label: "Location" },
   { key: "needs_review", label: "Review" },
 ];
@@ -86,12 +86,13 @@ function Row({ a, today, onOpen }: { a: ApplicationSummary; today: string; onOpe
       </td>
       <td className={styles.date}>{formatDate(a.applied_on)}</td>
       <td className={styles.date}>
-        {a.next_followup_on && (
+        {a.followup_due_on && (
           <>
-            {formatDate(a.next_followup_on)}
-            <span className={`${styles.rel} muted`}>{formatRelative(a.next_followup_on, today)}</span>
+            {formatDate(a.followup_due_on)}
+            <span className={`${styles.rel} muted`}>{formatRelative(a.followup_due_on, today)}</span>
           </>
         )}
+        {a.reply_received && <StatusChip kind="warning" label="Reply received" />}
       </td>
       <td className={styles.cell}>{a.location}</td>
       <td>

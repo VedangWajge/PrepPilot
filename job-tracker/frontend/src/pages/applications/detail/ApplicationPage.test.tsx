@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -20,6 +20,8 @@ function detail(over: Partial<ApplicationDetail> = {}): ApplicationDetail {
     status: "Applied",
     resume_label: null,
     next_followup_on: null,
+    followup_due_on: null,
+    reply_received: false,
     last_communication_on: null,
     salary: null,
     needs_review: false,
@@ -37,6 +39,8 @@ function detail(over: Partial<ApplicationDetail> = {}): ApplicationDetail {
     activity: [{ id: "x1", type: "created", actor: "me", payload: null, occurred_at: "2026-12-01T09:00:00Z" }],
     contacts: [],
     communications: [],
+    followups: [],
+    followup_interval_days: null,
     ...over,
   };
 }
@@ -192,6 +196,56 @@ describe("the full application page", () => {
     renderAt("/applications/zzz");
     expect(await screen.findByText("Application not found")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Applications" })).toBeInTheDocument();
+  });
+});
+
+const followup = (over: Record<string, unknown> = {}) => ({
+  id: "f1", application_id: "a1", company: "Acme", role: "Backend Engineer", application_status: "Applied",
+  application_contact_id: null, contact_id: null, contact_name: null, due_on: "2026-12-27", interval_days: 7,
+  state: "scheduled", display_state: "scheduled", overdue_days: 0, channel_used: null, completed_at: null,
+  communication_id: null, created_at: "2026-12-20T09:00:00Z", ...over,
+});
+
+describe("the follow-up section on the application page", () => {
+  it("says when nothing is scheduled and mentions the Sheet's date", async () => {
+    setUp(detail({ next_followup_on: "2026-12-30" }));
+    renderAt("/applications/a1");
+    expect(await screen.findByText(/No follow-up scheduled in the app\. The Sheet has 30 Dec 2026/)).toBeInTheDocument();
+  });
+
+  it("lists an open follow-up with its actions, and keeps finished ones under History", async () => {
+    setUp(
+      detail({
+        followups: [
+          followup(),
+          followup({ id: "f0", state: "done", display_state: "done", due_on: "2026-12-10", channel_used: "email" }),
+        ] as unknown as ApplicationDetail["followups"],
+      }),
+    );
+    renderAt("/applications/a1");
+    expect(await screen.findByRole("button", { name: "Mark as done" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Change date" })).toBeInTheDocument();
+    expect(screen.getByText("History (1)")).toBeInTheDocument();
+  });
+
+  it("schedules a follow-up for the chosen date", async () => {
+    setUp(detail());
+    renderAt("/applications/a1");
+    await userEvent.click(await screen.findByRole("button", { name: /^Schedule/ }));
+    const date = await screen.findByLabelText("Follow up on");
+    fireEvent.change(date, { target: { value: "2026-12-28" } });
+    await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Schedule" }));
+    await waitFor(() => expect(sent.some((s) => s.method === "POST" && s.path === "/api/applications/a1/followups")).toBe(true));
+    expect(sent.find((s) => s.path === "/api/applications/a1/followups")!.body).toMatchObject({ due_on: "2026-12-28" });
+  });
+
+  it("saves this application's own interval", async () => {
+    setUp(detail());
+    renderAt("/applications/a1");
+    const box = await screen.findByLabelText("Repeat every (days)");
+    await userEvent.type(box, "12");
+    await userEvent.click(screen.getByRole("button", { name: "Save", description: "" }));
+    await waitFor(() => expect(sent).toContainEqual({ method: "PUT", path: "/api/applications/a1/followup-interval", body: { interval_days: 12 } }));
   });
 });
 

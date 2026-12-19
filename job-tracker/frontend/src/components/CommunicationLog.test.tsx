@@ -29,12 +29,14 @@ let failWith: { status: number; body: unknown } | null;
 function application(): ApplicationDetail {
   return {
     id: "a1", company: "Acme", role: "Backend Engineer", location: null, work_mode: null, source: null, job_link: null,
-    applied_on: "2026-12-01", status: "Applied", resume_label: null, next_followup_on: null, last_communication_on: null,
+    applied_on: "2026-12-01", status: "Applied", resume_label: null, next_followup_on: null, followup_due_on: null, reply_received: false, last_communication_on: null,
     salary: null, needs_review: false, review_reason: null, updated_at: "2026-12-01T09:00:00Z", removed_from_sheet_at: null,
     pending_suggestions: 0, legacy_contact: null, sheet_notes: null, notes_long: null, job_description: null,
     sheet_synced_at: null, created_at: "2026-12-01T09:00:00Z", suggestions: [], activity: [],
-    contacts: [{ link_id: "l1", contact_id: "c1", name: "Asha Rao", email: null, linkedin_url: null, company: null, designation: null, contact_type: null, role_on_application: null, referral_status: "none", connection_status: "none", last_communication_at: null }],
+    contacts: [{ link_id: "l1", contact_id: "c1", name: "Asha Rao", email: null, linkedin_url: null, company: null, designation: null, contact_type: null, role_on_application: null, referral_status: "none", connection_status: "none", followup_interval_days: null, last_communication_at: null }],
     communications: entries,
+    followups: [],
+    followup_interval_days: null,
   };
 }
 

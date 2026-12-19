@@ -1,11 +1,66 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useId, useState } from "react";
 import { api } from "../api/client";
+import { getFollowupSettings, putFollowupSettings } from "../api/followups";
 import type { SystemStatus } from "../api/types";
 import { StatusChip } from "../components/StatusChip";
 import styles from "./Settings.module.css";
 
 function formatTime(iso: string): string {
   return new Date(iso).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "medium", timeStyle: "short" });
+}
+
+/** FR-19: the default number of days between follow-ups. */
+function FollowupInterval() {
+  const id = useId();
+  const queryClient = useQueryClient();
+  const query = useQuery({ queryKey: ["followup-settings"], queryFn: getFollowupSettings });
+  const [draft, setDraft] = useState<string | null>(null);
+  const [error, setError] = useState<Error | null>(null);
+  const [saved, setSaved] = useState(false);
+  const current = query.data?.default_interval_days;
+  const value = draft ?? (current !== undefined ? String(current) : "");
+  const days = Number(value);
+  const valid = value.trim() !== "" && Number.isInteger(days) && days >= 1 && days <= 365;
+
+  return (
+    <div className={styles.row}>
+      <dt>
+        <label htmlFor={id}>Follow-up interval</label>
+        <span className={`${styles.hint} muted`}>Days between follow-ups. An application or a contact can use its own.</span>
+      </dt>
+      <dd>
+        {query.isError ? (
+          <span role="alert">Couldn&apos;t load it. {query.error.message}</span>
+        ) : (
+          <form
+            className={styles.inline}
+            onSubmit={(e) => {
+              e.preventDefault();
+              setError(null);
+              setSaved(false);
+              putFollowupSettings(days)
+                .then(async () => {
+                  await queryClient.invalidateQueries({ queryKey: ["followup-settings"] });
+                  setDraft(null);
+                  setSaved(true);
+                })
+                .catch((err: unknown) => setError(err instanceof Error ? err : new Error(String(err))));
+            }}
+          >
+            <input id={id} type="number" inputMode="numeric" min={1} max={365} value={value} onChange={(e) => { setDraft(e.target.value); setSaved(false); }} aria-invalid={!valid || undefined} />
+            <button type="submit" disabled={!valid || draft === null || days === current}>
+              Save
+            </button>
+            <span role="status" className="muted">
+              {saved ? "Saved." : ""}
+            </span>
+            {error && <span role="alert">{error.message} Nothing was changed.</span>}
+          </form>
+        )}
+      </dd>
+    </div>
+  );
 }
 
 export function Settings() {
@@ -67,6 +122,7 @@ export function Settings() {
               )}
             </dd>
           </div>
+          <FollowupInterval />
           <div className={styles.row}>
             <dt>Version</dt>
             <dd className="num">{data.app_version}</dd>

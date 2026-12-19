@@ -19,6 +19,8 @@ function detail(over: Partial<ApplicationDetail> = {}): ApplicationDetail {
     status: "Applied",
     resume_label: null,
     next_followup_on: null,
+    followup_due_on: null,
+    reply_received: false,
     last_communication_on: null,
     salary: null,
     needs_review: false,
@@ -36,6 +38,8 @@ function detail(over: Partial<ApplicationDetail> = {}): ApplicationDetail {
     activity: [],
     contacts: [],
     communications: [],
+    followups: [],
+    followup_interval_days: null,
     ...over,
   };
 }
@@ -224,7 +228,7 @@ describe("editing details", () => {
     setUp(
       detail({
         contacts: [
-          { link_id: "l1", contact_id: "c1", name: "Asha Rao", email: null, linkedin_url: null, company: null, designation: null, contact_type: null, role_on_application: "Recruiter", referral_status: "requested", connection_status: "none", last_communication_at: null },
+          { link_id: "l1", contact_id: "c1", name: "Asha Rao", email: null, linkedin_url: null, company: null, designation: null, contact_type: null, role_on_application: "Recruiter", referral_status: "requested", connection_status: "none", followup_interval_days: null, last_communication_at: null },
         ],
       }),
     );

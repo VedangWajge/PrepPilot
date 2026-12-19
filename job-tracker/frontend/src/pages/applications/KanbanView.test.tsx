@@ -19,6 +19,8 @@ function app(over: Partial<ApplicationSummary> = {}): ApplicationSummary {
     status: "Applied",
     resume_label: null,
     next_followup_on: null,
+    followup_due_on: null,
+    reply_received: false,
     last_communication_on: null,
     salary: null,
     needs_review: false,
@@ -65,7 +67,7 @@ function setUp(list: ApplicationSummary[]) {
       }
       if (method === "GET") {
         const found = items.find((i) => path.endsWith(`/${i.id}`));
-        return { ok: true, json: async () => ({ ...found, legacy_contact: null, sheet_notes: null, notes_long: null, job_description: null, sheet_synced_at: null, created_at: "2026-12-01T09:00:00Z", suggestions: [], activity: [], contacts: [], communications: [] }) };
+        return { ok: true, json: async () => ({ ...found, legacy_contact: null, sheet_notes: null, notes_long: null, job_description: null, sheet_synced_at: null, created_at: "2026-12-01T09:00:00Z", suggestions: [], activity: [], contacts: [], communications: [], followups: [], followup_interval_days: null }) };
       }
       sent.push({ method, path, body: init?.body ? JSON.parse(init.body) : undefined });
       if (statusReply) return { ok: false, status: statusReply.status, json: async () => statusReply!.body };

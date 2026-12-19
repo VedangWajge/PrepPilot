@@ -33,6 +33,8 @@ export interface LinkFields {
   role_on_application?: string;
   referral_status?: string;
   connection_status?: string;
+  /** null clears this contact's own interval. */
+  followup_interval_days?: number | null;
 }
 
 const linkBody = (f: LinkFields) => ({ ...f, ...(f.role_on_application !== undefined && { role_on_application: blankToNull(f.role_on_application) }) });

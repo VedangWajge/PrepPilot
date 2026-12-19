@@ -20,6 +20,8 @@ function app(over: Partial<ApplicationSummary> = {}): ApplicationSummary {
     status: "Applied",
     resume_label: null,
     next_followup_on: null,
+    followup_due_on: null,
+    reply_received: false,
     last_communication_on: null,
     salary: null,
     needs_review: true,
@@ -46,6 +48,7 @@ function dashboardData(over: Partial<DashboardData> = {}): DashboardData {
     followups: { total: 0, items: [], due_today: 0, overdue: 0 },
     upcoming: { total: 0, items: [] },
     needs_review: { total: 0, items: [] },
+    reply_received: { total: 0, items: [] },
     recent_activity: [],
     ...over,
   };
@@ -78,9 +81,9 @@ function setUp(list: ApplicationSummary[], failList = false, data: DashboardData
       const found = flagged.find((i) => i.id === id)!;
       if (method === "POST" && path.endsWith("/review:clear")) {
         flagged = flagged.filter((i) => i.id !== id);
-        return { ok: true, json: async () => ({ ...found, needs_review: false, review_reason: null, legacy_contact: null, sheet_notes: null, notes_long: null, job_description: null, sheet_synced_at: null, created_at: "2026-12-01T09:00:00Z", suggestions: [], activity: [], contacts: [], communications: [] }) };
+        return { ok: true, json: async () => ({ ...found, needs_review: false, review_reason: null, legacy_contact: null, sheet_notes: null, notes_long: null, job_description: null, sheet_synced_at: null, created_at: "2026-12-01T09:00:00Z", suggestions: [], activity: [], contacts: [], communications: [], followups: [], followup_interval_days: null }) };
       }
-      return { ok: true, json: async () => ({ ...found, legacy_contact: null, sheet_notes: null, notes_long: null, job_description: null, sheet_synced_at: null, created_at: "2026-12-01T09:00:00Z", suggestions: [], activity: [], contacts: [], communications: [] }) };
+      return { ok: true, json: async () => ({ ...found, legacy_contact: null, sheet_notes: null, notes_long: null, job_description: null, sheet_synced_at: null, created_at: "2026-12-01T09:00:00Z", suggestions: [], activity: [], contacts: [], communications: [], followups: [], followup_interval_days: null }) };
     }),
   );
 }
@@ -160,11 +163,11 @@ describe("the dashboard's numbers and lists", () => {
         due_today: 1,
         overdue: 2,
         items: [
-          row({ id: "f1", company: "Overdue Co", next_followup_on: "2026-12-14" }),
-          row({ id: "f2", company: "Today Co", next_followup_on: "2026-12-17" }),
+          row({ id: "f1", company: "Overdue Co", next_followup_on: "2026-12-14", followup_due_on: "2026-12-14" }),
+          row({ id: "f2", company: "Today Co", next_followup_on: "2026-12-17", followup_due_on: "2026-12-17" }),
         ],
       },
-      upcoming: { total: 1, items: [row({ id: "u1", company: "Interview Co", status: "Technical Interview", next_followup_on: "2026-12-20" })] },
+      upcoming: { total: 1, items: [row({ id: "u1", company: "Interview Co", status: "Technical Interview", next_followup_on: "2026-12-20", followup_due_on: "2026-12-20" })] },
       needs_review: { total: 1, items: [app()] },
       recent_activity: [
         { id: "r1", type: "status_changed", actor: "me", payload: { from: "Applied", to: "Offer" }, occurred_at: "2026-12-17T04:00:00Z", application_id: "a1", company: "Acme", role: "Backend Engineer" },
@@ -253,5 +256,22 @@ describe("the dashboard's numbers and lists", () => {
     dashboardFails = false;
     await userEvent.click(screen.getByRole("button", { name: "Retry" }));
     expect(await screen.findByText("181")).toBeInTheDocument();
+  });
+  it("lists replies to review and links to the Follow-ups page", async () => {
+    setUp([app()], false, {
+      ...rich(),
+      reply_received: { total: 1, items: [row({ id: "r9", company: "Replied Co", reply_received: true })] },
+    });
+    renderDashboard();
+    const region = within(await screen.findByRole("region", { name: "Reply received: review" }));
+    expect(region.getByText("Replied Co")).toBeInTheDocument();
+    expect(region.getByRole("link", { name: /follow-ups/i })).toHaveAttribute("href", "/followups?state=paused");
+  });
+
+  it("leaves the replies section out when there are none", async () => {
+    setUp([app()], false, rich());
+    renderDashboard();
+    await screen.findByRole("region", { name: "Due today" });
+    expect(screen.queryByRole("region", { name: "Reply received: review" })).not.toBeInTheDocument();
   });
 });

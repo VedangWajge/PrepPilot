@@ -19,24 +19,29 @@ function LinkRow({ appId, c }: { appId: string; c: LinkedContact }) {
   const [role, setRole] = useState(c.role_on_application ?? "");
   const [referral, setReferral] = useState(c.referral_status);
   const [connection, setConnection] = useState(c.connection_status);
+  const [interval, setInterval] = useState(c.followup_interval_days?.toString() ?? "");
   const { run, busy, error, notice } = useAction(appId);
 
   // New values from the server (after a save, or a change made elsewhere) become the starting point.
-  const saved = `${c.role_on_application ?? ""}|${c.referral_status}|${c.connection_status}`;
+  const saved = `${c.role_on_application ?? ""}|${c.referral_status}|${c.connection_status}|${c.followup_interval_days ?? ""}`;
   const [seen, setSeen] = useState(saved);
   if (seen !== saved) {
     setSeen(saved);
     setRole(c.role_on_application ?? "");
     setReferral(c.referral_status);
     setConnection(c.connection_status);
+    setInterval(c.followup_interval_days?.toString() ?? "");
   }
+  const days = interval.trim() === "" ? null : Number(interval);
+  const validDays = days === null || (Number.isInteger(days) && days >= 1 && days <= 365);
 
   const changes = {
     ...(role.trim() !== (c.role_on_application ?? "") && { role_on_application: role }),
     ...(referral !== c.referral_status && { referral_status: referral }),
     ...(connection !== c.connection_status && { connection_status: connection }),
+    ...(validDays && days !== (c.followup_interval_days ?? null) && { followup_interval_days: days }),
   };
-  const dirty = Object.keys(changes).length > 0;
+  const dirty = Object.keys(changes).length > 0 && validDays;
   const meta = [contactTypeLabel(c.contact_type), [c.designation, c.company].filter(Boolean).join(" at ")].filter(Boolean).join(" · ");
 
   return (
@@ -69,6 +74,10 @@ function LinkRow({ appId, c }: { appId: string; c: LinkedContact }) {
               </option>
             ))}
           </select>
+        </div>
+        <div className={styles.field}>
+          <label htmlFor={`${base}-days`}>Follow up every (days)</label>
+          <input id={`${base}-days`} type="number" inputMode="numeric" min={1} max={365} value={interval} placeholder="Default" aria-invalid={!validDays || undefined} onChange={(e) => setInterval(e.target.value)} />
         </div>
       </div>
       <Problem error={error} />

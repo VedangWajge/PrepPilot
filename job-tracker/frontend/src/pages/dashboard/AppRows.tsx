@@ -23,7 +23,7 @@ export function AppRows({ items, today, total, onOpen }: Props) {
     <>
       <ul className={styles.list}>
         {shown.map((a) => {
-          const overdue = a.next_followup_on ? (daysFrom(a.next_followup_on, today) ?? 0) < 0 : false;
+          const overdue = a.followup_due_on ? (daysFrom(a.followup_due_on, today) ?? 0) < 0 : false;
           return (
             <li key={a.id} className={styles.row}>
               <div className={styles.main}>
@@ -40,11 +40,13 @@ export function AppRows({ items, today, total, onOpen }: Props) {
               </div>
               <div className={styles.side}>
                 <StatusBadge status={a.status} />
-                {a.next_followup_on ? (
+                {a.reply_received ? (
+                  <StatusChip kind="warning" label="Reply received" />
+                ) : a.followup_due_on ? (
                   <span className={`${styles.date} num`}>
                     {overdue && <StatusChip kind="serious" label="Overdue" />}
                     <span className="muted">
-                      {formatDate(a.next_followup_on)} · {formatRelative(a.next_followup_on, today)}
+                      {formatDate(a.followup_due_on)} · {formatRelative(a.followup_due_on, today)}
                     </span>
                   </span>
                 ) : (

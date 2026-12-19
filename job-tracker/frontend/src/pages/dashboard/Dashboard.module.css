@@ -10,3 +10,5 @@ h1 + * { margin-top: 16px; }
 .column { display: flex; flex-direction: column; gap: 24px; min-width: 0; }
 .column h2 { margin: 0 0 8px; }
 @media (max-width: 999px) { .columns { grid-template-columns: minmax(0, 1fr); } }
+
+.more { margin: 8px 0 0; font-size: var(--text-sm); }

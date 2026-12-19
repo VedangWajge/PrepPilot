@@ -1,4 +1,4 @@
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { EmptyState } from "../../components/EmptyState";
 import { ApplicationPanel } from "../applications/panel/ApplicationPanel";
 import { AppRows } from "./AppRows";
@@ -67,6 +67,15 @@ export function Dashboard() {
                 <AppRows items={data.followups.items} today={data.today} total={data.followups.total} onOpen={setOpenId} />
               ))}
           </section>
+          {data && data.reply_received.total > 0 && (
+            <section aria-labelledby="reply-heading">
+              <h2 id="reply-heading">Reply received: review</h2>
+              <AppRows items={data.reply_received.items} today={data.today} total={data.reply_received.total} onOpen={setOpenId} />
+              <p className={`${styles.more} muted`}>
+                <Link to="/followups?state=paused">Review them on the Follow-ups page</Link>
+              </p>
+            </section>
+          )}
           <section aria-labelledby="coming-heading">
             <h2 id="coming-heading">Coming up</h2>
             {data &&

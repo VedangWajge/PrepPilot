@@ -19,6 +19,8 @@ function app(over: Partial<ApplicationSummary> = {}): ApplicationSummary {
     status: "Applied",
     resume_label: null,
     next_followup_on: null,
+    followup_due_on: null,
+    reply_received: false,
     last_communication_on: null,
     salary: null,
     needs_review: false,
@@ -112,7 +114,7 @@ describe("the applications table", () => {
       list: () => ({
         total: 2,
         items: [
-          app({ next_followup_on: "2026-12-20", status: "Technical Interview" }),
+          app({ next_followup_on: "2026-12-20", followup_due_on: "2026-12-20", status: "Technical Interview" }),
           app({ id: "a2", company: "Globex", role: null, status: null, location: null, applied_on: null }),
         ],
       }),
@@ -377,5 +379,22 @@ describe("the sync line", () => {
     });
     renderPage();
     expect(await screen.findByText(/The last sync failed: quota exceeded/)).toBeInTheDocument();
+  });
+  it("shows the follow-up date that decides, and a Reply received chip when one is waiting", async () => {
+    backend({
+      list: () => ({
+        total: 2,
+        items: [
+          app({ followup_due_on: "2026-12-22", next_followup_on: "2026-11-15" }),
+          app({ id: "a2", company: "Globex", followup_due_on: "2026-12-24", reply_received: true }),
+        ],
+      }),
+    });
+    renderPage();
+    const rows = within(await screen.findByRole("table")).getAllByRole("row");
+    expect(within(rows[1]).getByText("22 Dec 2026")).toBeInTheDocument();
+    expect(within(rows[1]).queryByText("15 Nov 2026")).not.toBeInTheDocument();
+    expect(within(rows[1]).queryByText("Reply received")).not.toBeInTheDocument();
+    expect(within(rows[2]).getByText("Reply received")).toBeInTheDocument();
   });
 });

@@ -12,3 +12,6 @@
 .problem { padding: 8px 12px; border: 1px solid var(--status-critical); border-radius: var(--radius-lg); }
 
 @media (max-width: 600px) { .row { grid-template-columns: 1fr; } }
+
+.inline { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.inline input { width: 6rem; }

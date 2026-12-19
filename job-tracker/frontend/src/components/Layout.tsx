@@ -9,6 +9,7 @@ const LINKS: Array<{ to: string; label: string; icon: IconName; end: boolean }> 
   { to: "/", label: "Dashboard", icon: "dashboard", end: true },
   { to: "/applications", label: "Applications", icon: "applications", end: false },
   { to: "/contacts", label: "Contacts", icon: "contacts", end: false },
+  { to: "/followups", label: "Follow-ups", icon: "followups", end: false },
 ];
 const SETTINGS = { to: "/settings", label: "Settings", icon: "settings" as IconName, end: false };
 

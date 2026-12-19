@@ -10,6 +10,7 @@ import { StatusChip } from "../../../components/StatusChip";
 import { Tabs, type TabItem } from "../../../components/Tabs";
 import { companyLabel, formatDateTime } from "../../../lib/format";
 import { ContactsTab } from "./ContactsTab";
+import { FollowupSection } from "./FollowupSection";
 import { EditForm, dirtyKeys, type Draft } from "../panel/EditForm";
 import { ReviewSection } from "../panel/ReviewSection";
 import { StatusSection } from "../panel/StatusSection";
@@ -105,6 +106,7 @@ export function ApplicationPage() {
           </div>
           <aside className={styles.aside} aria-label="Status and review">
             <StatusSection detail={detail} />
+            <FollowupSection detail={detail} />
             <ReviewSection detail={detail} />
             <SuggestionsSection detail={detail} />
           </aside>

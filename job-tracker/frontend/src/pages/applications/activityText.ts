@@ -1,5 +1,6 @@
 import type { ActivityEntry } from "../../api/types";
 import { channelLabel } from "../../lib/communications";
+import { formatDate } from "../../lib/format";
 import { displayValue as show, fieldLabel } from "./fields";
 
 function change(field: string, from: unknown, to: unknown): string {
@@ -42,6 +43,20 @@ export function describeActivity(entry: ActivityEntry): string {
       const way = p.direction === "outbound" ? "sent" : p.direction === "inbound" ? "received" : "";
       return `${p.correction ? "Logged a correction: " : "Logged "}${channel}${way ? `, ${way}` : ""}`;
     }
+    case "followup_scheduled":
+      return `Follow-up scheduled for ${formatDate(String(p.due_on))}`;
+    case "followup_rescheduled":
+      return `Follow-up moved from ${formatDate(String(p.from))} to ${formatDate(String(p.to))}`;
+    case "followup_completed":
+      return `Follow-up done${p.channel ? ` by ${channelLabel(String(p.channel)).toLowerCase()}` : ""}${p.next_due_on ? `; next on ${formatDate(String(p.next_due_on))}` : ""}`;
+    case "followup_cancelled":
+      return p.reason === "contact_unlinked" ? "Follow-up cancelled because the contact was unlinked" : "Follow-up cancelled";
+    case "followup_paused":
+      return "Follow-up paused: the contact replied";
+    case "followup_resumed":
+      return "Follow-up resumed";
+    case "followup_interval_changed":
+      return p.interval_days ? `Follow-up interval set to ${String(p.interval_days)} days` : "Follow-up interval back to the default";
     case "contact_created":
       return "Contact added";
     case "contact_edited": {

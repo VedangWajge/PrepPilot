@@ -26,7 +26,11 @@ export interface ApplicationSummary {
   applied_on: string | null;
   status: string | null;
   resume_label: string | null;
-  next_followup_on: string | null;
+  next_followup_on: string | null; // the Sheet's column M; the edit form changes this one
+  /** What decides the next reminder: the app's follow-ups once it has any, else column M. */
+  followup_due_on: string | null;
+  /** A follow-up is paused after a reply and waits for review. */
+  reply_received: boolean;
   last_communication_on: string | null;
   salary: string | null;
   needs_review: boolean;
@@ -71,6 +75,7 @@ export interface LinkedContact {
   role_on_application: string | null;
   referral_status: string;
   connection_status: string;
+  followup_interval_days: number | null;
   last_communication_at: string | null;
 }
 
@@ -97,6 +102,27 @@ export interface CommunicationEntry {
   summaries: CommunicationSummary[];
 }
 
+/** One scheduled, paused, done or cancelled follow-up (spec 6.2). `display_state` adds due and overdue. */
+export interface FollowupItem {
+  id: string;
+  application_id: string;
+  company: string;
+  role: string | null;
+  application_status: string | null;
+  application_contact_id: string | null;
+  contact_id: string | null;
+  contact_name: string | null;
+  due_on: string;
+  interval_days: number;
+  state: "scheduled" | "paused_reply_received" | "done" | "cancelled";
+  display_state: "scheduled" | "due" | "overdue" | "paused_reply_received" | "done" | "cancelled";
+  overdue_days: number;
+  channel_used: string | null;
+  completed_at: string | null;
+  communication_id: string | null;
+  created_at: string;
+}
+
 /** What GET /api/applications/{id} and every write call return. */
 export interface ApplicationDetail extends ApplicationSummary {
   legacy_contact: string | null;
@@ -109,6 +135,8 @@ export interface ApplicationDetail extends ApplicationSummary {
   activity: ActivityEntry[];
   contacts: LinkedContact[];
   communications: CommunicationEntry[];
+  followups: FollowupItem[];
+  followup_interval_days: number | null;
 }
 
 /** One field that changed on the server since the screen loaded (a 409 from PATCH or status). */
@@ -144,6 +172,7 @@ export interface Dashboard {
   followups: DashboardApps & { due_today: number; overdue: number };
   upcoming: DashboardApps;
   needs_review: DashboardApps;
+  reply_received: DashboardApps;
   recent_activity: DashboardActivity[];
 }
 
