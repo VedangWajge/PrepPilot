@@ -22,6 +22,7 @@ from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from app.db import get_or_create_owner
+from app.followup_rules import pause_on_reply
 from app.models import (
     Activity,
     Actor,
@@ -147,6 +148,7 @@ def log_communication(session: Session, body: NewCommunication) -> dict[str, Any
         payload={"channel": body.channel, "direction": body.direction,
                  "correction": original is not None}))
     session.flush()
+    pause_on_reply(session, entry, owner.id)  # FR-21: a reply pauses that contact's follow-up
     return _entries(session, [entry])[0]
 
 

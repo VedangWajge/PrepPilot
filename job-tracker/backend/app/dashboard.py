@@ -11,7 +11,7 @@ Rules this file fixes, so the screen and the tests agree:
 
 from __future__ import annotations
 
-from datetime import UTC, date, datetime, timedelta, timezone
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
 from fastapi import APIRouter, Request
@@ -19,22 +19,24 @@ from pydantic import BaseModel
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.applications import ApplicationSummary, _pending_counts, _summary
+from app.applications import ApplicationSummary, summaries
+from app.followup_rules import (
+    CLOSED,
+    INDIA,
+    effective_due_expr,
+    paused_exists,
+    today_in_india,
+)
 from app.models import Activity, Application
 from app.statuses import STATUSES
 
-INDIA = timezone(timedelta(hours=5, minutes=30))
-CLOSED = ("Accepted", "Rejected", "Withdrawn", "Ghosted")
+__all__ = ["CLOSED", "INDIA", "today_in_india"]
 UPCOMING_STATUSES = ("Assessment", "Interview Scheduled", "Technical Interview", "HR Interview")
 LIST_LIMIT = 20  # rows in each dashboard list; FR-9 asks for the last 20 activity rows
 
 
 def _now() -> datetime:
     return datetime.now(UTC)
-
-
-def today_in_india(now: datetime) -> date:
-    return now.astimezone(INDIA).date()
 
 
 class StatusCount(BaseModel):
@@ -72,6 +74,7 @@ class Dashboard(BaseModel):
     followups: Followups
     upcoming: AppList
     needs_review: AppList
+    reply_received: AppList  # a follow-up is paused after a reply and waits for review (FR-21)
     recent_activity: list[ActivityItem]
 
 
@@ -79,8 +82,7 @@ def _apps(session: Session, where: list, order: list) -> AppList:
     total = session.scalar(select(func.count()).select_from(Application).where(*where)) or 0
     query = select(Application).where(*where).order_by(*order).limit(LIST_LIMIT)
     rows = session.scalars(query).all()
-    pending = _pending_counts(session, [r.id for r in rows])
-    return AppList(total=total, items=[_summary(r, pending.get(r.id, 0)) for r in rows])
+    return AppList(total=total, items=summaries(session, list(rows)))
 
 
 def build_dashboard(session: Session, now: datetime) -> Dashboard:
@@ -95,19 +97,21 @@ def build_dashboard(session: Session, now: datetime) -> Dashboard:
     other = sum(n for s, n in by_status.items() if s not in STATUSES)
 
     open_ = Application.status.not_in(CLOSED) | Application.status.is_(None)
-    dated = Application.next_followup_on.is_not(None)
-    due_list = _apps(session, [dated, Application.next_followup_on <= today, open_],
-                     [Application.next_followup_on, Application.company, Application.id])
+    next_on = effective_due_expr()
+    dated = next_on.is_not(None)
+    due_list = _apps(session, [dated, next_on <= today, open_],
+                     [next_on, Application.company, Application.id])
     followups = Followups(
         total=due_list.total, items=due_list.items,
-        due_today=count(dated, Application.next_followup_on == today, open_),
-        overdue=count(dated, Application.next_followup_on < today, open_),
+        due_today=count(dated, next_on == today, open_),
+        overdue=count(dated, next_on < today, open_),
     )
 
     upcoming = _apps(
         session, [Application.status.in_(UPCOMING_STATUSES)],
-        [Application.next_followup_on.is_(None), Application.next_followup_on, Application.company,
-         Application.id])
+        [next_on.is_(None), next_on, Application.company, Application.id])
+    replies = _apps(session, [paused_exists(), open_],
+                    [Application.updated_at.desc(), Application.id])
     review = _apps(session, [Application.needs_review.is_(True)],
                    [Application.updated_at.desc(), Application.id])
 
@@ -130,7 +134,8 @@ def build_dashboard(session: Session, now: datetime) -> Dashboard:
         added_this_week=count(Application.applied_on >= today - timedelta(days=6),
                               Application.applied_on <= today),
         by_status=counts, other_status=other,
-        followups=followups, upcoming=upcoming, needs_review=review, recent_activity=recent,
+        followups=followups, upcoming=upcoming, needs_review=review, reply_received=replies,
+        recent_activity=recent,
     )
 
 

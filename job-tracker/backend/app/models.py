@@ -212,6 +212,12 @@ class Application(Owned, Base):
     read-only copies, changed only by sync or by a script write that is then re-read."""
 
     __tablename__ = "application"
+    __table_args__ = (
+        CheckConstraint(
+            "followup_interval_days IS NULL OR followup_interval_days > 0",
+            name="followup_interval_days",
+        ),
+    )
 
     sheet_row_hint: Mapped[int | None] = mapped_column(Integer)
     company: Mapped[str] = mapped_column(String(300))
@@ -239,6 +245,8 @@ class Application(Owned, Base):
     notes_long: Mapped[str | None] = mapped_column(Text)  # app-owned detailed notes [C4]
     status_manual_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
     deleted_in_sheet_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    # The app's own override of the follow-up interval for this application (not a Sheet column).
+    followup_interval_days: Mapped[int | None] = mapped_column(Integer)
 
 
 class Contact(Owned, Base):
