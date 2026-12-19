@@ -4,6 +4,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { createContact, editLink, linkContact, unlinkContact } from "../../../api/contacts";
 import { api } from "../../../api/client";
 import type { ApplicationDetail, ContactList, LinkedContact } from "../../../api/types";
+import { CommunicationLog } from "../../../components/CommunicationLog";
 import { Dialog } from "../../../components/Dialog";
 import { EmptyState } from "../../../components/EmptyState";
 import { CONNECTION_STATUSES, REFERRAL_STATUSES, contactTypeLabel } from "../../../lib/contacts";
@@ -176,6 +177,14 @@ export function ContactsTab({ detail }: { detail: ApplicationDetail }) {
           ))}
         </ul>
       )}
+
+      <div className={styles.log}>
+        <CommunicationLog
+          entries={detail.communications}
+          applicationId={detail.id}
+          choices={detail.contacts.map((c) => ({ id: c.contact_id, label: c.name }))}
+        />
+      </div>
 
       {mode === "existing" && <LinkExisting detail={detail} onDone={() => setMode("none")} />}
       {mode === "new" && (

@@ -35,6 +35,7 @@ function detail(over: Partial<ApplicationDetail> = {}): ApplicationDetail {
     suggestions: [],
     activity: [],
     contacts: [],
+    communications: [],
     ...over,
   };
 }

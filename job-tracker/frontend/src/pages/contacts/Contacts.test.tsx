@@ -47,6 +47,7 @@ function detail(over: Partial<ContactDetail> = {}): ContactDetail {
       },
     ],
     activity: [{ id: "x1", type: "contact_created", payload: {}, actor: "me", occurred_at: "2026-12-01T09:00:00Z", application_id: null }],
+    communications: [],
     ...over,
   } as ContactDetail;
 }

@@ -1,4 +1,5 @@
 import type { ActivityEntry } from "../../api/types";
+import { channelLabel } from "../../lib/communications";
 import { displayValue as show, fieldLabel } from "./fields";
 
 function change(field: string, from: unknown, to: unknown): string {
@@ -36,6 +37,11 @@ export function describeActivity(entry: ActivityEntry): string {
       return `Marked as needing review${p.reason ? `: ${String(p.reason)}` : ""}`;
     case "review_cleared":
       return "Review cleared";
+    case "communication_logged": {
+      const channel = channelLabel(String(p.channel ?? "other")).toLowerCase();
+      const way = p.direction === "outbound" ? "sent" : p.direction === "inbound" ? "received" : "";
+      return `${p.correction ? "Logged a correction: " : "Logged "}${channel}${way ? `, ${way}` : ""}`;
+    }
     case "contact_created":
       return "Contact added";
     case "contact_edited": {

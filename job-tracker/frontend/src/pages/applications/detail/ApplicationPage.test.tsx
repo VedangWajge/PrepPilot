@@ -36,6 +36,7 @@ function detail(over: Partial<ApplicationDetail> = {}): ApplicationDetail {
     suggestions: [],
     activity: [{ id: "x1", type: "created", actor: "me", payload: null, occurred_at: "2026-12-01T09:00:00Z" }],
     contacts: [],
+    communications: [],
     ...over,
   };
 }

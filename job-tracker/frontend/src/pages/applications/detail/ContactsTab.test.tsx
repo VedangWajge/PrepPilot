@@ -32,7 +32,7 @@ function base(contacts: LinkedContact[]): ApplicationDetail {
     applied_on: "2026-12-01", status: "Applied", resume_label: null, next_followup_on: null, last_communication_on: null,
     salary: null, needs_review: false, review_reason: null, updated_at: "2026-12-01T09:00:00Z", removed_from_sheet_at: null,
     pending_suggestions: 0, legacy_contact: null, sheet_notes: null, notes_long: null, job_description: null,
-    sheet_synced_at: null, created_at: "2026-12-01T09:00:00Z", suggestions: [], activity: [], contacts,
+    sheet_synced_at: null, created_at: "2026-12-01T09:00:00Z", suggestions: [], activity: [], contacts, communications: [],
   };
 }
 
