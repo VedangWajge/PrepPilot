@@ -1,0 +1,9 @@
+.field { display: flex; flex-direction: column; gap: 4px; margin-bottom: 12px; }
+.field label { font-size: var(--text-sm); }
+.field input, .field select, .field textarea { width: 100%; }
+.hint { font-size: var(--text-xs); }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
+@media (max-width: 479px) { .pair { grid-template-columns: 1fr; } }
+.check { display: flex; align-items: center; gap: 8px; margin: 4px 0 12px; }
+.problem { margin: 0 0 12px; padding: 8px 12px; border: 1px solid var(--status-critical); border-radius: var(--radius-lg); }
+.actions { display: flex; justify-content: flex-end; gap: 8px; }

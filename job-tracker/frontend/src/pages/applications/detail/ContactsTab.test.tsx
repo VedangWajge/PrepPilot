@@ -18,6 +18,7 @@ const linked = (over: Partial<LinkedContact> = {}): LinkedContact => ({
   role_on_application: null,
   referral_status: "none",
   connection_status: "none",
+  followup_interval_days: null,
   last_communication_at: null,
   ...over,
 });
@@ -29,10 +30,10 @@ const person = (id: string, name: string): ContactSummary => ({
 function base(contacts: LinkedContact[]): ApplicationDetail {
   return {
     id: "a1", company: "Acme", role: "Backend Engineer", location: null, work_mode: null, source: null, job_link: null,
-    applied_on: "2026-12-01", status: "Applied", resume_label: null, next_followup_on: null, last_communication_on: null,
+    applied_on: "2026-12-01", status: "Applied", resume_label: null, next_followup_on: null, followup_due_on: null, reply_received: false, last_communication_on: null,
     salary: null, needs_review: false, review_reason: null, updated_at: "2026-12-01T09:00:00Z", removed_from_sheet_at: null,
     pending_suggestions: 0, legacy_contact: null, sheet_notes: null, notes_long: null, job_description: null,
-    sheet_synced_at: null, created_at: "2026-12-01T09:00:00Z", suggestions: [], activity: [], contacts, communications: [],
+    sheet_synced_at: null, created_at: "2026-12-01T09:00:00Z", suggestions: [], activity: [], contacts, communications: [], followups: [], followup_interval_days: null,
   };
 }
 
@@ -117,6 +118,16 @@ describe("an application's Contacts tab", () => {
     await userEvent.click(save);
     await waitFor(() => expect(sent).toEqual([{ method: "PATCH", path: "/api/applications/a1/contacts/c1", body: { referral_status: "requested" } }]));
     expect(await screen.findByText("Saved.")).toBeInTheDocument();
+  });
+
+  it("saves a contact's own follow-up interval, and clears it with an empty box", async () => {
+    setUp([linked({ followup_interval_days: 3 })]);
+    renderTab();
+    const box = await screen.findByLabelText("Follow up every (days)");
+    expect(box).toHaveValue(3);
+    await userEvent.clear(box);
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(sent).toEqual([{ method: "PATCH", path: "/api/applications/a1/contacts/c1", body: { followup_interval_days: null } }]));
   });
 
   it("unlinks a contact and keeps the person", async () => {

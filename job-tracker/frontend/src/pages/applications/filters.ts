@@ -7,6 +7,7 @@ export const SORT_COLUMNS = [
   "status",
   "applied_on",
   "next_followup_on",
+  "followup_due_on",
   "location",
   "needs_review",
 ] as const;

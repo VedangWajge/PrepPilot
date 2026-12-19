@@ -16,7 +16,7 @@ function Tile({ label, value, children }: { label: string; value: number; childr
 /** FR-9 elements 1, 3, 4 and 5 as stat tiles (spec 11.5). Status colours only where they mean something. */
 export function StatTiles({ data }: { data: Dashboard }) {
   const { followups, upcoming, needs_review: review } = data;
-  const next = upcoming.items.find((a) => a.next_followup_on)?.next_followup_on;
+  const next = upcoming.items.find((a) => a.followup_due_on)?.followup_due_on;
   return (
     <div className={styles.row} role="group" aria-label="Summary">
       <Tile label="Total applications" value={data.total}>

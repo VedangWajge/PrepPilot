@@ -64,3 +64,30 @@ describe("describeActivity", () => {
     expect(text).toContain("…");
   });
 });
+
+describe("describeActivity: follow-ups", () => {
+  it("describes scheduling, moving and finishing a follow-up", () => {
+    expect(describeActivity(entry("followup_scheduled", { due_on: "2026-12-20" }))).toBe("Follow-up scheduled for 20 Dec 2026");
+    expect(describeActivity(entry("followup_rescheduled", { from: "2026-12-20", to: "2026-12-27" }))).toBe(
+      "Follow-up moved from 20 Dec 2026 to 27 Dec 2026",
+    );
+    expect(describeActivity(entry("followup_completed", { channel: "email", next_due_on: "2026-12-27" }))).toBe(
+      "Follow-up done by email; next on 27 Dec 2026",
+    );
+    expect(describeActivity(entry("followup_completed", {}))).toBe("Follow-up done");
+  });
+
+  it("says why a follow-up stopped", () => {
+    expect(describeActivity(entry("followup_cancelled", {}))).toBe("Follow-up cancelled");
+    expect(describeActivity(entry("followup_cancelled", { reason: "contact_unlinked" }))).toBe(
+      "Follow-up cancelled because the contact was unlinked",
+    );
+    expect(describeActivity(entry("followup_paused", {}))).toBe("Follow-up paused: the contact replied");
+    expect(describeActivity(entry("followup_resumed", {}))).toBe("Follow-up resumed");
+  });
+
+  it("describes an interval change and a return to the default", () => {
+    expect(describeActivity(entry("followup_interval_changed", { interval_days: 10 }))).toBe("Follow-up interval set to 10 days");
+    expect(describeActivity(entry("followup_interval_changed", { interval_days: null }))).toBe("Follow-up interval back to the default");
+  });
+});
