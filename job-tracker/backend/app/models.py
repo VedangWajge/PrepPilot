@@ -308,6 +308,8 @@ class Communication(Owned, Base):
     original_text: Mapped[str] = mapped_column(Text)  # immutable once saved
     source: Mapped[str] = mapped_column(String(20), default=CommunicationSource.MANUAL.value)
     gmail_message_id: Mapped[str | None] = mapped_column(String(100))
+    # A correction is a new entry that points at the one it corrects (FR-16).
+    corrects_id: Mapped[str | None] = mapped_column(ForeignKey("communication.id"), index=True)
 
 
 class CommunicationSummary(Owned, Base):

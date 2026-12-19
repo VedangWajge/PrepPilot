@@ -16,6 +16,7 @@ from app import __version__
 from app.application_writes import build_write_router
 from app.applications import build_router as build_applications_router
 from app.backup import BackupError, BackupService
+from app.communications import build_router as build_communications_router
 from app.config import Settings
 from app.contacts import build_router as build_contacts_router
 from app.dashboard import build_router as build_dashboard_router
@@ -177,6 +178,7 @@ def create_app(
     api.include_router(build_applications_router())
     api.include_router(build_dashboard_router())
     api.include_router(build_contacts_router())
+    api.include_router(build_communications_router())
     api.include_router(build_write_router())
 
     @api.get("/backups")
