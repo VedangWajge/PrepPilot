@@ -74,6 +74,29 @@ export interface LinkedContact {
   last_communication_at: string | null;
 }
 
+export interface CommunicationSummary {
+  id: string;
+  text: string;
+  provider: string;
+  state: string;
+  approved_at: string | null;
+}
+
+/** One logged message or call. `original_text` is exactly what was saved and never changes. */
+export interface CommunicationEntry {
+  id: string;
+  application_id: string | null;
+  contact_id: string | null;
+  contact_name: string | null;
+  channel: string;
+  direction: string;
+  source: string;
+  occurred_at: string;
+  original_text: string;
+  corrects_id: string | null;
+  summaries: CommunicationSummary[];
+}
+
 /** What GET /api/applications/{id} and every write call return. */
 export interface ApplicationDetail extends ApplicationSummary {
   legacy_contact: string | null;
@@ -85,6 +108,7 @@ export interface ApplicationDetail extends ApplicationSummary {
   suggestions: Suggestion[];
   activity: ActivityEntry[];
   contacts: LinkedContact[];
+  communications: CommunicationEntry[];
 }
 
 /** One field that changed on the server since the screen loaded (a 409 from PATCH or status). */
@@ -166,4 +190,5 @@ export interface ContactDetail {
   updated_at: string;
   applications: ContactLinkedApplication[];
   activity: Array<ActivityEntry & { application_id: string | null }>;
+  communications: CommunicationEntry[];
 }

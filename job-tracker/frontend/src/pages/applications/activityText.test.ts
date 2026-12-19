@@ -48,6 +48,11 @@ describe("describeActivity", () => {
     expect(describeActivity(entry("edited"))).toBe("Edited");
   });
 
+  it("describes a logged communication by channel and direction, and a correction", () => {
+    expect(describeActivity(entry("communication_logged", { channel: "linkedin", direction: "outbound", correction: false }))).toBe("Logged linkedin, sent");
+    expect(describeActivity(entry("communication_logged", { channel: "phone", direction: "unknown", correction: true }))).toBe("Logged a correction: phone call");
+  });
+
   it("falls back to a readable form for a kind it doesn't know", () => {
     expect(describeActivity(entry("something_new"))).toBe("something new");
   });
