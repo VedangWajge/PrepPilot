@@ -35,6 +35,7 @@ function detail(over: Partial<ApplicationDetail> = {}): ApplicationDetail {
     created_at: "2026-12-01T09:00:00Z",
     suggestions: [],
     activity: [{ id: "x1", type: "created", actor: "me", payload: null, occurred_at: "2026-12-01T09:00:00Z" }],
+    contacts: [],
     ...over,
   };
 }
@@ -142,7 +143,7 @@ describe("the full application page", () => {
     expect(screen.getByText("Interview preparation is coming soon")).toBeInTheDocument();
   });
 
-  it("shows the old Sheet contact, and says linked contacts are not built yet", async () => {
+  it("shows the old Sheet contact, and an empty state when no contact is linked", async () => {
     setUp(detail());
     renderAt("/applications/a1?tab=contacts");
     expect(await screen.findByText("Priya (recruiter)")).toBeInTheDocument();

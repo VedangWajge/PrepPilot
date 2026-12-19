@@ -6,6 +6,7 @@ import { Icon } from "../../../components/Icon";
 import { StatusBadge } from "../../../components/StatusBadge";
 import { companyLabel } from "../../../lib/format";
 import { EditForm, dirtyKeys, type Draft } from "./EditForm";
+import { LinkedContacts } from "./LinkedContacts";
 import { ReviewSection } from "./ReviewSection";
 import { StatusSection } from "./StatusSection";
 import { SuggestionsSection } from "./SuggestionsSection";
@@ -131,6 +132,7 @@ export function ApplicationPanel({ id, onClose }: Props) {
             <StatusSection detail={detail} />
             <ReviewSection detail={detail} />
             <SuggestionsSection detail={detail} />
+            <LinkedContacts detail={detail} />
             <EditForm detail={detail} draft={draft} setDraft={setDraft} />
             <Timeline detail={detail} />
           </div>

@@ -34,6 +34,7 @@ function detail(over: Partial<ApplicationDetail> = {}): ApplicationDetail {
     created_at: "2026-12-01T09:00:00Z",
     suggestions: [],
     activity: [],
+    contacts: [],
     ...over,
   };
 }
@@ -216,6 +217,26 @@ describe("editing details", () => {
     expect(within(dialog).getByText("Priya (recruiter)")).toBeInTheDocument();
     expect(within(dialog).getByText("Referred by Sam")).toBeInTheDocument();
     expect(within(dialog).queryByDisplayValue("Priya (recruiter)")).not.toBeInTheDocument();
+  });
+
+  it("lists linked contacts read-only, each with a link to the contact's page", async () => {
+    setUp(
+      detail({
+        contacts: [
+          { link_id: "l1", contact_id: "c1", name: "Asha Rao", email: null, linkedin_url: null, company: null, designation: null, contact_type: null, role_on_application: "Recruiter", referral_status: "requested", connection_status: "none", last_communication_at: null },
+        ],
+      }),
+    );
+    const { dialog } = await openPanel();
+    expect(within(dialog).getByRole("link", { name: "Asha Rao" })).toHaveAttribute("href", "/contacts/c1");
+    expect(within(dialog).getByText(/Recruiter · Referral: Requested/)).toBeInTheDocument();
+    expect(within(dialog).queryByRole("button", { name: "Unlink" })).not.toBeInTheDocument();
+  });
+
+  it("shows no Contacts section when nobody is linked", async () => {
+    setUp(detail());
+    const { dialog } = await openPanel();
+    expect(within(dialog).queryByRole("heading", { name: "Contacts" })).not.toBeInTheDocument();
   });
 
   it("links the job link only when it is http or https", async () => {

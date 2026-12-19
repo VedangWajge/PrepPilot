@@ -1,5 +1,5 @@
 import { api } from "./client";
-import type { ContactDetail } from "./types";
+import type { ApplicationDetail, ContactDetail } from "./types";
 
 /** The fields a contact form sends. An empty string means "none". */
 export interface ContactFields {
@@ -28,3 +28,20 @@ export const createContact = (f: ContactFields) => api<ContactDetail>("/api/cont
 /** Sends only the fields given; the backend changes just those. */
 export const editContact = (id: string, f: Partial<ContactFields>) =>
   api<ContactDetail>(`/api/contacts/${encodeURIComponent(id)}`, { method: "PATCH", body: body(f) });
+
+export interface LinkFields {
+  role_on_application?: string;
+  referral_status?: string;
+  connection_status?: string;
+}
+
+const linkBody = (f: LinkFields) => ({ ...f, ...(f.role_on_application !== undefined && { role_on_application: blankToNull(f.role_on_application) }) });
+const linkUrl = (appId: string, contactId: string) => `/api/applications/${encodeURIComponent(appId)}/contacts/${encodeURIComponent(contactId)}`;
+
+/** The three calls below each answer with the whole updated application. */
+export const linkContact = (appId: string, contactId: string, f: LinkFields = {}) =>
+  api<ApplicationDetail>(linkUrl(appId, contactId), { method: "POST", body: linkBody(f) });
+export const editLink = (appId: string, contactId: string, f: LinkFields) =>
+  api<ApplicationDetail>(linkUrl(appId, contactId), { method: "PATCH", body: linkBody(f) });
+export const unlinkContact = (appId: string, contactId: string) =>
+  api<ApplicationDetail>(linkUrl(appId, contactId), { method: "DELETE" });
