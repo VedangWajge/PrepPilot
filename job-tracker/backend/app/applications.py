@@ -16,6 +16,8 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app.communications import list_communications
+from app.followup_rules import effective_due_expr, effective_followups
+from app.followups import list_followups
 from app.models import (
     Activity,
     Application,
@@ -32,6 +34,7 @@ SORT_FIELDS = {
     "status": Application.status,
     "applied_on": Application.applied_on,
     "next_followup_on": Application.next_followup_on,
+    "followup_due_on": effective_due_expr(),
     "location": Application.location,
     "work_mode": Application.work_mode,
     "needs_review": Application.needs_review,
@@ -39,7 +42,8 @@ SORT_FIELDS = {
 }
 SortKey = Literal[
     "company", "-company", "role", "-role", "status", "-status", "applied_on", "-applied_on",
-    "next_followup_on", "-next_followup_on", "location", "-location", "work_mode", "-work_mode",
+    "next_followup_on", "-next_followup_on", "followup_due_on", "-followup_due_on",
+    "location", "-location", "work_mode", "-work_mode",
     "needs_review", "-needs_review", "updated_at", "-updated_at",
 ]
 
@@ -55,7 +59,10 @@ class ApplicationSummary(BaseModel):
     applied_on: date | None
     status: str | None
     resume_label: str | None
-    next_followup_on: date | None
+    next_followup_on: date | None  # the Sheet's column M, as synced; the edit form changes this
+    # What decides the next reminder: the app's follow-ups once it has any, else column M.
+    followup_due_on: date | None = None
+    reply_received: bool = False  # a follow-up is paused after a reply, waiting for review
     last_communication_on: date | None
     salary: str | None
     needs_review: bool
@@ -77,10 +84,19 @@ def _pending_counts(session: Session, ids: list[str]) -> dict[str, int]:
     return dict(rows)  # type: ignore[arg-type]
 
 
-def _summary(app: Application, pending: int) -> ApplicationSummary:
+def _summary(app: Application, pending: int,
+             followup: tuple[date | None, bool] | None = None) -> ApplicationSummary:
     found = ApplicationSummary.model_validate(app, from_attributes=True)
+    due, replied = followup if followup is not None else (app.next_followup_on, False)
     return found.model_copy(update={"removed_from_sheet_at": app.deleted_in_sheet_at,
-                                    "pending_suggestions": pending})
+                                    "pending_suggestions": pending,
+                                    "followup_due_on": due, "reply_received": replied})
+
+
+def summaries(session: Session, rows: list[Application]) -> list[ApplicationSummary]:
+    pending = _pending_counts(session, [r.id for r in rows])
+    due = effective_followups(session, rows)
+    return [_summary(r, pending.get(r.id, 0), due.get(r.id)) for r in rows]
 
 
 class ApplicationList(BaseModel):
@@ -126,9 +142,7 @@ def list_applications(
     rows = session.scalars(
         select(Application).where(*where).order_by(*_order_by(sort)).limit(limit).offset(offset)
     ).all()
-    pending = _pending_counts(session, [r.id for r in rows])
-    items = [_summary(r, pending.get(r.id, 0)) for r in rows]
-    return ApplicationList(total=total, items=items)
+    return ApplicationList(total=total, items=summaries(session, list(rows)))
 
 
 def application_detail(session: Session, app_id: str) -> dict[str, Any] | None:
@@ -153,7 +167,8 @@ def application_detail(session: Session, app_id: str) -> dict[str, Any] | None:
         .order_by(Activity.occurred_at.desc(), Activity.id)
     ).all()
     return {
-        **_summary(app, len(suggestions)).model_dump(mode="json"),
+        **_summary(app, len(suggestions), effective_followups(session, [app])[app.id])
+        .model_dump(mode="json"),
         "legacy_contact": app.legacy_contact,
         "sheet_notes": app.sheet_notes,  # column P, shown read-only (C4)
         "notes_long": app.notes_long,
@@ -168,11 +183,14 @@ def application_detail(session: Session, app_id: str) -> dict[str, Any] | None:
                 "contact_type": c.contact_type, "role_on_application": link.role_on_application,
                 "referral_status": link.referral_status,
                 "connection_status": link.connection_status,
+                "followup_interval_days": link.followup_interval_days,
                 "last_communication_at": _iso(link.last_communication_at),
             }
             for link, c in contacts
         ],
         "communications": communications,
+        "followup_interval_days": app.followup_interval_days,
+        "followups": list_followups(session, application_id=app_id, state="all"),
         "suggestions": [
             {"id": x.id, "field": x.field, "app_value": x.app_value, "sheet_value": x.sheet_value,
              "sheet_app_id": x.sheet_app_id, "created_at": _iso(x.created_at)}

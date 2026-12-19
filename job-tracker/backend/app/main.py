@@ -21,6 +21,7 @@ from app.config import Settings
 from app.contacts import build_router as build_contacts_router
 from app.dashboard import build_router as build_dashboard_router
 from app.db import database_url, make_engine, make_session_factory
+from app.followups import build_router as build_followups_router
 from app.google.auth import GoogleAuth, GoogleAuthError, GoogleNotConfigured
 from app.google.sheets_reader import GoogleSheetsReader, InvalidSheetId, extract_sheet_id
 from app.problems import install_problem_handlers, problem
@@ -179,6 +180,7 @@ def create_app(
     api.include_router(build_dashboard_router())
     api.include_router(build_contacts_router())
     api.include_router(build_communications_router())
+    api.include_router(build_followups_router())
     api.include_router(build_write_router())
 
     @api.get("/backups")

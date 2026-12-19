@@ -18,7 +18,7 @@ from urllib.parse import urlsplit
 
 from fastapi import APIRouter, Query, Request
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
@@ -26,6 +26,7 @@ from app.application_writes import WriteError
 from app.applications import application_detail
 from app.communications import list_communications
 from app.db import get_or_create_owner
+from app.followups import cancel_for_unlinked
 from app.models import (
     Activity,
     Actor,
@@ -174,6 +175,8 @@ class EditLink(BaseModel):
     role_on_application: str | None = None
     referral_status: Literal["none", "requested", "agreed", "submitted", "declined"] | None = None
     connection_status: Literal["none", "requested", "connected"] | None = None
+    # null clears the override, so the application's or the global interval applies again
+    followup_interval_days: Annotated[int, Field(ge=1, le=365)] | None = None
 
 
 # -- reads -------------------------------------------------------------------------------------
@@ -239,6 +242,7 @@ def contact_detail(session: Session, contact_id: str) -> dict[str, Any] | None:
              "status": a.status, "role_on_application": link.role_on_application,
              "referral_status": link.referral_status,
              "connection_status": link.connection_status,
+             "followup_interval_days": link.followup_interval_days,
              "last_communication_at": _iso(link.last_communication_at)}
             for link, a in links
         ],
@@ -350,7 +354,7 @@ def edit_link(session: Session, app_id: str, contact_id: str, body: EditLink) ->
         value = getattr(body, field)
         if field == "role_on_application":
             value = _text(field, value)
-        elif value is None:
+        elif value is None and field != "followup_interval_days":
             raise WriteError(422, f"{field} can't be empty.", field=field)
         if value != getattr(link, field):
             setattr(link, field, value)
@@ -371,6 +375,8 @@ def unlink_contact(session: Session, app_id: str, contact_id: str) -> dict[str, 
     link = _link(session, app_id, contact_id)
     if link is None:
         raise WriteError(404, "This contact is not linked to this application.")
+    cancel_for_unlinked(session, link)  # their open follow-ups end; history stays
+    session.flush()
     session.delete(link)  # only the link: the person and any logged conversations stay
     _log(session, get_or_create_owner(session).id, "contact_unlinked",
          {"contact_name": contact.name}, utcnow(), contact_id, app_id)
