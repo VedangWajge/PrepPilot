@@ -1,0 +1,17 @@
+.wrap { max-width: 720px; }
+.toolbar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+.legacy { margin: 0 0 16px; }
+.legacy dt { font-size: var(--text-sm); font-weight: 600; color: var(--text-muted); }
+.legacy dd { margin: 0; overflow-wrap: anywhere; }
+.list, .pick { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 16px; }
+.who { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin-bottom: 12px; font-weight: 600; }
+.who span { font-weight: 400; font-size: var(--text-sm); }
+.fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 639px) { .fields { grid-template-columns: minmax(0, 1fr); } }
+.field { display: flex; flex-direction: column; gap: 4px; margin-bottom: 12px; }
+.field label { font-size: var(--text-sm); }
+.field input, .field select { width: 100%; }
+.actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 4px; }
+.actions [role="status"] { margin-right: auto; font-size: var(--text-sm); }
+.pick li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--border); }

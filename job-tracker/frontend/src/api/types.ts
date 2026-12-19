@@ -58,6 +58,22 @@ export interface ActivityEntry {
   occurred_at: string;
 }
 
+/** A contact linked to an application, as the application's own detail lists them (no phone, spec Q10). */
+export interface LinkedContact {
+  link_id: string;
+  contact_id: string;
+  name: string;
+  email: string | null;
+  linkedin_url: string | null;
+  company: string | null;
+  designation: string | null;
+  contact_type: string | null;
+  role_on_application: string | null;
+  referral_status: string;
+  connection_status: string;
+  last_communication_at: string | null;
+}
+
 /** What GET /api/applications/{id} and every write call return. */
 export interface ApplicationDetail extends ApplicationSummary {
   legacy_contact: string | null;
@@ -68,6 +84,7 @@ export interface ApplicationDetail extends ApplicationSummary {
   created_at: string;
   suggestions: Suggestion[];
   activity: ActivityEntry[];
+  contacts: LinkedContact[];
 }
 
 /** One field that changed on the server since the screen loaded (a 409 from PATCH or status). */

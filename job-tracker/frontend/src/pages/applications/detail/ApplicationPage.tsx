@@ -9,6 +9,7 @@ import { StatusBadge } from "../../../components/StatusBadge";
 import { StatusChip } from "../../../components/StatusChip";
 import { Tabs, type TabItem } from "../../../components/Tabs";
 import { companyLabel, formatDateTime } from "../../../lib/format";
+import { ContactsTab } from "./ContactsTab";
 import { EditForm, dirtyKeys, type Draft } from "../panel/EditForm";
 import { ReviewSection } from "../panel/ReviewSection";
 import { StatusSection } from "../panel/StatusSection";
@@ -114,19 +115,7 @@ export function ApplicationPage() {
     {
       id: "contacts",
       label: "Contacts",
-      panel: (
-        <div className={styles.narrow}>
-          {detail.legacy_contact && (
-            <dl className={styles.facts}>
-              <dt>Contact (from the Sheet)</dt>
-              <dd>{detail.legacy_contact}</dd>
-            </dl>
-          )}
-          <EmptyState title="No linked contacts yet" icon="inbox">
-            Contacts, referrals and the communication log arrive with the contacts feature.
-          </EmptyState>
-        </div>
-      ),
+      panel: <ContactsTab detail={detail} />,
     },
     {
       id: "notes",

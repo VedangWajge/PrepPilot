@@ -78,9 +78,9 @@ function setUp(list: ApplicationSummary[], failList = false, data: DashboardData
       const found = flagged.find((i) => i.id === id)!;
       if (method === "POST" && path.endsWith("/review:clear")) {
         flagged = flagged.filter((i) => i.id !== id);
-        return { ok: true, json: async () => ({ ...found, needs_review: false, review_reason: null, legacy_contact: null, sheet_notes: null, notes_long: null, job_description: null, sheet_synced_at: null, created_at: "2026-12-01T09:00:00Z", suggestions: [], activity: [] }) };
+        return { ok: true, json: async () => ({ ...found, needs_review: false, review_reason: null, legacy_contact: null, sheet_notes: null, notes_long: null, job_description: null, sheet_synced_at: null, created_at: "2026-12-01T09:00:00Z", suggestions: [], activity: [], contacts: [] }) };
       }
-      return { ok: true, json: async () => ({ ...found, legacy_contact: null, sheet_notes: null, notes_long: null, job_description: null, sheet_synced_at: null, created_at: "2026-12-01T09:00:00Z", suggestions: [], activity: [] }) };
+      return { ok: true, json: async () => ({ ...found, legacy_contact: null, sheet_notes: null, notes_long: null, job_description: null, sheet_synced_at: null, created_at: "2026-12-01T09:00:00Z", suggestions: [], activity: [], contacts: [] }) };
     }),
   );
 }
