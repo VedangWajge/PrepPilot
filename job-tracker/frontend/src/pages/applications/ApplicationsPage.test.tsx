@@ -53,6 +53,8 @@ const STATUS: SystemStatus = {
 
 interface Backend {
   list: (query: URLSearchParams) => ApplicationList | Response;
+  /** How many Ghosted applications exist (the count request asks for one row of them). */
+  ghosted?: number;
   status?: SystemStatus;
   sync?: () => unknown;
 }
@@ -71,6 +73,8 @@ function backend(b: Backend) {
       calls.push(`${init?.method ?? "GET"} ${url}`);
       const [path, qs = ""] = url.split("?");
       if (path === "/api/applications") {
+        const asked = new URLSearchParams(qs);
+        if (asked.get("limit") === "1") return { ok: true, json: async () => ({ total: b.ghosted ?? 0, items: [] }) };
         const out = b.list(new URLSearchParams(qs));
         return out instanceof Response ? out : { ok: true, json: async () => out };
       }
@@ -98,7 +102,8 @@ function renderPage(path = "/applications") {
   );
 }
 
-const listCalls = () => calls.filter((c) => c.startsWith("GET /api/applications?"));
+// The Ghosted count (limit=1) is a separate request and is not one of the list requests.
+const listCalls = () => calls.filter((c) => c.startsWith("GET /api/applications?") && !c.includes("limit=1&") && !c.endsWith("limit=1"));
 const lastQuery = () => new URLSearchParams(listCalls().at(-1)!.split("?")[1]);
 
 // The toolbar's Status menu button (the table also has a "Status" column header button).
@@ -397,4 +402,39 @@ describe("the sync line", () => {
     expect(within(rows[1]).queryByText("Reply received")).not.toBeInTheDocument();
     expect(within(rows[2]).getByText("Reply received")).toBeInTheDocument();
   });
+describe("Ghosted applications", () => {
+  it("are left out by default, and the count line and the toggle say how many are hidden", async () => {
+    backend({ ghosted: 108, list: () => ({ total: 2, items: [app(), app({ id: "a2", company: "Globex" })] }) });
+    renderPage();
+    expect(await screen.findByText(/2 applications, 108 Ghosted hidden/)).toBeInTheDocument();
+    expect(lastQuery().getAll("exclude_status")).toEqual(["Ghosted"]);
+    expect(screen.getByRole("button", { name: "Show Ghosted (108)" })).toHaveAttribute("aria-pressed", "false");
+  });
+
+  it("show when the toggle is on, and the choice is kept in the address", async () => {
+    backend({ ghosted: 108, list: () => ({ total: 2, items: [app(), app({ id: "a2", company: "Globex" })] }) });
+    renderPage();
+    await userEvent.click(await screen.findByRole("button", { name: "Show Ghosted (108)" }));
+    await waitFor(() => expect(screen.getByTestId("where")).toHaveTextContent("ghosted=1"));
+    await waitFor(() => expect(lastQuery().has("exclude_status")).toBe(false));
+    expect(screen.getByRole("button", { name: "Ghosted shown (108)" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.queryByText(/Ghosted hidden/)).not.toBeInTheDocument();
+  });
+
+  it("show when picked in the status filter, with no toggle to confuse it", async () => {
+    backend({ ghosted: 108, list: () => ({ total: 1, items: [app({ status: "Ghosted" })] }) });
+    renderPage("/applications?status=Ghosted");
+    await screen.findByRole("table");
+    expect(lastQuery().getAll("status")).toEqual(["Ghosted"]);
+    expect(lastQuery().has("exclude_status")).toBe(false);
+    expect(screen.queryByRole("button", { name: /Show Ghosted/ })).not.toBeInTheDocument();
+  });
+
+  it("say nothing when none are hidden", async () => {
+    backend({ ghosted: 0, list: () => ({ total: 1, items: [app()] }) });
+    renderPage();
+    expect(await screen.findByText("1 application")).toBeInTheDocument();
+    expect(screen.queryByText(/hidden/)).not.toBeInTheDocument();
+  });
+});
 });

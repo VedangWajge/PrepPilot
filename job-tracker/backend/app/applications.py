@@ -121,6 +121,7 @@ def _order_by(sort: str):
 def list_applications(
     session: Session,
     statuses: list[str],
+    exclude_statuses: list[str],
     needs_review: bool | None,
     q: str | None,
     sort: str,
@@ -130,6 +131,9 @@ def list_applications(
     where = []
     if statuses:
         where.append(Application.status.in_(statuses))
+    if exclude_statuses:
+        # An application with no status is kept: NOT IN alone would drop it (NULL).
+        where.append(or_(Application.status.is_(None), Application.status.not_in(exclude_statuses)))
     if needs_review is not None:
         where.append(Application.needs_review.is_(needs_review))
     if q and q.strip():
@@ -215,6 +219,7 @@ def build_router() -> APIRouter:
     def get_applications(
         request: Request,
         status: Annotated[list[str] | None, Query(max_length=20)] = None,
+        exclude_status: Annotated[list[str] | None, Query(max_length=20)] = None,
         needs_review: bool | None = None,
         q: Annotated[str | None, Query(max_length=200)] = None,
         sort: SortKey = "-applied_on",
@@ -222,7 +227,9 @@ def build_router() -> APIRouter:
         offset: Annotated[int, Query(ge=0)] = 0,
     ) -> ApplicationList:
         with request.app.state.sessions() as session:
-            return list_applications(session, status or [], needs_review, q, sort, limit, offset)
+            return list_applications(
+                session, status or [], exclude_status or [], needs_review, q, sort, limit, offset
+            )
 
     @router.get("/{app_id}", response_model=None)
     def get_application(app_id: str, request: Request) -> dict | JSONResponse:

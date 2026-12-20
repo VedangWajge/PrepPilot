@@ -20,6 +20,8 @@ export interface Filters {
   statuses: Status[];
   q: string;
   review: boolean;
+  /** Ghosted applications are hidden unless this is on or Ghosted is picked in the status filter. */
+  ghosted: boolean;
   sort: string; // a column, or "-" and a column for descending
 }
 
@@ -34,6 +36,7 @@ export function readFilters(params: URLSearchParams): Filters {
     statuses: params.getAll("status").filter(isStatus),
     q: (params.get("q") ?? "").slice(0, 200),
     review: params.get("review") === "1",
+    ghosted: params.get("ghosted") === "1",
     sort: isSortKey(sort) ? sort : DEFAULT_SORT,
   };
 }
@@ -43,6 +46,7 @@ export function writeFilters(f: Filters): URLSearchParams {
   f.statuses.forEach((s) => p.append("status", s));
   if (f.q) p.set("q", f.q);
   if (f.review) p.set("review", "1");
+  if (f.ghosted) p.set("ghosted", "1");
   if (f.sort !== DEFAULT_SORT) p.set("sort", f.sort);
   return p;
 }
@@ -53,9 +57,17 @@ export function apiQuery(f: Filters): string {
   f.statuses.forEach((s) => p.append("status", s));
   if (f.q) p.set("q", f.q);
   if (f.review) p.set("needs_review", "true");
+  if (hidesGhosted(f)) p.append("exclude_status", GHOSTED);
   p.set("sort", f.sort);
   p.set("limit", String(PAGE_LIMIT));
   return p.toString();
+}
+
+export const GHOSTED: Status = "Ghosted";
+
+/** Ghosted rows are left out unless asked for: with the toggle, or by picking a status filter (which says what to show). */
+export function hidesGhosted(f: Filters): boolean {
+  return !f.ghosted && f.statuses.length === 0;
 }
 
 export function hasFilters(f: Filters): boolean {

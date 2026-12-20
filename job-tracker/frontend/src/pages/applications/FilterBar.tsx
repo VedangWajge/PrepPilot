@@ -8,9 +8,11 @@ interface Props {
   search: string;
   onSearch: (text: string) => void;
   onChange: (next: Filters) => void;
+  /** How many Ghosted applications there are, once known. */
+  ghostedCount?: number;
 }
 
-export function FilterBar({ filters, search, onSearch, onChange }: Props) {
+export function FilterBar({ filters, search, onSearch, onChange, ghostedCount }: Props) {
   return (
     <div className={styles.bar}>
       <label className={styles.search}>
@@ -28,6 +30,12 @@ export function FilterBar({ filters, search, onSearch, onChange }: Props) {
       <button type="button" aria-pressed={filters.review} onClick={() => onChange({ ...filters, review: !filters.review })}>
         Needs review only
       </button>
+      {filters.statuses.length === 0 && (
+        <button type="button" aria-pressed={filters.ghosted} onClick={() => onChange({ ...filters, ghosted: !filters.ghosted })}>
+          {filters.ghosted ? "Ghosted shown" : "Show Ghosted"}
+          {ghostedCount !== undefined && ` (${ghostedCount})`}
+        </button>
+      )}
       {filters.statuses.length > 0 && (
         <ul className={styles.active} aria-label="Active status filters">
           {filters.statuses.map((s) => (
