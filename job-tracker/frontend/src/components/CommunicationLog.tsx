@@ -70,7 +70,7 @@ export function CommunicationLog({ entries, applicationId, contactId, choices }:
                     <p className={styles.text}>{s.text}</p>
                   </div>
                 ))}
-                <button type="button" className="btn-quiet" onClick={() => setForm({ corrects: e })} aria-label={`Correct the entry from ${formatDateTime(e.occurred_at)}`}>
+                <button type="button" className="btn-quiet" onClick={() => setForm({ corrects: e })} aria-label={`Correct this entry from ${formatDateTime(e.occurred_at)}`}>
                   Correct this
                 </button>
               </li>

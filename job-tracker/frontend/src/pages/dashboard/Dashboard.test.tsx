@@ -211,8 +211,8 @@ describe("the dashboard's numbers and lists", () => {
     const chart = within(await screen.findByRole("region", { name: "By status" }));
     const links = chart.getAllByRole("link");
     expect(links).toHaveLength(14);
-    expect(links[0]).toHaveAccessibleName(/^Wishlist: 0/);
-    expect(links[13]).toHaveAccessibleName(/^Ghosted: 108/);
+    expect(links[0]).toHaveAccessibleName(/^Wishlist 0/);
+    expect(links[13]).toHaveAccessibleName(/^Ghosted 108/);
     expect(links[1]).toHaveAttribute("href", "/applications?status=Applied");
   });
 

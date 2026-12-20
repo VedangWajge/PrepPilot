@@ -57,13 +57,12 @@ export function StatusBars({ counts, other }: Props) {
                 to={`/applications?status=${encodeURIComponent(c.status)}`}
                 className={styles.bar}
                 title={`${c.status}: ${c.count} (${share(c.count)}% of ${total})`}
-                aria-label={`${c.status}: ${c.count}. Show these applications.`}
               >
-                <span className={styles.name}>{c.status}</span>
+                <span className={styles.name}>{c.status}</span>{" "}
                 <span className={styles.track} aria-hidden="true">
                   <span className={styles.fill} style={{ width: `${(c.count / max) * 100}%` }} />
                 </span>
-                <span className={`${styles.value} num`} aria-hidden="true">
+                <span className={`${styles.value} num`}>
                   {c.count}
                 </span>
               </Link>

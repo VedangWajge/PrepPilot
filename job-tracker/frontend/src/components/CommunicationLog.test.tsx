@@ -169,7 +169,7 @@ describe("the communication log on an application", () => {
   it("saves a correction as a new entry that keeps the original's contact and application", async () => {
     setUp([entry()]);
     renderAt("/applications/a1?tab=contacts");
-    await userEvent.click(await screen.findByRole("button", { name: /^Correct the entry from/ }));
+    await userEvent.click(await screen.findByRole("button", { name: /^Correct this entry from/ }));
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).getByText(/original is kept as it was/)).toBeInTheDocument();
     expect(within(dialog).queryByLabelText("With")).toBeNull();

@@ -21,6 +21,23 @@ npm test               # Vitest; includes the colour-contrast checks on src/toke
 npm run build
 ```
 
+## End-to-end and accessibility tests
+```
+npm run build
+npx playwright install chromium     # once; or use an installed Edge, see below
+npm run e2e
+```
+Playwright (`e2e/`) starts a **throwaway backend** (`e2e/server.py`) on port 8791 with a temporary
+database and no Google connection, so it never touches your real data or your real Google account.
+It refuses port 8765. `exit-criteria.spec.ts` covers the Phase 1 proofs (a manual entry on the
+dashboard and Kanban, a keyboard-only Kanban move, a message kept word for word, a follow-up marked
+done). `accessibility.spec.ts` runs axe-core (WCAG 2.0 to 2.2 A and AA) on every page in light and
+dark, and fails on serious or critical problems.
+
+On a machine with Edge or Chrome, skip the download: set `E2E_CHANNEL=msedge` (or `chrome`) and,
+if `python` is not the right one, `E2E_PYTHON` to the Python that has the backend's requirements
+(on Windows: `.venv\Scripts\python.exe`). CI runs the same tests in the `e2e` job.
+
 ## What is here
 - `src/tokens.css`: the design tokens (spec §11.6), light and dark. `tokens.test.ts` recomputes
   the contrast ratios from this file, so changing a colour fails the test if it drops below the
