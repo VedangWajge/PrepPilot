@@ -14,7 +14,7 @@ import { NEEDS_CONFIRMATION } from "./fields";
 import { KanbanBoard } from "./KanbanBoard";
 import { ApplicationPanel } from "./panel/ApplicationPanel";
 import { FilterBar } from "./FilterBar";
-import { apiQuery, hasFilters, readFilters, writeFilters, type Filters } from "./filters";
+import { apiQuery, GHOSTED, hasFilters, hidesGhosted, readFilters, writeFilters, type Filters } from "./filters";
 import styles from "./ApplicationsPage.module.css";
 import { SyncLine } from "./SyncLine";
 import { isView, ViewSwitch, type View } from "./ViewSwitch";
@@ -96,6 +96,15 @@ export function ApplicationsPage() {
     placeholderData: (previous) => previous, // keep the rows on screen while a filter loads
   });
 
+  // How many are hidden, for the toggle and the count line. One row is enough to read the total.
+  const ghostedQuery = useQuery({
+    queryKey: ["applications", "ghosted-count"],
+    queryFn: () => api<ApplicationList>(`/api/applications?status=${GHOSTED}&limit=1`),
+    staleTime: 30_000,
+  });
+  const ghostedCount = ghostedQuery.data?.total;
+  const hidden = hidesGhosted(filters) && ghostedCount ? ghostedCount : 0;
+
   // Closing returns focus to the row that opened the panel (after it has left the screen).
   const closePanel = () => {
     const id = openId;
@@ -117,7 +126,7 @@ export function ApplicationsPage() {
         <SyncLine />
       </div>
       <div className={styles.toolbar}>
-        <FilterBar filters={filters} search={search} onSearch={setSearch} onChange={update} />
+        <FilterBar filters={filters} search={search} onSearch={setSearch} onChange={update} ghostedCount={ghostedCount} />
         <ViewSwitch view={view} onChange={chooseView} />
       </div>
       <div className={`${styles.meta} muted`}>
@@ -126,6 +135,7 @@ export function ApplicationsPage() {
             (query.data.total > query.data.items.length
               ? `Showing ${query.data.items.length} of ${query.data.total} applications`
               : `${query.data.total} ${query.data.total === 1 ? "application" : "applications"}`)}
+          {query.data && hidden > 0 && `, ${hidden} Ghosted hidden`}
         </span>
         <span role="status">{moved}</span>
       </div>

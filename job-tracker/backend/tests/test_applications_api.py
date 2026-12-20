@@ -72,6 +72,32 @@ def test_filter_by_one_or_more_statuses(client, add):
     assert names(both) == ["A", "B"] and both.json()["total"] == 2
 
 
+def test_exclude_status_hides_those_but_keeps_applications_with_no_status(client, add):
+    add("a", "A", status="Applied")
+    add("b", "B", status="Ghosted")
+    add("c", "C", status=None)
+    add("d", "D", status="Rejected")
+    r = client.get("/api/applications", params={"exclude_status": "Ghosted", "sort": "company"})
+    assert names(r) == ["A", "C", "D"] and r.json()["total"] == 3
+    both = client.get(
+        "/api/applications", params={"exclude_status": ["Ghosted", "Rejected"], "sort": "company"}
+    )
+    assert names(both) == ["A", "C"]
+
+
+def test_exclude_status_combines_with_the_other_filters(client, add):
+    add("a", "A", status="Applied", needs_review=True)
+    add("b", "B", status="Ghosted", needs_review=True)
+    add("c", "C", status="Applied", needs_review=False)
+    r = client.get(
+        "/api/applications", params={"exclude_status": "Ghosted", "needs_review": "true"}
+    )
+    assert names(r) == ["A"]
+    # Asking for a status you also exclude gives nothing, not an error.
+    r = client.get("/api/applications", params={"status": "Ghosted", "exclude_status": "Ghosted"})
+    assert names(r) == [] and r.json()["total"] == 0
+
+
 def test_filter_needs_review_only(client, add):
     add("a", "A", needs_review=True)
     add("b", "B", needs_review=False)
