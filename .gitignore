@@ -26,6 +26,8 @@ venv/
 job-tracker/**/data/
 node_modules/
 job-tracker/frontend/dist/
+job-tracker/frontend/test-results/
+job-tracker/frontend/playwright-report/
 
 # Editors / OS
 .vscode/

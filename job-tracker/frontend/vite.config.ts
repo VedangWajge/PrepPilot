@@ -9,6 +9,7 @@ export default defineConfig({
   build: { outDir: "dist", sourcemap: false },
   test: {
     environment: "jsdom",
+    include: ["src/**/*.test.{ts,tsx}"], // e2e/*.spec.ts belongs to Playwright
     setupFiles: ["./src/test/setup.ts"],
     restoreMocks: true,
   },
