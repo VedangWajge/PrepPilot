@@ -124,6 +124,25 @@ made with the session token only.
 Errors are `application/problem+json`: 404 for an unknown application or suggestion, 409 for a
 conflict or a missing confirmation, 422 for a value that isn't valid.
 
+## AI requests (the Claude hand-off)
+Nothing in `app/ai/` calls the network, and a test checks that. The only provider is the Claude
+hand-off: the app builds a masked prompt, you copy it into Claude yourself, and you paste the reply
+back.
+
+| Route | What it does |
+|---|---|
+| `GET /api/ai/providers` | The providers and which one is the default. |
+| `POST /api/ai/context-preview` | Builds the request and shows it: the six sources (Gmail and the extension are shown as unavailable), each item with an Include choice and its text, the masked prompt exactly as it would be sent, and who receives it. It only reads: nothing is stored or sent. |
+| `POST /api/ai/drafts` | Needs `approved: true` and the `prompt_sha256` from the preview, so only what you saw can be used. Turning masking off for one request also needs `confirm_unmasked`. Returns the prompt to paste (hand-off). |
+| `POST /api/ai/drafts/{id}/handoff-response` | Takes Claude's reply once, puts the real names back, and checks it against your records. |
+| `GET` and `PATCH /api/ai/drafts/{id}` | Read a draft, edit its text (it is checked again) or mark it used or discarded. |
+
+Names, email addresses, links, phone numbers, employee IDs and street addresses become tokens such
+as `<CONTACT_1>` before anything is shown for approval. Phone numbers stay hidden even when masking
+is turned off. Masking is not anonymity. The prompt itself is never stored: a draft keeps a manifest
+of what went in (ids, dates and choices, not text), the prompt's hash, and, only until the reply is
+saved, the map from tokens back to real values.
+
 ## Backups
 The database is the only record of your edits (decision C10), so the backend backs it up every
 day it runs: at start-up if today's copy is missing, and then checked every hour.
