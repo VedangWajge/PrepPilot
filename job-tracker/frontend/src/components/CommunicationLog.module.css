@@ -17,3 +17,5 @@
 @media (max-width: 479px) { .pair { grid-template-columns: 1fr; } }
 .problem { margin: 0 0 12px; padding: 8px 12px; border: 1px solid var(--status-critical); border-radius: var(--radius-lg); }
 .actions { display: flex; justify-content: flex-end; gap: 8px; }
+.rejected { text-decoration: line-through; color: var(--text-muted); }
+.summaryActions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }

@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from app import __version__
 from app.ai.api import build_router as build_ai_router
 from app.ai.provider import ClaudeHandoff, Provider
+from app.ai.summaries import build_router as build_summaries_router
 from app.application_writes import build_write_router
 from app.applications import build_router as build_applications_router
 from app.backup import BackupError, BackupService
@@ -187,6 +188,7 @@ def create_app(
     api.include_router(build_communications_router())
     api.include_router(build_followups_router())
     api.include_router(build_ai_router())
+    api.include_router(build_summaries_router())
     api.include_router(build_write_router())
 
     @api.get("/backups")

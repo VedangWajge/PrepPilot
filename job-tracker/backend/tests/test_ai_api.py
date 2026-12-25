@@ -118,7 +118,10 @@ def test_every_ai_route_needs_the_session_token(client, world):
     for method, path in (("POST", "/api/ai/context-preview"), ("POST", "/api/ai/drafts"),
                          ("GET", "/api/ai/providers"), ("GET", "/api/ai/drafts/x"),
                          ("PATCH", "/api/ai/drafts/x"),
-                         ("POST", "/api/ai/drafts/x/handoff-response")):
+                         ("POST", "/api/ai/drafts/x/handoff-response"),
+                         ("POST", "/api/communications/m1/summary"),
+                         ("POST", "/api/summaries/x:approve"),
+                         ("POST", "/api/summaries/x:reject")):
         assert client.request(method, path, json={}, headers=wrong).status_code == 401, path
 
 
@@ -480,3 +483,107 @@ def test_the_ai_package_has_no_network_code():
     root = pathlib.Path(__file__).resolve().parents[1] / "app" / "ai"
     for path in root.glob("*.py"):
         assert not banned.search(path.read_text(encoding="utf-8")), path.name
+
+
+# -- summaries of a logged communication --------------------------------------------------------
+
+
+def summary_draft(client, reply="Who: <CONTACT_1>. Next step: wait for their call.", comm="m3"):
+    shown = client.post("/api/ai/context-preview",
+                        json={"kind": "summary", "communication_id": comm}).json()
+    draft = client.post("/api/ai/drafts", json={
+        "kind": "summary", "communication_id": comm, "approved": True,
+        "prompt_sha256": shown["prompt_sha256"]}).json()["draft"]
+    if reply is not None:
+        client.post(f"/api/ai/drafts/{draft['id']}/handoff-response", json={"text": reply})
+    return draft["id"]
+
+
+def save_summary(client, draft_id, comm="m3", **extra):
+    return client.post(f"/api/communications/{comm}/summary",
+                       json={"draft_id": draft_id, **extra})
+
+
+def stored(session_factory):
+    with session_factory() as s:
+        return s.scalars(select(CommunicationSummary)).all()
+
+
+def test_saving_a_reply_makes_a_pending_summary_and_never_touches_the_original(
+        client, world, session_factory):
+    r = save_summary(client, summary_draft(client))
+    assert r.status_code == 201
+    body = r.json()
+    assert body["state"] == "pending" and body["provider"] == "claude_handoff"
+    assert "Asha Rao" in body["text"] and "<CONTACT" not in body["text"]
+    with session_factory() as s:
+        assert s.get(Communication, "m3").original_text == "Spoke for ten minutes about the team."
+        assert s.scalars(select(Draft)).one().state == "used"
+    entry = client.get("/api/communications", params={"application_id": "a1"}).json()["items"]
+    shown = next(e for e in entry if e["id"] == "m3")
+    assert [(x["id"], x["state"]) for x in shown["summaries"]] == [(body["id"], "pending")]
+
+
+def test_a_pending_summary_stays_out_of_prompts_until_it_is_approved(
+        client, world, session_factory):
+    made = save_summary(client, summary_draft(client)).json()
+    assert "wait for their call" not in ask(client).json()["prompt"]
+    assert client.post(f"/api/summaries/{made['id']}:approve").json()["state"] == "approved"
+    assert "wait for their call" in ask(client).json()["prompt"]
+    assert client.post(f"/api/summaries/{made['id']}:reject").json()["state"] == "rejected"
+    assert "wait for their call" not in ask(client).json()["prompt"]
+
+
+def test_a_summary_can_be_edited_when_it_is_approved(client, world):
+    made = save_summary(client, summary_draft(client)).json()
+    r = client.post(f"/api/summaries/{made['id']}:approve", json={"text": "Edited by me."})
+    assert r.json()["text"] == "Edited by me." and r.json()["approved_at"]
+    assert client.post(f"/api/summaries/{made['id']}:approve").status_code == 409  # not pending
+
+
+def test_a_reply_that_is_still_awaited_or_already_saved_cannot_be_saved(client, world):
+    waiting = summary_draft(client, reply=None)
+    assert save_summary(client, waiting).status_code == 409
+    done = summary_draft(client)
+    assert save_summary(client, done).status_code == 201
+    assert save_summary(client, done).status_code == 409
+
+
+def test_a_placeholder_or_blank_text_blocks_saving_and_approving(client, world, session_factory):
+    held = summary_draft(client, reply="Next step: [[fill: date]].")
+    r = save_summary(client, held)
+    assert r.status_code == 422 and r.json()["placeholders"]
+    assert save_summary(client, held, text="   ").status_code == 422
+    assert save_summary(client, held, text="Next step: wait.").status_code == 201
+    made = stored(session_factory)[0]
+    refused = client.post(f"/api/summaries/{made.id}:approve", json={"text": "Do [[fill: x]]."})
+    assert refused.status_code == 422
+    assert stored(session_factory)[0].state == "pending"
+
+
+def test_a_draft_for_another_entry_or_a_follow_up_cannot_be_saved_as_a_summary(client, world):
+    other = summary_draft(client, comm="m2")
+    assert save_summary(client, other, comm="m3").status_code == 404
+    follow_up = approve(client).json()["draft"]["id"]
+    assert save_summary(client, follow_up).status_code == 404
+    assert save_summary(client, "nope", comm="m3").status_code == 404
+    assert save_summary(client, other, comm="missing").status_code == 404
+
+
+def test_a_summary_can_be_rejected_but_only_once_and_unknown_ids_are_404(client, world):
+    made = save_summary(client, summary_draft(client)).json()
+    assert client.post(f"/api/summaries/{made['id']}:reject").status_code == 200
+    assert client.post(f"/api/summaries/{made['id']}:reject").status_code == 409
+    assert client.post(f"/api/summaries/{made['id']}:approve").status_code == 409
+    assert client.post("/api/summaries/nope:approve").status_code == 404
+    assert client.post("/api/summaries/nope:reject").status_code == 404
+
+
+def test_summary_steps_are_on_the_timeline_with_ids_only(client, world, session_factory):
+    made = save_summary(client, summary_draft(client, reply="Secret-Word reply.")).json()
+    client.post(f"/api/summaries/{made['id']}:approve")
+    with session_factory() as s:
+        rows = [a for a in s.scalars(select(Activity)).all() if a.type.startswith("summary_")]
+    assert [a.type for a in rows] == ["summary_saved", "summary_approved"]
+    assert all(set(a.payload) == {"summary_id", "communication_id"} for a in rows)
+    assert "Secret-Word" not in str([a.payload for a in rows])
