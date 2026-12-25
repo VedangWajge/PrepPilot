@@ -216,10 +216,12 @@ def test_there_is_no_route_that_changes_or_deletes_an_entry(client, world):
     assert client.put("/api/communications", json={}).status_code == 405
     got = client.get("/api/communications?application_id=a1").json()["items"][0]
     assert got["original_text"] == "Hello"
-    # And by inspection: the only routes under /communications are the list and the log.
+    # And by inspection: the only routes under /communications are the list, the log, and saving
+    # an AI summary beside an entry (spec 9). None of them touches the entry's own text.
     paths = client.app.openapi()["paths"]
     routes = {(m.upper(), p) for p, ops in paths.items() if "communications" in p for m in ops}
-    assert routes == {("GET", "/api/communications"), ("POST", "/api/communications")}
+    assert routes == {("GET", "/api/communications"), ("POST", "/api/communications"),
+                      ("POST", "/api/communications/{communication_id}/summary")}
 
 
 def test_the_model_refuses_a_change_to_the_original_text(world, session_factory):

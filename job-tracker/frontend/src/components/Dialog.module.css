@@ -25,6 +25,7 @@
   animation: pop var(--dur) var(--ease-out);
 }
 .box:focus { outline: none; }
+.wide { width: min(720px, calc(100vw - 24px)); }
 
 .title { margin: 0 0 12px; font-size: var(--text-md); }
 

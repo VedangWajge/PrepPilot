@@ -1,11 +1,14 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useId, useMemo, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
+import { saveSummary } from "../api/ai";
 import { logCommunication } from "../api/communications";
 import type { CommunicationEntry } from "../api/types";
 import { CHANNELS, DIRECTIONS, channelLabel, directionLabel, toLocalInput } from "../lib/communications";
 import { formatDateTime } from "../lib/format";
+import { AiRequestDialog } from "./AiRequestDialog";
 import { Dialog } from "./Dialog";
+import { SummaryBlock } from "./SummaryActions";
 import styles from "./CommunicationLog.module.css";
 
 export interface Choice {
@@ -24,7 +27,9 @@ interface Props {
 
 /** FR-15, FR-16: log a message or call, and read what was logged. The text is shown exactly as saved. */
 export function CommunicationLog({ entries, applicationId, contactId, choices }: Props) {
+  const queryClient = useQueryClient();
   const [form, setForm] = useState<{ corrects: CommunicationEntry | null } | null>(null);
+  const [summarise, setSummarise] = useState<CommunicationEntry | null>(null);
   const onApplication = applicationId !== undefined;
   const labelOf = useMemo(() => new Map(choices.map((c) => [c.id, c.label])), [choices]);
   const byId = useMemo(() => new Map(entries.map((e) => [e.id, e])), [entries]);
@@ -63,13 +68,11 @@ export function CommunicationLog({ entries, applicationId, contactId, choices }:
                 </div>
                 <p className={styles.text}>{e.original_text}</p>
                 {e.summaries.map((s) => (
-                  <div key={s.id} className={styles.summary}>
-                    <p className={styles.ai}>
-                      AI-generated · {s.state}
-                    </p>
-                    <p className={styles.text}>{s.text}</p>
-                  </div>
+                  <SummaryBlock key={s.id} summary={s} when={formatDateTime(e.occurred_at)} />
                 ))}
+                <button type="button" className="btn-quiet" onClick={() => setSummarise(e)} aria-label={`Summarise the entry from ${formatDateTime(e.occurred_at)}`}>
+                  Summarise
+                </button>
                 <button type="button" className="btn-quiet" onClick={() => setForm({ corrects: e })} aria-label={`Correct this entry from ${formatDateTime(e.occurred_at)}`}>
                   Correct this
                 </button>
@@ -77,6 +80,20 @@ export function CommunicationLog({ entries, applicationId, contactId, choices }:
             );
           })}
         </ol>
+      )}
+
+      {summarise && (
+        <AiRequestDialog
+          title="Summarise this entry"
+          base={{ kind: "summary", communication_id: summarise.id }}
+          useLabel="Save as a pending summary"
+          onUse={async (draft, text) => {
+            await saveSummary(summarise.id, draft.id, text);
+            await queryClient.invalidateQueries({ queryKey: ["application"] });
+            await queryClient.invalidateQueries({ queryKey: ["contacts"] });
+          }}
+          onClose={() => setSummarise(null)}
+        />
       )}
 
       {form && (

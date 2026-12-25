@@ -211,7 +211,7 @@ def preview(session: Session, providers: dict[str, Provider], sel: Selection) ->
     }
 
 
-def _plain_context(session: Session, manifest: dict[str, Any]) -> str:
+def plain_context(session: Session, manifest: dict[str, Any]) -> str:
     """The plain text the check compares a draft with: what the request was built from."""
     context = build_context(session, application_id=manifest.get("application_id"),
                             contact_id=manifest.get("contact_id"),
@@ -270,7 +270,7 @@ def store_draft(session: Session, built: Built, manifest: dict[str, Any], text: 
     body = built.selection
     owner = get_or_create_owner(session)
     if text:
-        found = check_draft(text, _plain_context(session, manifest))
+        found = check_draft(text, plain_context(session, manifest))
         manifest = {**manifest, "check": found.as_dict()}
     if waiting_map:
         manifest = {**manifest, "mask_map": built.masker.map_for_storage()}
@@ -312,7 +312,7 @@ def accept_reply(session: Session, draft: Draft, text: str) -> Draft:
     manifest = dict(draft.context_manifest or {})
     mapping = manifest.pop("mask_map", None) or {}
     restored = unmask_with(mapping, text)
-    manifest["check"] = check_draft(restored, _plain_context(session, manifest)).as_dict()
+    manifest["check"] = check_draft(restored, plain_context(session, manifest)).as_dict()
     draft.text = restored
     draft.context_manifest = manifest
     draft.updated_at = utcnow()
@@ -334,7 +334,7 @@ def edit_draft(session: Session, draft: Draft, text: str | None, state: str | No
                              field="text")
         draft.text = text
         draft.state = "edited"
-        manifest["check"] = check_draft(text, _plain_context(session, manifest)).as_dict()
+        manifest["check"] = check_draft(text, plain_context(session, manifest)).as_dict()
         draft.context_manifest = manifest
     if state is not None:
         draft.state = state

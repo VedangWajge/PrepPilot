@@ -12,10 +12,12 @@ interface Props {
   role?: "dialog" | "alertdialog";
   /** Which control gets focus first. Default: the dialog's first control. */
   initialFocus?: string;
+  /** A wider box, for a dialog that shows a lot of text. */
+  wide?: boolean;
 }
 
 /** A small centred modal: focus stays inside, Esc and the backdrop close it, focus returns afterwards. */
-export function Dialog({ title, onClose, children, role = "dialog", initialFocus }: Props) {
+export function Dialog({ title, onClose, children, role = "dialog", initialFocus, wide }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const titleId = useId();
 
@@ -62,7 +64,7 @@ export function Dialog({ title, onClose, children, role = "dialog", initialFocus
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        className={styles.box}
+        className={wide ? `${styles.box} ${styles.wide}` : styles.box}
         onKeyDown={onKeyDown}
       >
         <h2 id={titleId} className={styles.title}>
