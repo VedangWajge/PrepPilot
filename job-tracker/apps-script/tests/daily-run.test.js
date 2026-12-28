@@ -329,3 +329,31 @@ test('a company\'s "we received your application" email leaves the row as Applie
   });
   assert.equal(find(env, 'Acme Corp')[0].status, 'Applied');
 });
+
+test('job emails found in Spam only reach the Review list: no row, no status change', () => {
+  const env = run({
+    rows: [{ company: 'Globex Corp', source: 'LinkedIn', applied: T - 4, status: 'Applied' }],
+    emails: [
+      { id: 's1', spam: true, from: 'Globex Talent <jobs@globexcorp.example>', subject: 'Interview invitation',
+        body: 'You have been shortlisted. Please schedule your interview here.' },
+      { id: 's2', spam: true, from: 'Prizes <win@lottery.example>', subject: 'You won', body: 'Claim your prize now.' },
+    ],
+  });
+  assert.ok(env.searches.some(q => q.indexOf('in:spam') === 0));
+  assert.equal(find(env, 'Globex Corp')[0].status, 'Applied');
+  assert.equal(rowsOf(env).length, 1);
+  const text = env.sheets.Today.data.map(r => r.join('|')).join('\n');
+  assert.match(text, /Globex Corp\|In Spam: Interview Scheduled\|.*found in Spam/);
+  assert.doesNotMatch(text, /lottery|You won/);
+});
+
+test('a Spam message is listed once, not again on the next run', () => {
+  const emails = [{ id: 's1', spam: true, from: 'Globex Talent <jobs@globexcorp.example>', subject: 'Interview invitation',
+    body: 'You have been shortlisted. Please schedule your interview here.' }];
+  const env = load({ rows: [{ company: 'Globex Corp', source: 'LinkedIn', applied: T - 4, status: 'Applied' }], emails });
+  const count = () => (env.sheets.Today.data.map(r => r.join('|')).join('\n').match(/In Spam: Interview Scheduled/g) || []).length;
+  env.code.dailyRun();
+  assert.equal(count(), 1);
+  env.code.dailyRun();
+  assert.equal(count(), 0); // already reported, so not listed again
+});
