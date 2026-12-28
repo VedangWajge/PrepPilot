@@ -239,6 +239,24 @@ describe("the dashboard's numbers and lists", () => {
     expect(items[1]).toHaveTextContent("Sheet sync");
   });
 
+  it("shows only the 3 newest activity entries until you ask for more", async () => {
+    const data = rich();
+    data.recent_activity = Array.from({ length: 6 }, (_, i) => ({
+      id: `r${i}`, type: "status_changed", actor: "me", payload: { from: "Applied", to: "Offer" },
+      occurred_at: "2026-12-17T04:00:00Z", application_id: `a${i}`, company: `Company ${i}`, role: null,
+    }));
+    setUp([app()], false, data);
+    const user = userEvent.setup();
+    renderDashboard();
+    const feed = within(await screen.findByRole("region", { name: "Recent activity" }));
+    expect(await feed.findAllByRole("listitem")).toHaveLength(3);
+    expect(feed.getByText("Showing 3 of 6.")).toBeInTheDocument();
+    await user.click(feed.getByRole("button", { name: "Show more" }));
+    expect(feed.getAllByRole("listitem")).toHaveLength(6);
+    await user.click(feed.getByRole("button", { name: "Show fewer" }));
+    expect(feed.getAllByRole("listitem")).toHaveLength(3);
+  });
+
   it("explains each empty list instead of leaving a blank", async () => {
     setUp([]);
     renderDashboard();
