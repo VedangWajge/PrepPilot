@@ -147,6 +147,7 @@ function message(env, m) {
   const when = new env.Date((env.todayDay - (m.daysAgo || 0)) * 86400000 + 6 * 3600000);
   return {
     getId: () => m.id,
+    spam: !!m.spam,
     getFrom: () => m.from,
     getSubject: () => m.subject,
     getDate: () => when,
@@ -248,6 +249,8 @@ function load(opts) {
 
 /** Which of Code.js's Gmail queries a message would be found by. */
 function queryFits(q, m) {
+  if (q.indexOf('in:spam') === 0) return !!m.spam;
+  if (m.spam) return false;
   const from = m.getFrom().toLowerCase();
   if (q.indexOf('from:jobs-noreply@linkedin.com') === 0) return from.indexOf('jobs-noreply@linkedin.com') >= 0;
   if (q.indexOf('from:hi.wellfound.com') === 0) return from.indexOf('hi.wellfound.com') >= 0;

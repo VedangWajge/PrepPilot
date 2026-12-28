@@ -134,6 +134,7 @@ function dailyRun() {
     const ctx = { sheet: sheet, rows: readRows(sheet), changes: [], review: [], seen: loadSeen(),
                   manual: loadManual(), staleDays: staleDays() };
     syncGmail(ctx);
+    syncSpam(ctx);
     markStale(ctx);
     flagUnknownStatuses(ctx);
     saveSeen(ctx.seen);
@@ -717,6 +718,9 @@ function appendMigrationResult(ss, lines) {
 
 /* ============================== GMAIL SYNC ============================== */
 
+// The words that make a job email worth a look when it is in Spam.
+const SPAM_TERMS = '(interview OR assessment OR "coding test" OR shortlisted OR "next round" OR hackerrank OR "offer letter" OR "pleased to offer" OR unfortunately OR "not moving forward" OR "regret to inform" OR "not selected")';
+
 function syncGmail(ctx) {
   const L = CFG.LOOKBACK;
   const queries = [
@@ -735,6 +739,30 @@ function syncGmail(ctx) {
         handleMessage(ctx, m);
         ctx.seen.push(id);
       });
+    });
+  });
+}
+
+/**
+ * Job emails that Gmail put in Spam (rejections and interview invites do land there). These only reach the
+ * Review list: nothing in Spam adds a row, changes a status or sets a date, because a spam message may be fake.
+ */
+function syncSpam(ctx) {
+  const q = 'in:spam ' + SPAM_TERMS + ' ' + CFG.LOOKBACK + ' -from:wellfound.com -from:linkedin.com -from:indeedapply@indeed.com';
+  GmailApp.search(q, 0, 50).forEach(th => {
+    th.getMessages().forEach(m => {
+      const id = m.getId();
+      if (ctx.seen.indexOf(id) >= 0) return;
+      ctx.seen.push(id);
+      const from = m.getFrom(), subject = m.getSubject() || '';
+      if (from.toLowerCase().indexOf(Session.getEffectiveUser().getEmail().toLowerCase()) >= 0) return;
+      const day = dayNum(m.getDate());
+      if (day < today() - 5) return;
+      const kind = classifyStatusEmail(from, subject, (m.getPlainBody() || '').substring(0, 1500));
+      if (!kind) return;
+      const r = matchRow(ctx.rows, from, subject, (m.getPlainBody() || '').substring(0, 1500));
+      ctx.review.push({ company: r ? r.company : displayName(from), subject: subject + ' [found in Spam: check it before acting]',
+                        kind: 'In Spam: ' + kind, day: day });
     });
   });
 }
