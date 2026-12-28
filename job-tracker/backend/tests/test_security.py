@@ -126,3 +126,14 @@ def test_the_logging_filter_redacts_formatted_messages(caplog):
     with caplog.at_level(logging.INFO, logger="redact-test"):
         log.info("opened with %s and token=%s", "SESSIONTOKEN", "xyz")
     assert "SESSIONTOKEN" not in caplog.text and "xyz" not in caplog.text
+
+
+def test_configure_logging_hides_every_secret_it_is_given(caplog):
+    import logging
+
+    from app.logging_config import configure_logging
+
+    configure_logging("tok-aaaa", None, "key-bbbb", "")  # empty and missing values are skipped
+    logging.getLogger("app.test").warning("a tok-aaaa b key-bbbb c")
+    assert "tok-aaaa" not in caplog.text and "key-bbbb" not in caplog.text
+    assert "[redacted]" in caplog.text

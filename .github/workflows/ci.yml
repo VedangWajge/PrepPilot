@@ -182,3 +182,33 @@ jobs:
 
       - name: Apps Script tests (fake Google services)
         run: node --test job-tracker/apps-script/tests
+
+  docker-image:
+    # The hosting image must build and start; this is the check that stands in for a Render deploy.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build the image
+        run: docker build -t preppilot-ci .
+
+      - name: Start it in hosted mode and check the sign-in page and the health check
+        run: |
+          HASH=$(docker run --rm --entrypoint python preppilot-ci -c \
+            "from app.auth import hash_password; print(hash_password('ci-only-test-password'))")
+          docker run -d --name pp -p 10000:10000 \
+            -e PREPPILOT_PUBLIC_URL=https://ci.example \
+            -e PREPPILOT_PASSWORD_HASH="$HASH" \
+            -e PREPPILOT_SESSION_SECRET=$(printf 's%.0s' {1..48}) \
+            -e PREPPILOT_ENCRYPTION_KEY=$(printf 'k%.0s' {1..48}) \
+            preppilot-ci
+          for i in $(seq 1 30); do
+            curl -fs http://localhost:10000/api/health && break
+            sleep 2
+          done
+          curl -fs http://localhost:10000/api/health
+          # The sign-in page needs the public Host, and the API must refuse without a session.
+          curl -fs -H "Host: ci.example" http://localhost:10000/ | grep -q "Sign in"
+          test "$(curl -s -o /dev/null -w '%{http_code}' -H 'Host: ci.example' \
+            http://localhost:10000/api/dashboard)" = 401
+          docker logs pp

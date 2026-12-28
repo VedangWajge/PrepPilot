@@ -253,6 +253,7 @@ AI-based follow-up scheduling, custom statuses, a dedicated Networking Dashboard
 - Personal data, such as phone numbers, is not committed in plain text.
 - Credentials and OAuth tokens live in environment variables or local secret storage.
 - No new data about contacts goes anywhere except my own storage, **except** information I approve for one AI request under the privacy controls above (Decided, C1).
+- **Hosted use (Decided, C11).** When hosted, my data (applications, contacts, notes, salary) is stored on the host's database and the app is reachable from the internet. It is protected by a password sign-in and by the controls in `spec.md` §12.2 (T10 to T16). The Google refresh token and the Gemini key are stored encrypted in the database, with the key held only in the host's environment settings. I accepted this change to "local only" knowingly.
 - **No public endpoints (Decided, C2).** The Apps Script exposes no publicly reachable `doPost` or `doGet`. The app calls it through Google's authenticated Apps Script API (`scripts.run`) with OAuth.
 
 **Working standards (Decided, C8: temporary, until real policies are supplied)**
@@ -286,6 +287,7 @@ Each question is now decided. The original context is kept so the reasoning stay
    - FastAPI and React run on my laptop. No hosting cost and no public endpoint.
    - Google OAuth is used only for Sheets and Gmail access.
    - Hosting and single-user Google sign-in can be considered once Phase 1 is stable; that would need its own decision.
+   - **Amended 2026-12-28 (C11): hosting is now decided.** The app may also run on Render's free tier with a Neon Postgres database so I can use it from any device; running it on my laptop stays supported. See the Decision log and `docs/hosting.md`.
 5. **Kanban moves and allowed status changes.** **DECIDED:**
    - Manual changes between any statuses are allowed (as C6 also says).
    - Moves to **Accepted, Rejected or Withdrawn** ask for confirmation.
@@ -325,6 +327,17 @@ Each question is now decided. The original context is kept so the reasoning stay
 | C7 | Neutral status badges and a small reserved palette | Constraints > Working standards |
 | C8 | Temporary working standards until real policies are supplied; review before J3 | Constraints > Working standards |
 | C9 | One duplicate rule; Gemini key in the keyring; Copy fallback; version-drift warning; Ghosted 45 days and configurable; extension feasibility first | Data integrity; Privacy and security; Phase 1 items 3, 9 and 10; Open question 14 |
+
+**2026-12-28: C11, hosting on Render and Neon.** Decided, replacing the local-only rule of question 4 and `spec.md` D1 and D8:
+
+| Point | Decision |
+|---|---|
+| Where | One Render free web service (Docker) and my own Neon Postgres database. Free tiers only. Local use still works. |
+| Privacy | Data lives on the host's servers. I accepted this, with the safeguards in `spec.md` §12.2 (T10 to T16). |
+| Sign-in | One password, no second factor, 7-day sessions, lock-out after repeated wrong passwords. |
+| Secrets | Google token and Gemini key encrypted in the database; the key is in the host's environment. |
+| Deploys | Manual, from the Render dashboard, after I merge a change. |
+| Known limits | The free service sleeps after about 15 minutes idle (the first load then takes up to a minute) and the 10-minute sync only runs while it is awake. Free-tier terms can change. |
 
 **2026-12-15: design interpretations I1–I7 (`spec.md` §15.3).** I1, I2, I4 and I6 accepted. I3 accepted only for a manual move into Applied. I5 accepted with an explicit warning and confirmation. I7 changed: writes are blocked until the script version is verified. **R1** (the `scripts.run` OAuth scopes) is a blocking risk, unresolved until the feasibility test.
 

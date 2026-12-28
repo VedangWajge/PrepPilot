@@ -35,3 +35,6 @@ job-tracker/frontend/playwright-report/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Database dumps hold personal data
+*.dump

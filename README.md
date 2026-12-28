@@ -65,7 +65,7 @@ Progress is tracked with [GitHub Milestones](https://github.com/VedangWajge/Prep
 | **Agentic mock interview** | [.claude/agents/](.claude/agents), [.claude/commands/interview.md](.claude/commands/interview.md) | An interviewer agent and a candidate agent, run by the `/interview` command. |
 | **Sample transcript** | [interview-prep/transcripts/](interview-prep/transcripts/2026-12-16-jr-sde-mock-interview.md) | An example interview with a scorecard (written by hand, see limitations). |
 | **Automation** | [.github/](.github/workflows) | CI on every push and PR, and a workflow that rebuilds `topics.html` from the markdown. |
-| **Job tracker** | [INTENT.md](INTENT.md), [job-tracker/](job-tracker/) | Requirements for the job-search tracker app, and the live Google Apps Script ([Code.js](job-tracker/apps-script/Code.js)) that reads Gmail into the tracker Sheet every morning. |
+| **Job tracker** | [INTENT.md](INTENT.md), [job-tracker/](job-tracker/) | Requirements for the job-search tracker app, and the live Google Apps Script ([Code.js](job-tracker/apps-script/Code.js)) that reads Gmail into the tracker Sheet every morning. To use it from any device, see [docs/hosting.md](docs/hosting.md) (Render and Neon, free tiers). |
 | **Product plan** | [docs/](docs/PLAN-prep-app-and-job-tracker.md) | Earlier plan for a web UI and LinkedIn/Indeed tracking; [INTENT.md](INTENT.md) supersedes it where they differ. The requirements interview behind INTENT.md is in [docs/requirements/](docs/requirements/final_talk.md). |
 
 ---
