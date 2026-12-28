@@ -46,6 +46,30 @@ def backup_name(day: date) -> str:
     return f"preppilot-{day.isoformat()}.db"
 
 
+class ManagedBackups:
+    """Stands in for BackupService when the database is hosted: the provider keeps the backups.
+
+    A file copy of a hosted database isn't possible from here, so the daily backup loop is off and
+    the manual backup says so. The owner's JSON and CSV export (Settings) is the copy to keep.
+    """
+
+    managed = True
+
+    def list(self) -> list[BackupInfo]:
+        return []
+
+    def status(self) -> dict:
+        return {"folder": None, "last_backup": None, "count": 0, "last_error": None,
+                "managed_by_provider": True}
+
+    def ensure_today(self) -> BackupInfo | None:
+        return None
+
+    def backup_now(self) -> BackupInfo:
+        raise BackupError("This database is hosted. Its provider keeps the backups; "
+                          "use the export in Settings for your own copy.")
+
+
 class BackupService:
     def __init__(
         self,

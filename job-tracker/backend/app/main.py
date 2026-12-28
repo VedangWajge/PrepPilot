@@ -22,7 +22,7 @@ from app.ai_providers.keystore import GeminiKey
 from app.ai_providers.registry import Registry
 from app.application_writes import build_write_router
 from app.applications import build_router as build_applications_router
-from app.backup import BackupError, BackupService
+from app.backup import BackupError, BackupService, ManagedBackups
 from app.communications import build_router as build_communications_router
 from app.config import Settings
 from app.contacts import build_router as build_contacts_router
@@ -61,7 +61,7 @@ def create_app(
     google: GoogleAuth | None = None,
     session_factory: sessionmaker[Session] | None = None,
     sync: SyncService | None = None,
-    backups: BackupService | None = None,
+    backups: BackupService | ManagedBackups | None = None,
     ai_providers: dict[str, Provider] | None = None,
     gemini_key: GeminiKey | None = None,
     gemini_http: Http | None = None,
@@ -77,16 +77,19 @@ def create_app(
         GoogleSheetsReader(google.credentials),
         is_connected=lambda: google.status().connected,
     )
-    backups = backups or BackupService(
-        settings.database_path, settings.backups_dir, keep_days=settings.backup_keep_days
-    )
+    if backups is None:
+        backups = (
+            BackupService(settings.database_path, settings.backups_dir,
+                          keep_days=settings.backup_keep_days)
+            if settings.uses_sqlite else ManagedBackups()
+        )
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         tasks = []
         if settings.sync_interval_seconds > 0:
             tasks.append(asyncio.create_task(_sync_loop(sync, settings.sync_interval_seconds)))
-        if settings.backup_check_seconds > 0:
+        if settings.backup_check_seconds > 0 and settings.uses_sqlite:
             tasks.append(asyncio.create_task(_backup_loop(backups, settings.backup_check_seconds)))
         yield
         for task in tasks:
@@ -202,7 +205,7 @@ def create_app(
 
     @api.get("/backups")
     def list_backups(request: Request) -> dict:
-        service: BackupService = request.app.state.backups
+        service: BackupService | ManagedBackups = request.app.state.backups
         return {**service.status(), "backups": [b.as_dict() for b in service.list()]}
 
     @api.post("/backup", response_model=None)
@@ -217,7 +220,7 @@ def create_app(
     return app
 
 
-async def _backup_loop(service: BackupService, interval: float) -> None:
+async def _backup_loop(service: BackupService | ManagedBackups, interval: float) -> None:
     """Makes today's backup at start-up if it is missing, then checks again every `interval`
     seconds, so a backup is made each day the app is open. Never lets an error end the loop."""
     while True:
