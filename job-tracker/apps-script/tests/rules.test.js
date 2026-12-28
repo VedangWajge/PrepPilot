@@ -35,6 +35,26 @@ test('classifyStatusEmail: offer beats rejection beats assessment beats intervie
   assert.equal(code.classifyStatusEmail(from, 'Thanks for applying', 'We received your application.'), null);
 });
 
+test('classifyStatusEmail: an application confirmation that only mentions shortlisting changes nothing', () => {
+  const from = 'Acme/AI Backend Engineer <job.x@recruitee-email.com>';
+  const subject = 'AI Backend Engineer (GenAI/Python) - Mumbai - Confirmation of your application';
+  const body = "Thank you for applying. We've received your application successfully.\n\nOur team will review your profile and usually gets back within 5 to 7 working days. If your profile is shortlisted, we'll reach out with the next steps. If your application isn't selected, we'll let you know by email as well.\n\nNote: This is an automated email.";
+  assert.equal(code.classifyStatusEmail(from, subject, body), null);
+  // A conditional line alone never counts, even without the acknowledgement wording.
+  assert.equal(code.classifyStatusEmail(from, 'Update', 'If you are shortlisted we will schedule an interview.'), null);
+  assert.equal(code.classifyStatusEmail(from, 'Update', 'Should your profile be selected, an interview follows.'), null);
+});
+
+test('classifyStatusEmail: a real invite or result still counts, even beside an acknowledgement', () => {
+  const from = 'HR <hr@acmecorp.example>';
+  assert.equal(code.classifyStatusEmail(from, 'Thank you for applying',
+    'We have reviewed it. You have been shortlisted. Please schedule your interview here.'), 'Interview Scheduled');
+  assert.equal(code.classifyStatusEmail(from, 'Application received',
+    'Thanks for applying. Please complete the coding test using this link.'), 'Assessment');
+  assert.equal(code.classifyStatusEmail(from, 'Your application', 'Unfortunately, we are not moving forward.'), 'Rejected');
+  assert.equal(code.classifyStatusEmail(from, 'Your application', 'If you have questions, reply. We are pleased to offer you the role.'), 'Offer');
+});
+
 test('classifyStatusEmail: ignored senders and subjects', () => {
   assert.equal(code.classifyStatusEmail('LeetCode <no-reply@leetcode.com>', 'Interview prep', ''), null);
   assert.equal(code.classifyStatusEmail('HR <hr@acmecorp.example>', 'Job alert: interview roles', ''), null);
