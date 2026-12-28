@@ -14,7 +14,11 @@ cd job-tracker/backend
 ```
 
 Then open <http://127.0.0.1:8765/>. The page is the built frontend: build it first (see
-[`../frontend/README.md`](../frontend/README.md)); without a build the page says so. Tests and lint, from the repository root:
+[`../frontend/README.md`](../frontend/README.md)); without a build the page says so. Local settings, such as the hosted database address, can go in `job-tracker/backend/.env`
+(copy `.env.example`). The file is ignored by git, real environment variables override it, and only
+`PREPPILOT_*` and `DATABASE_URL` are read from it. Never put real values in `.env.example`.
+
+Tests and lint, from the repository root:
 
 ```
 .venv\Scripts\python.exe -m pytest job-tracker/backend -q

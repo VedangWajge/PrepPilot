@@ -6,6 +6,7 @@ import uvicorn
 
 from app.config import Settings
 from app.db import database_url
+from app.envfile import load_env_file
 from app.logging_config import configure_logging
 from app.main import create_app
 from app.migrate import upgrade
@@ -13,6 +14,7 @@ from app.security import new_token
 
 
 def main() -> None:
+    load_env_file()  # the optional, git-ignored backend/.env
     settings = Settings.from_env()
     settings.ensure_data_dir()
     upgrade(database_url(settings))  # creates or updates the database; safe to repeat
