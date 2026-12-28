@@ -1,3 +1,4 @@
+import os
 import sqlite3
 from datetime import date, timedelta
 from pathlib import Path
@@ -174,6 +175,7 @@ def test_the_backup_folder_defaults_to_the_data_dir_and_can_be_moved(tmp_path):
 # -- through the API -------------------------------------------------------------------------
 
 
+@pytest.mark.skipif(bool(os.environ.get("TEST_DATABASE_URL")), reason="needs a SQLite file")
 def test_backup_now_and_the_list_through_the_api(client, engine, settings):
     engine.dispose()  # the database file exists (migrated by the fixture)
     made = client.post("/api/backup")
@@ -198,3 +200,23 @@ def test_the_backup_endpoints_need_the_session_token(client):
     bad = {"X-PrepPilot-Token": "wrong"}
     assert client.post("/api/backup", headers=bad).status_code == 401
     assert client.get("/api/backups", headers=bad).status_code == 401
+
+
+def test_a_hosted_database_leaves_backups_to_its_provider(settings, make_google, session_factory,
+                                                          make_sync):
+    import dataclasses
+
+    from fastapi.testclient import TestClient
+
+    from app.main import create_app
+    from app.security import TOKEN_HEADER
+
+    hosted = dataclasses.replace(settings, database_url="postgresql://u:p@db.example/app")
+    app = create_app(hosted, token="t", google=make_google()[0], session_factory=session_factory,
+                     sync=make_sync())
+    client = TestClient(app, base_url=hosted.origin, headers={TOKEN_HEADER: "t"})
+    listed = client.get("/api/backups").json()
+    assert listed["managed_by_provider"] is True and listed["count"] == 0
+    refused = client.post("/api/backup")
+    assert refused.status_code == 500 and "provider" in refused.json()["detail"]
+    assert not (settings.data_dir / "backups").exists()  # nothing was written

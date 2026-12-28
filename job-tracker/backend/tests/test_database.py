@@ -1,5 +1,6 @@
 """The migration, the models and the database rules. Uses a real SQLite file per test."""
 
+import os
 from datetime import UTC, date, datetime, timedelta, timezone
 
 import pytest
@@ -84,10 +85,12 @@ def test_downgrade_removes_every_table(url, engine):
     check.dispose()
 
 
+@pytest.mark.skipif(bool(os.environ.get("TEST_DATABASE_URL")), reason="needs a SQLite file")
 def test_the_database_lives_in_the_data_directory(settings, engine):
     assert settings.database_path.exists()
 
 
+@pytest.mark.skipif(bool(os.environ.get("TEST_DATABASE_URL")), reason="needs a SQLite file")
 def test_foreign_keys_and_wal_are_on(engine):
     with engine.connect() as conn:
         assert conn.execute(text("PRAGMA foreign_keys")).scalar() == 1
