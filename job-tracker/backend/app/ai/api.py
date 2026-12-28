@@ -15,7 +15,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
 from app.ai import service
-from app.ai.provider import HandoffRequired, Ok, Provider
+from app.ai.provider import HandoffRequired, Ok, Provider, QuotaExhausted
 from app.models import Draft
 from app.problems import WriteError, problem
 
@@ -40,7 +40,9 @@ def _transact(request: Request, work: Callable[[Session], dict[str, Any]], ok: i
 
 
 def _providers(request: Request) -> dict[str, Provider]:
-    return request.app.state.ai_providers
+    """The providers that are on now: the hand-off, and Gemini once enabled and not paused."""
+    with request.app.state.sessions() as session:
+        return request.app.state.ai_registry.providers(session)
 
 
 def _draft(session: Session, draft_id: str) -> Draft:
@@ -56,10 +58,13 @@ def build_router() -> APIRouter:
     @router.get("/providers")
     def get_providers(request: Request) -> dict:
         providers = _providers(request)
+        with request.app.state.sessions() as session:
+            paused = request.app.state.ai_registry.paused(session)
         return {"default": next(iter(providers)),
                 "providers": [{"name": p.name, "label": p.label, "external": p.external,
                                "requires_handoff": p.requires_handoff}
-                              for p in providers.values()]}
+                              for p in providers.values()],
+                "paused": [paused] if paused else []}
 
     @router.post("/context-preview", response_model=None)
     def context_preview(body: service.Selection, request: Request):
@@ -72,6 +77,10 @@ def build_router() -> APIRouter:
             with request.app.state.sessions() as session:
                 built, manifest = service.create_draft_plan(session, _providers(request), body)
             result = service.generate(built)  # outside any transaction: it may be slow
+            if isinstance(result, QuotaExhausted):
+                # No retry: Gemini rests until Google's reset (or a day); the hand-off takes over.
+                with request.app.state.sessions() as session, session.begin():
+                    request.app.state.ai_registry.pause_gemini(session, result.retry_after)
             if isinstance(result, HandoffRequired):
                 text, waiting = "", True
             elif isinstance(result, Ok):

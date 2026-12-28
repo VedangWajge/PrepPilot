@@ -4,6 +4,7 @@ import { api } from "../api/client";
 import { getFollowupSettings, putFollowupSettings } from "../api/followups";
 import type { SystemStatus } from "../api/types";
 import { StatusChip } from "../components/StatusChip";
+import { GeminiSettings } from "./GeminiSettings";
 import styles from "./Settings.module.css";
 
 function formatTime(iso: string): string {
@@ -123,6 +124,7 @@ export function Settings() {
             </dd>
           </div>
           <FollowupInterval />
+          <GeminiSettings />
           <div className={styles.row}>
             <dt>Version</dt>
             <dd className="num">{data.app_version}</dd>

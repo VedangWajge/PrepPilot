@@ -1,6 +1,9 @@
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useId, useState, type ReactNode } from "react";
+import { ApiError } from "../api/client";
 import {
   createDraft,
+  getProviders,
   previewContext,
   sendReply,
   type Check,
@@ -45,7 +48,11 @@ export function AiRequestDialog({ title, base, useLabel, onUse, result, onClose 
   return (
     <Dialog title={heading} onClose={onClose} wide>
       {stage.name === "preview" && (
-        <PreviewStep base={base} onCreated={(draft, prompt, openUrl) => setStage({ name: "handoff", draft, prompt, openUrl })} onClose={onClose} />
+        <PreviewStep
+          base={base}
+          onCreated={(draft, prompt, openUrl) => setStage(prompt ? { name: "handoff", draft, prompt, openUrl } : { name: "result", draft })}
+          onClose={onClose}
+        />
       )}
       {stage.name === "handoff" && (
         <HandoffStep stage={stage} onReply={(draft) => setStage({ name: "result", draft })} onClose={onClose} />
@@ -65,10 +72,16 @@ function PreviewStep({ base, onCreated, onClose }: { base: Base; onCreated: (d: 
   const [confirmed, setConfirmed] = useState(false);
   // The last answer, and the choices it was built for. It is stale until it matches the current choices.
   const [answer, setAnswer] = useState<{ key: string; preview: Preview | null; error: string | null } | null>(null);
-  const [problem, setProblem] = useState<{ key: string; text: string } | null>(null);
+  const [problem, setProblem] = useState<{ key: string; text: string; fallback: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [chosen, setChosen] = useState<string | null>(null);
+  const queryClient = useQueryClient();
+  const providers = useQuery({ queryKey: ["ai-providers"], queryFn: getProviders });
+  const list = providers.data?.providers ?? [];
+  // A provider that has since gone (paused after a quota limit) is not asked for: the server's default is.
+  const provider = chosen !== null && list.some((p) => p.name === chosen) ? chosen : undefined;
 
-  const selection: Selection = { ...base, include, sources_off: sourcesOff, edits, mask, confirm_unmasked: !mask && confirmed };
+  const selection: Selection = { ...base, include, sources_off: sourcesOff, edits, mask, confirm_unmasked: !mask && confirmed, ...(provider && { provider }) };
   const key = JSON.stringify(selection);
 
   useEffect(() => {
@@ -88,7 +101,14 @@ function PreviewStep({ base, onCreated, onClose }: { base: Base; onCreated: (d: 
 
   const preview = answer?.preview ?? null;
   const loading = answer?.key !== key;
-  const error = (problem?.key === key ? problem.text : null) ?? answer?.error ?? null;
+  const shown = problem?.key === key ? problem : null;
+  const error = shown?.text ?? answer?.error ?? null;
+  // The provider could not answer: nothing was kept. The hand-off is offered, and it needs its own approval.
+  const offerHandoff = shown?.fallback === true && list.some((p) => p.name === "claude_handoff");
+  const useHandoff = () => {
+    setChosen("claude_handoff");
+    setProblem(null);
+  };
 
   const approve = async () => {
     if (!preview || loading || busy) return;
@@ -98,8 +118,9 @@ function PreviewStep({ base, onCreated, onClose }: { base: Base; onCreated: (d: 
       const made = await createDraft(selection, preview.prompt_sha256);
       onCreated(made.draft, made.prompt ?? "", made.open_url ?? "");
     } catch (e) {
-      setProblem({ key, text: message(e) });
+      setProblem({ key, text: message(e), fallback: e instanceof ApiError && e.problem.fallback === "claude_handoff" });
       setBusy(false);
+      if (e instanceof ApiError && e.problem.fallback) void queryClient.invalidateQueries({ queryKey: ["ai-providers"] });
     }
   };
 
@@ -116,8 +137,33 @@ function PreviewStep({ base, onCreated, onClose }: { base: Base; onCreated: (d: 
       {error && (
         <p role="alert" className={styles.problem}>
           {error}
+          {offerHandoff && " Nothing was sent or kept."}
         </p>
       )}
+      {offerHandoff && (
+        <p>
+          <button type="button" onClick={useHandoff}>
+            Use Claude (copy and paste) instead
+          </button>{" "}
+          <span className="muted">You will see the preview again and approve it again.</span>
+        </p>
+      )}
+      {list.length > 1 && (
+        <fieldset className={styles.providers}>
+          <legend>Send this request to</legend>
+          {list.map((p) => (
+            <label key={p.name} className={styles.check}>
+              <input type="radio" name={`${id}-provider`} checked={(provider ?? providers.data?.default) === p.name} onChange={() => setChosen(p.name)} />
+              {p.label}
+            </label>
+          ))}
+        </fieldset>
+      )}
+      {providers.data?.paused?.map((p) => (
+        <p key={p.name} role="note" className="muted">
+          {p.label} is switched off until {new Date(p.until).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}. {p.reason}
+        </p>
+      ))}
       {!preview ? (
         <p role="status">{loading ? "Building the preview…" : "No preview."}</p>
       ) : (
@@ -187,7 +233,7 @@ function PreviewStep({ base, onCreated, onClose }: { base: Base; onCreated: (d: 
           <p className="muted">
             {preview.provider.requires_handoff
               ? "You copy this into Claude yourself. This app sends nothing."
-              : "This text leaves this computer only when you press the button below."}
+              : `This text leaves this computer only when you press the button below, and goes to ${preview.provider.label}.`}
           </p>
         </>
       )}
@@ -196,7 +242,7 @@ function PreviewStep({ base, onCreated, onClose }: { base: Base; onCreated: (d: 
           Cancel
         </button>
         <button type="button" className="btn-primary" disabled={!preview || loading || busy || nothing || needsConfirm} onClick={() => void approve()}>
-          {busy ? "Approving…" : `Approve and continue with ${preview?.provider.label ?? "the provider"}`}
+          {busy ? (preview?.provider.requires_handoff === false ? "Sending…" : "Approving…") : `${preview?.provider.requires_handoff === false ? "Approve and send to" : "Approve and continue with"} ${preview?.provider.label ?? "the provider"}`}
         </button>
       </div>
       {nothing && <p className="muted">Include at least one item.</p>}

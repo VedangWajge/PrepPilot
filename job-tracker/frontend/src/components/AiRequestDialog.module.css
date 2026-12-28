@@ -19,3 +19,5 @@
 .field textarea { width: 100%; }
 .hint { font-size: var(--text-xs); }
 .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+.providers { margin: 0 0 12px; padding: 0; border: 0; }
+.providers legend { margin-bottom: 4px; padding: 0; font-size: var(--text-sm); }
