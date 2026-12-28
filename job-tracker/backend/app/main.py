@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import hmac
 import html
 import logging
 from contextlib import asynccontextmanager
@@ -33,6 +34,7 @@ from app.followups import build_router as build_followups_router
 from app.google.auth import GoogleAuth, GoogleAuthError, GoogleNotConfigured
 from app.google.sheets_reader import GoogleSheetsReader, InvalidSheetId, extract_sheet_id
 from app.problems import install_problem_handlers, problem
+from app.secret_store import DbSecrets
 from app.security import LocalOnlyMiddleware, client_address, new_token, session_of
 from app.settings_store import SHEET_ID, get_setting, set_setting
 from app.sync import SyncBusy, SyncFailed, SyncNotReady, SyncService
@@ -70,10 +72,17 @@ def create_app(
     settings = settings or Settings.from_env()
     settings.check_hosted()
     token = token or new_token()
-    google = google or GoogleAuth(settings.google_client_file)
     session_factory = session_factory or make_session_factory(
         make_engine(database_url(settings))
     )
+    # Hosted, there is no OS keyring: secrets are encrypted into the database instead.
+    secret_store = DbSecrets(session_factory, settings.encryption_key or "") if settings.hosted \
+        else None
+    if google is None:
+        web_client = ((settings.google_client_id, settings.google_client_secret)
+                      if settings.hosted and settings.google_client_id
+                      and settings.google_client_secret else None)
+        google = GoogleAuth(settings.google_client_file, store=secret_store, web_client=web_client)
     sync = sync or SyncService(
         session_factory,
         GoogleSheetsReader(google.credentials),
@@ -107,7 +116,7 @@ def create_app(
     # The Claude hand-off makes no call. Gemini joins only through the registry, once its key, model
     # name and terms record are all set (decision C1). Paid providers are never added on their own.
     app.state.ai_registry = Registry(ai_providers or {"claude_handoff": ClaudeHandoff()},
-                                     gemini_key or GeminiKey(), gemini_http)
+                                     gemini_key or GeminiKey(secret_store), gemini_http)
     app.state.backups = backups
     app.add_middleware(LocalOnlyMiddleware, settings=settings, token=token)
     install_problem_handlers(app)
@@ -160,6 +169,39 @@ def create_app(
                              samesite="strict", path="/")
             return reply
 
+        @app.get("/google/callback", include_in_schema=False)
+        def google_callback(request: Request) -> Response:
+            """Where Google sends the browser back. The state and the PKCE verifier come from a
+            cookie that only the browser that started the sign-in holds, so a link an attacker
+            made up (their own Google account's code) is refused."""
+            secret = settings.session_secret or ""
+            held = auth.unseal(secret, request.cookies.get(auth.OAUTH_COOKIE))
+            query = request.query_params
+            problem_text: str | None = None
+            if held is None or not hmac.compare_digest(
+                    held.get("state", ""), query.get("state", "")):
+                problem_text = "That sign-in did not start here, or it took too long. Try again."
+            elif query.get("error") or not query.get("code"):
+                problem_text = "Google sign-in was cancelled. Nothing was saved."
+            else:
+                try:
+                    status = request.app.state.google.finish_web(
+                        f"{settings.origin}/google/callback", query["code"],
+                        held.get("verifier", ""))
+                except GoogleAuthError as exc:
+                    problem_text = str(exc)
+            if problem_text is None:
+                who = html.escape(status.account or "your Google account")
+                page = auth.notice_page("Connected", f"Google is connected as {who}.",
+                                        "Back to PrepPilot", ok=True)
+            else:
+                page = auth.notice_page("Not connected", html.escape(problem_text),
+                                        "Back to PrepPilot", ok=False)
+            reply = HTMLResponse(page, status_code=200 if problem_text is None else 400)
+            reply.delete_cookie(auth.OAUTH_COOKIE, path="/google", secure=True, httponly=True,
+                                samesite="lax")
+            return reply
+
         @app.post("/logout", include_in_schema=False)
         def logout() -> Response:
             reply = RedirectResponse("/", status_code=303)
@@ -198,6 +240,19 @@ def create_app(
     @api.post("/google/connect")
     def google_connect(request: Request) -> JSONResponse:
         # A plain `def`, so it runs in a worker thread while the browser sign-in is open.
+        google: GoogleAuth = request.app.state.google
+        if google.web:  # hosted: send the browser to Google; it comes back to /google/callback
+            try:
+                url, state, verifier = google.begin_web(f"{settings.origin}/google/callback")
+            except GoogleNotConfigured as exc:
+                return problem(409, str(exc))
+            reply = JSONResponse({"authorization_url": url})
+            reply.set_cookie(auth.OAUTH_COOKIE,
+                             auth.seal(settings.session_secret or "",
+                                       {"state": state, "verifier": verifier}),
+                             max_age=auth.OAUTH_SECONDS, httponly=True, secure=True,
+                             samesite="lax", path="/google")
+            return reply
         try:
             status = request.app.state.google.connect()
         except GoogleNotConfigured as exc:

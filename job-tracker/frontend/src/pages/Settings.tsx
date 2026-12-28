@@ -64,6 +64,56 @@ function FollowupInterval() {
   );
 }
 
+/** Connects or disconnects Google. Hosted, "connect" leaves for Google and comes back to the
+ * callback page; locally, the backend opens the sign-in itself and answers when it is done. */
+function GoogleConnection({ google }: { google: SystemStatus["google"] }) {
+  const queryClient = useQueryClient();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function run(path: string) {
+    setBusy(true);
+    setError(null);
+    try {
+      const reply = await api<{ authorization_url?: string }>(path, { method: "POST" });
+      if (reply.authorization_url) {
+        window.location.assign(reply.authorization_url);
+        return;
+      }
+      await queryClient.invalidateQueries({ queryKey: ["system-status"] });
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <>
+      {google.connected ? (
+        <>
+          <StatusChip kind="good" label={`Connected as ${google.account ?? "your account"}`} />{" "}
+          <button type="button" disabled={busy} onClick={() => void run("/api/google/disconnect")}>
+            Disconnect
+          </button>
+        </>
+      ) : (
+        <>
+          <StatusChip kind="warning" label="Not connected" />{" "}
+          {google.client_configured ? (
+            <button type="button" disabled={busy} onClick={() => void run("/api/google/connect")}>
+              Connect Google
+            </button>
+          ) : (
+            <span className="muted">No Google client is set up yet.</span>
+          )}
+        </>
+      )}
+      {error && <p role="alert">{error}</p>}
+    </>
+  );
+}
+
 export function Settings() {
   const { data, error, isPending } = useQuery({
     queryKey: ["system-status"],
@@ -87,11 +137,7 @@ export function Settings() {
               <span className={`${styles.hint} muted`}>Read-only access to your Sheet.</span>
             </dt>
             <dd>
-              {data.google.connected ? (
-                <StatusChip kind="good" label={`Connected as ${data.google.account ?? "your account"}`} />
-              ) : (
-                <StatusChip kind="warning" label="Not connected" />
-              )}
+              <GoogleConnection google={data.google} />
             </dd>
           </div>
           <div className={styles.row}>

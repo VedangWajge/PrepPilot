@@ -449,6 +449,17 @@ class SyncRun(Owned, Base):
     error: Mapped[str | None] = mapped_column(Text)
 
 
+class Secret(Base):
+    """An encrypted secret (hosted mode only; see app/secret_store.py). Not owned by a user: it
+    belongs to the app, and its name says what it is. `value` is ciphertext, never plain text."""
+
+    __tablename__ = "secret"
+
+    name: Mapped[str] = mapped_column(String(100), primary_key=True)
+    value: Mapped[str] = mapped_column(Text)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
 # -- rules the database can't express ----------------------------------------------------------
 
 

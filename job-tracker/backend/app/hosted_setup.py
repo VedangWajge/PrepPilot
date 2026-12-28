@@ -7,8 +7,11 @@ into the host's environment settings (or into backend/.env for a local test):
 
     PREPPILOT_PASSWORD_HASH=...   a one-way hash of the password
     PREPPILOT_SESSION_SECRET=...  a random key that signs the session cookies
+    PREPPILOT_ENCRYPTION_KEY=...  a random key that encrypts the saved Google and Gemini secrets
 
 Changing the session secret signs everyone out. Changing the password hash changes the password.
+Keep the encryption key safe and never change it: secrets saved under another key can't be read, and
+you would connect Google and re-enter the Gemini key again.
 """
 
 from __future__ import annotations
@@ -32,6 +35,7 @@ def main() -> int:
     print()
     print(f"PREPPILOT_PASSWORD_HASH={hash_password(password)}")
     print(f"PREPPILOT_SESSION_SECRET={secrets.token_urlsafe(48)}")
+    print(f"PREPPILOT_ENCRYPTION_KEY={secrets.token_urlsafe(48)}")
     return 0
 
 

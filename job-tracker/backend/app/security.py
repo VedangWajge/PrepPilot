@@ -38,7 +38,9 @@ HOSTED_HEADERS = {
     "X-Frame-Options": "DENY",
 }
 # Reachable without signing in: the sign-in page itself, and the host's health check.
-OPEN_PATHS = frozenset({"/", "/login", "/login.css", "/logout", "/api/health"})
+# The Google callback is open because the browser arrives from Google and, with a SameSite=Strict
+# session cookie, sends none; it is guarded by its own state cookie instead (see main.py).
+OPEN_PATHS = frozenset({"/", "/login", "/login.css", "/logout", "/api/health", "/google/callback"})
 
 
 def new_token() -> str:
