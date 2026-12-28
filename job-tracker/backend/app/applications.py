@@ -15,6 +15,7 @@ from pydantic import BaseModel
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
+from app import viewer
 from app.communications import list_communications
 from app.followup_rules import effective_due_expr, effective_followups
 from app.followups import list_followups
@@ -235,6 +236,8 @@ def build_router() -> APIRouter:
     def get_application(app_id: str, request: Request) -> dict | JSONResponse:
         with request.app.state.sessions() as session:
             found = application_detail(session, app_id)
-        return found if found is not None else problem(404, "No such application.")
+        if found is None:
+            return problem(404, "No such application.")
+        return viewer.application_detail(found) if viewer.is_viewer(request) else found
 
     return router

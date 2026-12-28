@@ -19,6 +19,7 @@ from pydantic import BaseModel
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app import viewer
 from app.applications import ApplicationSummary, summaries
 from app.followup_rules import (
     CLOSED,
@@ -145,6 +146,7 @@ def build_router() -> APIRouter:
     @router.get("")
     def get_dashboard(request: Request) -> Dashboard:
         with request.app.state.sessions() as session:
-            return build_dashboard(session, _now())
+            result = build_dashboard(session, _now())
+        return viewer.dashboard(result) if viewer.is_viewer(request) else result
 
     return router

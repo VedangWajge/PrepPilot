@@ -19,6 +19,7 @@ import secrets
 import time
 from collections import deque
 from collections.abc import Callable
+from dataclasses import dataclass
 
 COOKIE = "pp_session"
 SESSION_SECONDS = 7 * 24 * 3600
@@ -73,24 +74,46 @@ def _sign(secret: str, message: str) -> str:
     return hmac.new(secret.encode(), message.encode(), hashlib.sha256).hexdigest()
 
 
-def new_session(secret: str, now: float | None = None) -> str:
-    """A cookie value: expiry, a random id, and a signature over both."""
+OWNER = "owner"
+
+
+@dataclass(frozen=True)
+class Session:
+    nonce: str
+    role: str  # "owner" or "viewer"
+    email: str | None = None  # the viewer's Google address (checked against the list on every use)
+
+
+def new_session(secret: str, now: float | None = None, viewer_email: str | None = None) -> str:
+    """A cookie value: expiry, a random id, who it is for, and a signature over all three.
+    `who` is "owner", or "v" and the viewer's address (so removing them from the list ends it)."""
     expires = int((time.time() if now is None else now) + SESSION_SECONDS)
-    body = f"{expires}.{secrets.token_urlsafe(16)}"
+    who = OWNER if viewer_email is None else "v" + _b64(viewer_email.lower().encode())
+    body = f"{expires}.{secrets.token_urlsafe(16)}.{who}"
     return f"{body}.{_sign(secret, body)}"
+
+
+def parse_session(secret: str, value: str | None, now: float | None = None) -> Session | None:
+    """Who the cookie belongs to when it is genuine and unexpired, otherwise None."""
+    try:
+        expires, nonce, who, signature = (value or "").split(".")
+        if not hmac.compare_digest(signature, _sign(secret, f"{expires}.{nonce}.{who}")):
+            return None
+        if int(expires) < (time.time() if now is None else now):
+            return None
+        if who == OWNER:
+            return Session(nonce, "owner")
+        if who.startswith("v") and len(who) > 1:
+            return Session(nonce, "viewer", _unb64(who[1:]).decode())
+    except ValueError:
+        return None
+    return None
 
 
 def read_session(secret: str, value: str | None, now: float | None = None) -> str | None:
     """The session id when the cookie is genuine and unexpired, otherwise None."""
-    try:
-        expires, nonce, signature = (value or "").split(".")
-        if not hmac.compare_digest(signature, _sign(secret, f"{expires}.{nonce}")):
-            return None
-        if int(expires) < (time.time() if now is None else now):
-            return None
-    except ValueError:
-        return None
-    return nonce
+    found = parse_session(secret, value, now)
+    return found.nonce if found else None
 
 
 def session_token(secret: str, nonce: str) -> str:
@@ -188,6 +211,7 @@ input { width: 100%; min-height: 40px; padding: 8px 10px; font: inherit; color: 
 button { width: 100%; min-height: 40px; margin-top: 16px; font: inherit; font-weight: 600;
   color: var(--on); background: var(--accent); border: 0; border-radius: 6px; cursor: pointer; }
 :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.alt { display: block; margin-top: 16px; text-align: center; color: var(--accent); }
 .error { margin: 0 0 16px; padding: 8px 10px; color: var(--bad); border: 1px solid var(--bad);
   border-radius: 6px; }
 """
@@ -208,8 +232,11 @@ def notice_page(title: str, message: str, link_text: str, ok: bool) -> str:
 """
 
 
-def login_page(error: str | None = None) -> str:
+def login_page(error: str | None = None, viewer: bool = False) -> str:
     notice = f'<p class="error" role="alert">{error}</p>' if error else ""
+    extra = ""
+    if viewer:
+        extra = '<a class="alt" href="/login/viewer">Sign in with Google (view only)</a>'
     return f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><title>Sign in · PrepPilot</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -219,5 +246,5 @@ def login_page(error: str | None = None) -> str:
 <label for="password">Password</label>
 <input id="password" name="password" type="password"
 autocomplete="current-password" autofocus required>
-<button type="submit">Sign in</button></form></main></body></html>
+<button type="submit">Sign in</button></form>{extra}</main></body></html>
 """

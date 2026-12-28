@@ -26,6 +26,8 @@ SERVICE = "PrepPilot"
 TOKEN_KEY = "google-oauth"
 TOKEN_URI = "https://oauth2.googleapis.com/token"
 REVOKE_URI = "https://oauth2.googleapis.com/revoke"
+# A viewer signs in only to prove which Google account they are: no Sheets, no refresh token.
+VIEWER_SCOPES = ["openid", "https://www.googleapis.com/auth/userinfo.email"]
 SCOPES = [
     "openid",
     "https://www.googleapis.com/auth/userinfo.email",
@@ -209,6 +211,27 @@ class GoogleAuth:
             raise GoogleAuthError("Google did not accept the sign-in. Try again.") from exc
         return self._save(flow.credentials, config["web"])
 
+    def begin_viewer(self, redirect_uri: str) -> tuple[str, str, str]:
+        """Like begin_web, but asks only who the person is."""
+        if not self.web:
+            raise GoogleNotConfigured("Viewer sign-in needs the Google web client.")
+        flow = self._web_flow_factory(self.client_config(), VIEWER_SCOPES, redirect_uri)
+        url, state = flow.authorization_url(prompt="select_account")
+        return url, state, flow.code_verifier
+
+    def finish_viewer(self, redirect_uri: str, code: str, verifier: str) -> str:
+        """The verified email Google reports for this sign-in. Nothing is stored."""
+        flow = self._web_flow_factory(self.client_config(), VIEWER_SCOPES, redirect_uri, verifier)
+        try:
+            flow.fetch_token(code=code)
+        except Exception as exc:
+            raise GoogleAuthError("Google did not accept the sign-in. Try again.") from exc
+        claims = _id_claims(getattr(flow.credentials, "id_token", None))
+        email = claims.get("email")
+        if not isinstance(email, str) or claims.get("email_verified") is not True:
+            raise GoogleAuthError("Google did not confirm an email address for this account.")
+        return email.lower()
+
     def _save(self, creds: Any, inner: dict[str, Any]) -> GoogleStatus:
         if not creds.refresh_token:
             raise GoogleAuthError("Google did not return a refresh token. Try connecting again.")
@@ -241,14 +264,20 @@ class GoogleAuth:
         return revoked
 
 
-def _account_email(id_token: str | None) -> str | None:
-    """The email in the ID token Google returned from the token exchange (not verified: it came
-    straight from Google over TLS, and it is only shown to the owner)."""
+def _id_claims(id_token: str | None) -> dict[str, Any]:
+    """The claims in the ID token Google returned from the token exchange. They are not checked
+    against Google's signing keys: the token came straight from Google's token endpoint over TLS
+    in exchange for a one-time code that only this server (with its client secret and PKCE
+    verifier) could redeem, which is the way the OpenID Connect spec allows skipping that check."""
     if not id_token:
-        return None
+        return {}
     try:
-        claims = jwt.decode(id_token, verify=False)
+        return dict(jwt.decode(id_token, verify=False))
     except ValueError:
-        return None
-    email = claims.get("email")
+        return {}
+
+
+def _account_email(id_token: str | None) -> str | None:
+    """The email in the ID token (see _id_claims); for the owner's own Settings page."""
+    email = _id_claims(id_token).get("email")
     return email if isinstance(email, str) else None

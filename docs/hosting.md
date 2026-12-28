@@ -7,7 +7,7 @@ Running it on your laptop still works; none of this changes that.
 **Read this first**
 - Your applications, contacts, notes and salary are stored on Neon's servers, and the site is
   reachable by anyone who finds the address (they still need your password). The threats and
-  controls are in [spec.md §12.2](../spec.md) (T10 to T16).
+  controls are in [spec.md §12.2](../spec.md) (T10 to T17).
 - The free web service **sleeps after about 15 minutes idle**. The first load after that takes up
   to a minute. The 10-minute sheet sync runs only while the service is awake; opening the app
   syncs it.
@@ -86,7 +86,24 @@ names the setting but never shows a value.
 3. Check the sheet address in Settings, then wait for or trigger a sync.
 4. Add the site to your phone's home screen if you like.
 
-## 6. Day to day
+## 6. Let someone look (view only)
+
+To let a relative see your dashboard and applications without being able to change anything:
+
+1. Add their Google address to `PREPPILOT_VIEWER_EMAILS` in Render (several: separate with commas)
+   and redeploy.
+2. If your Google OAuth consent screen is in **Testing**, also add their address under **Audience /
+   Test users** in Google Cloud, or Google will refuse them before the app is reached.
+3. They open the site and choose **Sign in with Google (view only)**. Only an address on your list
+   gets in. They never learn your password.
+
+They can see the Dashboard and Applications (including notes and salary). They cannot see contacts,
+message text, follow-ups, Settings or your Google details, and they cannot change anything: the
+server refuses it, not just the page. To remove access, delete their address and redeploy; their
+session ends at once. Their session otherwise lasts 7 days, and changing the session secret signs
+them out too.
+
+## 7. Day to day
 
 - **Update the app:** merge a pull request, then in Render choose **Manual Deploy > Deploy latest
   commit**. Database changes (migrations) run on start.
@@ -96,7 +113,7 @@ names the setting but never shows a value.
 - **Two-step verification:** turn it on for your Render, Neon, Google and GitHub accounts. The site
   itself has only a password.
 
-## 7. Backups and restore
+## 8. Backups and restore
 
 The hosted app does not write backup files. You have two layers:
 
@@ -116,13 +133,13 @@ The hosted app does not write backup files. You have two layers:
   encrypted and restore with the rest, but only work with the same `PREPPILOT_ENCRYPTION_KEY`.
 - Your original local SQLite file from step 2 is also a full copy as of that day.
 
-## 8. Taking it down
+## 9. Taking it down
 
 Delete the Render service (the site disappears at once) and, if you want the data gone, the Neon
 project. In Google, **Settings > Disconnect** first revokes the app's access; you can also remove it
 under your Google account's security settings.
 
-## 9. Checks that run for you
+## 10. Checks that run for you
 
 CI builds this image on every pull request and starts it in hosted mode, checking that the health
 check answers, the sign-in page appears and the API refuses a request without a session. That

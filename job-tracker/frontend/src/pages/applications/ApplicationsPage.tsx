@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { changeStatus } from "../../api/applications";
 import { api } from "../../api/client";
 import type { ApplicationList, ApplicationSummary } from "../../api/types";
@@ -9,6 +9,7 @@ import { EmptyState } from "../../components/EmptyState";
 import { Icon } from "../../components/Icon";
 import { StatusChip } from "../../components/StatusChip";
 import { companyLabel, todayInIndia } from "../../lib/format";
+import { useIsViewer } from "../../lib/role";
 import { ApplicationsTable, TableSkeleton } from "./ApplicationsTable";
 import { NEEDS_CONFIRMATION } from "./fields";
 import { KanbanBoard } from "./KanbanBoard";
@@ -27,6 +28,8 @@ export function ApplicationsPage() {
   const filters = useMemo(() => readFilters(params), [params]);
   const [search, setSearch] = useState(filters.q);
   const queryClient = useQueryClient();
+  const viewer = useIsViewer();
+  const navigate = useNavigate();
   const [pending, setPending] = useState<{ app: ApplicationSummary; status: string } | null>(null);
   const [movingId, setMovingId] = useState<string | null>(null);
   const [moved, setMoved] = useState("");
@@ -34,7 +37,9 @@ export function ApplicationsPage() {
 
   // The open application and the view live in the address too; filter changes keep them.
   const openId = params.get("app");
-  const view: View = isView(params.get("view"))
+  const view: View = viewer
+    ? "table" // moving cards is a change, so a guest gets the plain list
+    : isView(params.get("view"))
     ? (params.get("view") as View)
     : isView(localStorage.getItem(VIEW_KEY))
       ? (localStorage.getItem(VIEW_KEY) as View)
@@ -48,6 +53,7 @@ export function ApplicationsPage() {
   };
   const update = (next: Filters) => setParams(withKept(writeFilters(next)), { replace: true });
   const setOpenId = (id: string | null) => {
+    if (viewer && id) return navigate(`/applications/${id}`); // a guest gets the read-only page
     const p = new URLSearchParams(params);
     if (id) p.set("app", id);
     else p.delete("app");
@@ -123,11 +129,11 @@ export function ApplicationsPage() {
     <section>
       <div className={styles.head}>
         <h1>Applications</h1>
-        <SyncLine />
+        {!viewer && <SyncLine />}
       </div>
       <div className={styles.toolbar}>
         <FilterBar filters={filters} search={search} onSearch={setSearch} onChange={update} ghostedCount={ghostedCount} />
-        <ViewSwitch view={view} onChange={chooseView} />
+        {!viewer && <ViewSwitch view={view} onChange={chooseView} />}
       </div>
       <div className={`${styles.meta} muted`}>
         <span aria-live="polite">
