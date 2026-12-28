@@ -1,0 +1,13 @@
+.channels { border: 0; margin: 0 0 12px; padding: 0; display: grid; gap: 8px; }
+.channels legend { margin-bottom: 8px; padding: 0; }
+.choice { display: flex; align-items: flex-start; gap: 8px; }
+.choice > span { display: flex; flex-direction: column; }
+.hint { font-size: var(--text-xs); }
+.field { display: flex; flex-direction: column; gap: 4px; margin-bottom: 12px; }
+.field label { font-size: var(--text-sm); }
+.field input, .field textarea { width: 100%; }
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.link { display: inline-flex; align-items: center; min-height: 32px; padding: 0 12px; border: 1px solid var(--border); border-radius: var(--radius); text-decoration: none; }
+.note { margin: 8px 0 0; font-size: var(--text-sm); }
+.problem { margin: 0 0 12px; padding: 8px 12px; border: 1px solid var(--status-critical); border-radius: var(--radius-lg); }
+.actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
