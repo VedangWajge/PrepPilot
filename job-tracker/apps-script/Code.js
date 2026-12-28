@@ -209,7 +209,7 @@ function decodeEntities(s) {
   return String(s)
     .replace(/&#(\d+);/g, (m, n) => String.fromCharCode(Number(n)))
     .replace(/&#x([0-9a-f]+);/gi, (m, n) => String.fromCharCode(parseInt(n, 16)))
-    .replace(/&nbsp;/g, ' ').replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'")
+    .replace(/&nbsp;/g, ' ').replace(/&middot;/g, '\u00b7').replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'")
     .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
 }
 
@@ -222,6 +222,25 @@ function classifyStatusEmail(from, subject, body) {
   if (ASSESS_RE.test(text)) return 'Assessment';
   if (INTERVIEW_RE.test(text)) return 'Interview Scheduled';
   return null;
+}
+
+/**
+ * The job title and place in a Wellfound "successfully submitted" email. The subject names only the
+ * company; the body has a line "Company \u00b7 Place \u00b7 Remote" with the job title on the line above
+ * it. `lines` is the body as non-empty lines. The title is trusted only when that line names the
+ * same company as the subject, so a different layout leaves it blank (and flagged) instead of guessing.
+ * Returns { role, location }, with '' for anything not found.
+ */
+function parseWellfoundConfirmation(lines, company) {
+  const same = s => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '');
+  for (let i = 1; i < lines.length; i++) {
+    const parts = lines[i].split(' \u00b7 ').map(s => s.trim());
+    if (parts.length < 2 || !company || same(parts[0]) !== same(company)) continue;
+    const above = lines[i - 1];
+    if (!above || above.indexOf(' \u00b7 ') >= 0 || above.length > 120) continue;
+    return { role: above, location: parts[1] };
+  }
+  return { role: '', location: '' };
 }
 
 /** The single company named in a Wellfound "An update from X" subject, or null. */
@@ -717,7 +736,16 @@ function handleMessage(ctx, m) {
   // 1. Application confirmations: Indeed, then LinkedIn and Wellfound
   if (INDEED_APPLY_FROM_RE.test(from)) return handleIndeedApply(ctx, m, subject, day);
   const app = parseApplicationSubject(from, subject);
-  if (app) { addApplication(ctx, app.company, app.role, app.source, day, 'Applied', '', subject); return; }
+  if (app) {
+    let more;
+    if (app.source === 'Wellfound' && !app.role) {
+      const found = parseWellfoundConfirmation(htmlToText(m.getBody() || m.getPlainBody() || ''), app.company);
+      app.role = found.role;
+      more = { location: found.location };
+    }
+    addApplication(ctx, app.company, app.role, app.source, day, 'Applied', '', subject, more);
+    return;
+  }
   if (/linkedin\.com/i.test(from)) return;
 
   // 2. Other Wellfound emails

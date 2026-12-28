@@ -114,3 +114,22 @@ test('date helpers', () => {
   assert.equal(code.toDay(''), null);
   assert.equal(code.toDay(15000), null);
 });
+
+test('parseWellfoundConfirmation reads the title above the "Company \u00b7 Place \u00b7 Mode" line', () => {
+  const lines = ['Your application has been submitted!', 'Software Developer', 'SKT AI Labs \u00b7 Sidhi \u00b7 Remote', '\u20b997-1000K'];
+  assert.deepEqual(plain(code.parseWellfoundConfirmation(lines, 'SKT AI LABS')), { role: 'Software Developer', location: 'Sidhi' });
+  // The company is compared ignoring case and punctuation.
+  assert.equal(code.parseWellfoundConfirmation(['Dev', 'Foo, Inc. \u00b7 Pune \u00b7 Remote'], 'Foo Inc').role, 'Dev');
+});
+
+test('parseWellfoundConfirmation gives nothing when it cannot be sure', () => {
+  const blank = { role: '', location: '' };
+  assert.deepEqual(plain(code.parseWellfoundConfirmation([], 'Acme')), blank);
+  assert.deepEqual(plain(code.parseWellfoundConfirmation(['Dev', 'Other \u00b7 Pune \u00b7 Remote'], 'Acme')), blank);
+  assert.deepEqual(plain(code.parseWellfoundConfirmation(['Dev', 'Acme \u00b7 Pune \u00b7 Remote'], '')), blank);
+  // A title line that is itself a "a \u00b7 b" line, or very long, is not a title.
+  assert.deepEqual(plain(code.parseWellfoundConfirmation(['A \u00b7 B', 'Acme \u00b7 Pune'], 'Acme')), blank);
+  assert.deepEqual(plain(code.parseWellfoundConfirmation(['x'.repeat(121), 'Acme \u00b7 Pune'], 'Acme')), blank);
+  // The company line comes first: there is no line above it.
+  assert.deepEqual(plain(code.parseWellfoundConfirmation(['Acme \u00b7 Pune \u00b7 Remote'], 'Acme')), blank);
+});
