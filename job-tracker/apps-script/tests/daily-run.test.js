@@ -357,3 +357,59 @@ test('a Spam message is listed once, not again on the next run', () => {
   env.code.dailyRun();
   assert.equal(count(), 0); // already reported, so not listed again
 });
+
+/* ---------- the Sent scan (Cold Email) ---------- */
+
+const SENT_APPLY = { id: 'x1', from: MY_EMAIL, to: 'Priya Rao <priya@initechlabs.example>', attachments: true,
+  subject: 'Application for Backend Engineer - Jane Doe', body: 'Hi, please find my resume attached.' };
+
+test('a sent application with an attachment becomes a Cold Email row, flagged for review, with no address or name copied', () => {
+  const env = run({ emails: [SENT_APPLY] });
+  assert.ok(env.searches.some(q => q.indexOf('in:sent') === 0));
+  const rows = find(env, 'Initechlabs');
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].role, 'Backend Engineer');
+  assert.equal(rows[0].source, 'Cold Email');
+  assert.equal(rows[0].status, 'Applied');
+  assert.equal(rows[0].next, T + 7);
+  assert.deepEqual(reviewsOf(env), ['Needs Review']);
+  const sheet = JSON.stringify(env.sheet1.data);
+  assert.doesNotMatch(sheet, /priya|Priya|Jane|initechlabs\.example/);
+});
+
+test('a sent follow-up to a company you track logs a note and moves the dates; no new row', () => {
+  const env = run({
+    rows: [{ company: 'Initech Labs', source: 'Cold Email', applied: T - 9, status: 'Applied', next: T - 2 }],
+    emails: [{ id: 'x2', from: MY_EMAIL, to: 'priya@initechlabs.example', subject: 'Following up on my application', body: 'Hi' }],
+  });
+  assert.equal(rowsOf(env).length, 1);
+  const r = find(env, 'Initech Labs')[0];
+  assert.equal(r.last, T);
+  assert.equal(r.next, T + 7);
+  assert.match(r.notes, /Email sent on .* \(follow-up\)/);
+});
+
+test('sent mail with no attachment to an unknown company, or to yourself, adds nothing', () => {
+  const env = run({ emails: [
+    { id: 'x3', from: MY_EMAIL, to: 'a@initechlabs.example', subject: 'Following up on my application', body: 'Hi' },
+    { id: 'x4', from: MY_EMAIL, to: MY_EMAIL, attachments: true, subject: 'Application for Dev', body: 'note to self' },
+  ] });
+  assert.equal(rowsOf(env).length, 0);
+});
+
+test('a sent application to a personal address is listed for review, not added', () => {
+  const env = run({ emails: [{ id: 'x5', from: MY_EMAIL, to: 'hr.person@gmail.com', attachments: true,
+    subject: 'Application for QA Engineer', body: 'Resume attached' }] });
+  assert.equal(rowsOf(env).length, 0);
+  const text = env.sheets.Today.data.map(r => r.join('|')).join('\n');
+  assert.match(text, /Cold email: company unknown/);
+  assert.doesNotMatch(text, /hr\.person|gmail\.com/);
+});
+
+test('roleFromSubject reads the title and gives nothing when there is none', () => {
+  const { load: l } = require('./harness');
+  const code = l().code;
+  assert.equal(code.roleFromSubject('Application for Backend Engineer - Jane Doe'), 'Backend Engineer');
+  assert.equal(code.roleFromSubject('Applying for the Python Developer position at Acme'), 'Python Developer');
+  assert.equal(code.roleFromSubject('Resume attached'), '');
+});

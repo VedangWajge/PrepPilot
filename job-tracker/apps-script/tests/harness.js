@@ -16,7 +16,7 @@ const EXPORTS = [
   'CFG', 'COL', 'RANK', 'LOCKED', 'ACTIVE',
   'REJECT_RE', 'ASSESS_RE', 'INTERVIEW_RE', 'OFFER_RE', 'IGNORE_FROM_RE', 'IGNORE_SUBJECT_RE', 'ATS_DOMAINS',
   'dailyRun', 'readRows', 'addNote', 'addApplication', 'setStatus', 'handleMessage', 'markStale',
-  'parseWellfoundDigest', 'parseWellfoundConfirmation', 'displayName', 'senderDomainWord', 'matchRow', 'norm', 'buildTodo',
+  'parseWellfoundDigest', 'parseWellfoundConfirmation', 'roleFromSubject', 'displayName', 'senderDomainWord', 'matchRow', 'norm', 'buildTodo',
   'esc', 'dayNum', 'today', 'toDay', 'toSerial', 'fmtDay',
 ];
 // Pure functions added by the refactor. Exported only when present, so the
@@ -148,6 +148,8 @@ function message(env, m) {
   return {
     getId: () => m.id,
     spam: !!m.spam,
+    getTo: () => m.to || '',
+    getAttachments: () => (m.attachments ? [{}] : []),
     getFrom: () => m.from,
     getSubject: () => m.subject,
     getDate: () => when,
@@ -249,6 +251,8 @@ function load(opts) {
 
 /** Which of Code.js's Gmail queries a message would be found by. */
 function queryFits(q, m) {
+  if (q.indexOf('in:sent') === 0) return m.getFrom().toLowerCase().indexOf(MY_EMAIL.toLowerCase()) >= 0;
+  if (m.getFrom().toLowerCase().indexOf(MY_EMAIL.toLowerCase()) >= 0) return false;
   if (q.indexOf('in:spam') === 0) return !!m.spam;
   if (m.spam) return false;
   const from = m.getFrom().toLowerCase();
