@@ -14,6 +14,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import hmac
+import json
 import secrets
 import time
 from collections import deque
@@ -97,6 +98,34 @@ def session_token(secret: str, nonce: str) -> str:
     return _sign(secret, "token:" + nonce)
 
 
+# -- the Google sign-in hand-off -----------------------------------------------------------------
+
+OAUTH_COOKIE = "pp_oauth"
+OAUTH_SECONDS = 600
+
+
+def seal(secret: str, data: dict[str, str], now: float | None = None) -> str:
+    """Signed, short-lived text for a cookie. It is signed, not encrypted: it is only ever set
+    HttpOnly in the browser it belongs to."""
+    expires = int((time.time() if now is None else now) + OAUTH_SECONDS)
+    body = _b64(json.dumps({"e": expires, "d": data}, separators=(",", ":")).encode())
+    return f"{body}.{_sign(secret, 'oauth:' + body)}"
+
+
+def unseal(secret: str, value: str | None, now: float | None = None) -> dict[str, str] | None:
+    try:
+        body, signature = (value or "").split(".")
+        if not hmac.compare_digest(signature, _sign(secret, "oauth:" + body)):
+            return None
+        parsed = json.loads(_unb64(body))
+        if int(parsed["e"]) < (time.time() if now is None else now):
+            return None
+        data = parsed["d"]
+    except (ValueError, KeyError, TypeError):
+        return None
+    return data if isinstance(data, dict) else None
+
+
 # -- guessing ------------------------------------------------------------------------------------
 
 
@@ -161,6 +190,21 @@ button { width: 100%; min-height: 40px; margin-top: 16px; font: inherit; font-we
 :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 .error { margin: 0 0 16px; padding: 8px 10px; color: var(--bad); border: 1px solid var(--bad);
   border-radius: 6px; }
+"""
+
+
+def notice_page(title: str, message: str, link_text: str, ok: bool) -> str:
+    """A small page that says how a hand-off went and links back to the app. The link is a click
+    from this site, so the browser sends the session cookie that a redirect from Google would not
+    (it is SameSite=Strict). The caller passes fixed, already-escaped text."""
+    kind = "" if ok else ' class="error" role="alert"'
+    refresh = '<meta http-equiv="refresh" content="3;url=/">' if ok else ""
+    return f"""<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>{title} · PrepPilot</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">{refresh}<link rel="stylesheet" href="/login.css"></head>
+<body><main><h1>{title}</h1><p{kind}>{message}</p>
+<p><a href="/">{link_text}</a></p></main></body></html>
 """
 
 

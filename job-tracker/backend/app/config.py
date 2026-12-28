@@ -24,6 +24,10 @@ ENV_PUBLIC_URL = "PREPPILOT_PUBLIC_URL"
 ENV_PASSWORD_HASH = "PREPPILOT_PASSWORD_HASH"
 ENV_SESSION_SECRET = "PREPPILOT_SESSION_SECRET"
 ENV_PORT = "PORT"  # set by hosts such as Render
+# Hosted use: the key that encrypts stored secrets, and the Google "Web application" OAuth client.
+ENV_ENCRYPTION_KEY = "PREPPILOT_ENCRYPTION_KEY"
+ENV_GOOGLE_CLIENT_ID = "PREPPILOT_GOOGLE_CLIENT_ID"
+ENV_GOOGLE_CLIENT_SECRET = "PREPPILOT_GOOGLE_CLIENT_SECRET"
 MIN_SECRET_LENGTH = 32
 
 
@@ -71,6 +75,9 @@ class Settings:
     public_url: str | None = None  # set only when hosted
     password_hash: str | None = field(default=None, repr=False)
     session_secret: str | None = field(default=None, repr=False)
+    encryption_key: str | None = field(default=None, repr=False)
+    google_client_id: str | None = None
+    google_client_secret: str | None = field(default=None, repr=False)
 
     @classmethod
     def from_env(cls, env: Mapping[str, str] | None = None) -> Settings:
@@ -86,6 +93,9 @@ class Settings:
                    public_url=public,
                    password_hash=(env.get(ENV_PASSWORD_HASH) or "").strip() or None,
                    session_secret=(env.get(ENV_SESSION_SECRET) or "").strip() or None,
+                   encryption_key=(env.get(ENV_ENCRYPTION_KEY) or "").strip() or None,
+                   google_client_id=(env.get(ENV_GOOGLE_CLIENT_ID) or "").strip() or None,
+                   google_client_secret=(env.get(ENV_GOOGLE_CLIENT_SECRET) or "").strip() or None,
                    **where)
 
     @property
@@ -122,6 +132,12 @@ class Settings:
         if len(self.session_secret or "") < MIN_SECRET_LENGTH:
             raise ConfigError(f"{ENV_SESSION_SECRET} must be at least {MIN_SECRET_LENGTH} "
                               "characters. Make one with: python -m app.hosted_setup")
+        if len(self.encryption_key or "") < MIN_SECRET_LENGTH:
+            raise ConfigError(f"{ENV_ENCRYPTION_KEY} must be at least {MIN_SECRET_LENGTH} "
+                              "characters. Make one with: python -m app.hosted_setup")
+        if bool(self.google_client_id) != bool(self.google_client_secret):
+            raise ConfigError(f"Set both {ENV_GOOGLE_CLIENT_ID} and {ENV_GOOGLE_CLIENT_SECRET}, "
+                              "or neither.")
 
     @property
     def uses_sqlite(self) -> bool:

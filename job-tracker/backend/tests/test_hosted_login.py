@@ -26,7 +26,8 @@ def stored_hash() -> str:
 @pytest.fixture
 def hosted(settings: Settings, stored_hash) -> Settings:
     return dataclasses.replace(settings, public_url=SITE, password_hash=stored_hash,
-                               session_secret=SECRET, host="0.0.0.0", port=10000)
+                               session_secret=SECRET, encryption_key="k" * 48,
+                               host="0.0.0.0", port=10000)
 
 
 @pytest.fixture
