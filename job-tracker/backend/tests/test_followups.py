@@ -474,3 +474,72 @@ def test_the_timeline_records_dates_and_ids_but_never_message_text(
         payloads = " ".join(str(a.payload) for a in s.scalars(select(Activity)))
     assert {"followup_scheduled", "followup_rescheduled", "followup_completed"} <= set(kinds)
     assert secret not in payloads and "15550100123" not in payloads
+
+
+# -- clearing overdue ----------------------------------------------------------------------------
+
+
+def _overdue_world(session_factory, owner):
+    """a1: one overdue and one future; a2 (Rejected): an overdue one; a3: only a Sheet date."""
+    with session_factory() as s, s.begin():
+        s.add_all([
+            Followup(id="f-late", owner_id=owner, application_id="a1", due_on=date(2026, 12, 10),
+                     state="scheduled"),
+            Followup(id="f-soon", owner_id=owner, application_id="a1", due_on=date(2026, 12, 24),
+                     state="scheduled"),
+            Followup(id="f-closed", owner_id=owner, application_id="a2", due_on=date(2026, 12, 1),
+                     state="scheduled"),
+        ])
+
+
+def test_clearing_overdue_cancels_late_follow_ups_and_keeps_everything_else(
+        client, world, session_factory, owner):
+    _overdue_world(session_factory, owner)
+    assert client.get("/api/dashboard").json()["followups"]["overdue"] == 2  # a1 and a3
+    r = client.post("/api/followups:cancel-overdue")
+    assert r.status_code == 200
+    assert r.json() == {"cleared": 2, "followups": 1, "sheet_dates": 1}
+    with session_factory() as s:
+        state = {f.id: f.state for f in s.scalars(select(Followup)).all()}
+        assert state["f-late"] == "cancelled" and state["f-soon"] == "scheduled"
+        assert state["f-closed"] == "scheduled"  # a finished application is not touched
+        legacy = s.scalars(select(Followup).where(Followup.application_id == "a3")).one()
+        assert legacy.state == "cancelled" and legacy.due_on == date(2026, 12, 10)
+        assert s.get(Application, "a3").next_followup_on == date(2026, 12, 10)  # column M untouched
+        logged = s.scalars(select(Activity).where(Activity.type == "followup_cancelled")).all()
+        assert {a.application_id for a in logged} == {"a1", "a3"}
+        assert all(a.payload["reason"] == "overdue_cleared" for a in logged)
+    dash = client.get("/api/dashboard").json()["followups"]
+    assert dash["overdue"] == 0
+    assert [i["id"] for i in dash["items"]] == []  # a1's next one is in the future
+
+
+def test_clearing_overdue_twice_changes_nothing_the_second_time(
+        client, world, session_factory, owner):
+    _overdue_world(session_factory, owner)
+    client.post("/api/followups:cancel-overdue")
+    again = client.post("/api/followups:cancel-overdue")
+    assert again.json() == {"cleared": 0, "followups": 0, "sheet_dates": 0}
+    with session_factory() as s:
+        cancelled = select(Activity).where(Activity.type == "followup_cancelled")
+        assert len(s.scalars(cancelled).all()) == 2
+
+
+def test_clearing_overdue_leaves_due_today_and_paused_follow_ups(
+        client, world, session_factory, owner):
+    with session_factory() as s, s.begin():
+        s.add_all([
+            Followup(id="f-today", owner_id=owner, application_id="a1", due_on=TODAY,
+                     state="scheduled"),
+            Followup(id="f-paused", owner_id=owner, application_id="a3", due_on=date(2026, 12, 1),
+                     state="paused_reply_received"),
+        ])
+    assert client.post("/api/followups:cancel-overdue").json()["cleared"] == 0
+    with session_factory() as s:
+        assert {f.id: f.state for f in s.scalars(select(Followup)).all()} == {
+            "f-today": "scheduled", "f-paused": "paused_reply_received"}
+
+
+def test_clearing_overdue_needs_the_session_token(client, world):
+    assert client.post("/api/followups:cancel-overdue", headers={"X-PrepPilot-Token": "wrong"}
+                       ).status_code == 401

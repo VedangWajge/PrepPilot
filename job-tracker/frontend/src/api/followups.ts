@@ -11,6 +11,15 @@ export interface FollowupList {
 
 export const listFollowups = (state: FollowupState) => api<FollowupList>(`/api/followups?state=${state}`);
 
+export interface ClearedOverdue {
+  cleared: number;
+  followups: number;
+  sheet_dates: number;
+}
+
+/** Cancels every overdue reminder in one step (nothing is deleted). */
+export const cancelOverdueFollowups = () => api<ClearedOverdue>("/api/followups:cancel-overdue", { method: "POST" });
+
 export const scheduleFollowup = (applicationId: string, body: { due_on?: string; contact_id?: string }) =>
   api<FollowupItem>(`/api/applications/${encodeURIComponent(applicationId)}/followups`, { method: "POST", body });
 

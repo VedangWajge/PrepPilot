@@ -268,6 +268,41 @@ def cancel(session: Session, followup_id: str) -> dict[str, Any]:
     return _one(session, followup_id)
 
 
+def cancel_overdue(session: Session) -> dict[str, Any]:
+    """Cancel every reminder that is overdue today, in one step. Nothing is deleted.
+
+    Scheduled follow-ups before today are cancelled, each with its own timeline entry. An
+    application with no follow-up rows yet and an overdue Sheet date (column M) gets one cancelled
+    row dated that day: the Sheet date is left alone (the app never writes column M) and the
+    history keeps it.
+    Paused (reply received) follow-ups and finished applications are not touched.
+    """
+    today = today_in_india(_now())
+    owner_id = get_or_create_owner(session).id
+    live = Application.status.not_in(CLOSED) | Application.status.is_(None)
+    rows = session.scalars(
+        select(Followup).join(Application, Application.id == Followup.application_id)
+        .where(Followup.state == SCHEDULED, Followup.due_on < today, live)).all()
+    for item in rows:
+        item.state = CANCELLED
+        item.updated_at = utcnow()
+        _log(session, "followup_cancelled", item, _contact_of(session, item),
+             {"reason": "overdue_cleared", "due_on": item.due_on.isoformat()})
+    has_rows = select(Followup.id).where(Followup.application_id == Application.id).exists()
+    legacy = session.scalars(select(Application).where(
+        Application.next_followup_on < today, ~has_rows, live)).all()
+    for app in legacy:
+        record = Followup(
+            id=new_id(), owner_id=owner_id, application_id=app.id,
+            due_on=app.next_followup_on, interval_days=default_interval(session), state=CANCELLED)
+        session.add(record)
+        session.flush()
+        _log(session, "followup_cancelled", record, None,
+             {"reason": "overdue_cleared", "due_on": app.next_followup_on.isoformat()})
+    session.flush()
+    return {"cleared": len(rows) + len(legacy), "followups": len(rows), "sheet_dates": len(legacy)}
+
+
 def resume(session: Session, followup_id: str) -> dict[str, Any]:
     item = _followup(session, followup_id)
     if item.state != PAUSED:
@@ -342,6 +377,10 @@ def build_router() -> APIRouter:
     @router.post("/followups/{followup_id}:cancel", response_model=None)
     def post_cancel(followup_id: str, request: Request):
         return _transact(request, lambda s: cancel(s, followup_id))
+
+    @router.post("/followups:cancel-overdue", response_model=None)
+    def post_cancel_overdue(request: Request):
+        return _transact(request, cancel_overdue)
 
     @router.post("/followups/{followup_id}:resume", response_model=None)
     def post_resume(followup_id: str, request: Request):
