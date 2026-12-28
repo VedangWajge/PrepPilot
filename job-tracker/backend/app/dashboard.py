@@ -69,8 +69,8 @@ class Dashboard(BaseModel):
     today: date
     total: int
     added_this_week: int
-    by_status: list[StatusCount]  # the 14 statuses in pipeline order, zeros included
-    other_status: int  # no status, or one that is not among the 14
+    by_status: list[StatusCount]  # the 15 statuses in pipeline order, zeros included
+    other_status: int  # no status, or one that is not among the 15
     followups: Followups
     upcoming: AppList
     needs_review: AppList

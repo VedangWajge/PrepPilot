@@ -1,5 +1,5 @@
 'use strict';
-// #34: the 14 statuses, App IDs, the manual-change safeguard and the Ghosted count.
+// #34: the 15 statuses, App IDs, the manual-change safeguard and the Ghosted count.
 // All companies, people and addresses are made up.
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -69,7 +69,7 @@ test('an email about a locked row goes to Review and changes nothing', () => {
   }
 });
 
-test('a row whose status is not one of the 14 is listed for review and never changed by email', () => {
+test('a row whose status is not one of the 15 is listed for review and never changed by email', () => {
   const env = run({
     rows: [
       { company: 'Acme Corp', source: 'LinkedIn', applied: T - 5, status: 'Pending' },
@@ -82,7 +82,7 @@ test('a row whose status is not one of the 14 is listed for review and never cha
   const text = todayText(env);
   assert.match(text, /Acme Corp\|Status\|.*Unrecognised status 'Pending' in row 2/);
   assert.match(text, /Globex\|Status\|.*Unrecognised status '' in row 3/);
-  assert.match(text, /Acme Corp\|Rejected\|.*not one of the 14/);
+  assert.match(text, /Acme Corp\|Rejected\|.*not one of the 15/);
 });
 
 /* ---------- App IDs (column R) ---------- */

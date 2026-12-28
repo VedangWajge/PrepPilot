@@ -364,10 +364,10 @@ describe("changing the status", () => {
     expect(sent).toHaveLength(0);
   });
 
-  it("offers all 14 statuses and disables Save while the status is unchanged", async () => {
+  it("offers all 15 statuses and disables Save while the status is unchanged", async () => {
     setUp(detail());
     const { dialog } = await openPanel();
-    expect(within(within(dialog).getByLabelText("Change to")).getAllByRole("option")).toHaveLength(14);
+    expect(within(within(dialog).getByLabelText("Change to")).getAllByRole("option")).toHaveLength(15);
     expect(within(dialog).getByRole("button", { name: "Save status" })).toBeDisabled();
   });
 

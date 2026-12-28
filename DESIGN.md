@@ -7,7 +7,7 @@ The visual and interaction rules for the job-tracker frontend (`job-tracker/fron
 A quiet, dense work tool, closer to Linear or a good spreadsheet than to a marketing dashboard. One person scans the same 20–200 rows daily, so the design favours scan speed, stable layout and low visual noise.
 
 - **One accent.** Indigo (`--accent`) marks the primary action, the selected nav item, focus and links. Nothing else is coloured.
-- **Stage-coloured statuses.** Status badges are tinted pills with a dot, grouped by stage: blue (Applied, Referral Requested), violet (Assessment to interviews), green (Offer, Accepted), red (Rejected), grey (the rest). The label always stays. These `--tone-*` tokens are separate from the reserved `--status-*` colours, which are for Needs review, overdue, errors and the chart (spec §11.6, amended 2026-12-16).
+- **Stage-coloured statuses.** Status badges are tinted pills with a dot, grouped by stage: blue (Applied, Referral Requested), violet (Assessment, Assessment Submitted, up to interviews), green (Offer, Accepted), red (Rejected), grey (the rest). The label always stays. These `--tone-*` tokens are separate from the reserved `--status-*` colours, which are for Needs review, overdue, errors and the chart (spec §11.6, amended 2026-12-16).
 - **Flat surfaces.** Borders and a faint tint separate areas. Shadows appear only on floating things: popover, dialog, panel, raised cards on hover.
 - **No nested cards.** Kanban lanes are tinted areas; only the application cards carry a border.
 - **System font.** `system-ui`, 14px base, tabular numerals (`.num`) for dates and counts. No web font, no new dependency.
@@ -41,7 +41,7 @@ Themes: light, dark, and system (the dark block is duplicated for `prefers-color
 - **Buttons** (`global.css`): default is secondary (bordered); `.btn-primary` is the one main action per area; `.btn-quiet` is for low-emphasis actions; `.btn-icon` is square and needs an `aria-label`.
 - **Icons** (`components/Icon.tsx`): one authored SVG set, 24 viewBox, 1.75 stroke, `currentColor`. No glyphs as icons.
 - **Empty states** (`components/EmptyState.tsx`): icon, one-line title, optional hint and action. Used for empty, no-match and placeholder pages.
-- **Status filter**: a popover checklist (14 statuses), with removable chips for the active ones. Esc and outside click close it.
+- **Status filter**: a popover checklist (15 statuses), with removable chips for the active ones. Esc and outside click close it.
 - **Forms**: labels above, `--control-border` on inputs, grouped into Job, Dates (two columns) and Notes.
 
 ## Motion

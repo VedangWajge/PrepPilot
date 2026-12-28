@@ -52,7 +52,7 @@ def test_an_empty_database_gives_zeros_and_empty_lists(client):
     d = get(client)
     assert d["today"] == "2026-12-17"
     assert d["total"] == 0 and d["added_this_week"] == 0 and d["other_status"] == 0
-    assert [s["count"] for s in d["by_status"]] == [0] * 14
+    assert [s["count"] for s in d["by_status"]] == [0] * 15
     assert d["followups"] == {"total": 0, "items": [], "due_today": 0, "overdue": 0}
     assert d["upcoming"] == {"total": 0, "items": []}
     assert d["needs_review"] == {"total": 0, "items": []}
@@ -73,7 +73,7 @@ def test_counts_by_status_follow_the_pipeline_order_with_zeros(client, add):
     d = get(client)
     names = [s["status"] for s in d["by_status"]]
     assert names[:3] == ["Wishlist", "Applied", "Referral Requested"] and names[-1] == "Ghosted"
-    assert len(names) == 14
+    assert len(names) == 15
     by = {s["status"]: s["count"] for s in d["by_status"]}
     assert by["Applied"] == 2 and by["Offer"] == 1 and by["Wishlist"] == 0
     assert d["total"] == 5 and d["other_status"] == 2

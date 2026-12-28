@@ -79,7 +79,7 @@ The request was to make this spec conform to **brand guidelines, security polici
 
 ### 3.1 In scope: Phase 1 (milestones J1–J6)
 - **Apps Script foundation:**
-  - 14 statuses, with automation safeguards.
+  - 15 statuses, with automation safeguards.
   - App ID and Review columns.
   - Removing the 300-character Notes truncation.
   - A feasibility test of the Apps Script API (`scripts.run`), then the authenticated functions the app uses to write through the script.
@@ -240,8 +240,8 @@ Every table has `id` (UUID), `owner_id` (FK to `user`; one row in Phase 1, [INTE
 
 ### 6.3 Statuses [INTENT, Q3 decided]
 
-The 14 statuses, in display and Kanban column order:
-Wishlist · Applied · Referral Requested · Assessment · Shortlisted · Interview Scheduled · Technical Interview · HR Interview · On Hold · Offer · Accepted · Rejected · Withdrawn · Ghosted.
+The 15 statuses, in display and Kanban column order:
+Wishlist · Applied · Referral Requested · Assessment · Assessment Submitted · Shortlisted · Interview Scheduled · Technical Interview · HR Interview · On Hold · Offer · Accepted · Rejected · Withdrawn · Ghosted.
 
 | Old Sheet value | New value |
 |---|---|
@@ -251,9 +251,9 @@ Wishlist · Applied · Referral Requested · Assessment · Shortlisted · Interv
 | Interview | Interview Scheduled |
 
 **Rules for automation** (the Apps Script) [INTENT Q3, DECIDED C6, DESIGN for ranks]:
-- **Never downgrade.** Automation only moves a row forward in rank: Wishlist 0; Applied and Referral Requested 1; Assessment 2; Shortlisted and Interview Scheduled 3; Offer 5; Accepted 6. Rejected (from a rejection email) and Ghosted (from Applied only, §8.1) are outcomes, not earlier stages, and stay allowed as in today's `setStatus`.
+- **Never downgrade.** Automation only moves a row forward in rank: Wishlist 0; Applied and Referral Requested 1; Assessment and Assessment Submitted 2; Shortlisted and Interview Scheduled 3; Offer 5; Accepted 6. Rejected (from a rejection email) and Ghosted (from Applied only, §8.1) are outcomes, not earlier stages, and stay allowed as in today's `setStatus`.
 - **Never touched by automation:** **On Hold, Technical Interview, HR Interview** [DECIDED C6], plus Offer, Accepted and Withdrawn (today's `LOCKED`). An email about one of these rows goes to the Today tab's Review list instead.
-- **Statuses automation may set:** Applied, Assessment, Interview Scheduled, Offer (always also flagged Needs Review), Rejected, Ghosted.
+- **Statuses automation may set:** Applied, Assessment (never Assessment Submitted: only the owner records that), Interview Scheduled, Offer (always also flagged Needs Review), Rejected, Ghosted.
 - **Manual-change timestamp [DECIDED C6]:**
   - Every manual status change records a timestamp for that row: changes made in the app (sent with `apiSetStatus`, §8.4) **and** changes typed directly into column I of the Sheet (recorded by an installable `onEdit` trigger, §8.1).
   - Automation **ignores email events dated before the row's latest manual change**. Email events after it may update the status under the rules above.
@@ -360,7 +360,7 @@ All changes keep `dailyRun`, the 7 AM trigger, the Today tab and the email summa
 
 ### 8.1 Statuses, migration and automation safeguards (#34) [INTENT Q3, DECIDED C5, C6, C9]
 - Replace `RANK`, `ACTIVE` and `LOCKED` with the rules in §6.3. Update the email and Today-tab wording ("Online Assessment" becomes "Assessment", "Interview" becomes "Interview Scheduled").
-- `ACTIVE` (statuses that get follow-ups and appear in the to-do): Applied, Referral Requested, Assessment, Shortlisted, Interview Scheduled, Technical Interview, HR Interview.
+- `ACTIVE` (statuses that get follow-ups and appear in the to-do): Applied, Referral Requested, Assessment, Assessment Submitted, Shortlisted, Interview Scheduled, Technical Interview, HR Interview.
 - **Status migration: the one authorised exception to "never rewrite existing rows" [DECIDED C5].** It runs in two steps, both started by hand from the Apps Script editor:
   1. `migrateStatuses({dryRun: true})`:
      - Writes nothing to `Sheet1`.

@@ -8,7 +8,7 @@ interface Props {
   onChange: (next: Status[]) => void;
 }
 
-/** "Status" button that opens a checklist of the 14 statuses. Esc or a click outside closes it. */
+/** "Status" button that opens a checklist of the 15 statuses. Esc or a click outside closes it. */
 export function StatusFilter({ selected, onChange }: Props) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
