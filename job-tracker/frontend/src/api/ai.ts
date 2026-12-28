@@ -84,6 +84,43 @@ export interface Created {
   open_url?: string;
 }
 
+export interface ProviderInfo {
+  name: string;
+  label: string;
+  external: boolean;
+  requires_handoff: boolean;
+}
+
+export interface Providers {
+  default: string;
+  providers: ProviderInfo[];
+  /** A provider switched off for now, with when it may be used again. */
+  paused: Array<{ name: string; label: string; reason: string; until: string }>;
+}
+
+export const getProviders = () => api<Providers>("/api/ai/providers");
+
+export interface GeminiStatus {
+  key_set: boolean;
+  model: string | null;
+  terms: { checked_on: string; outcome: "ok" | "not_ok" } | null;
+  /** What is still needed before Gemini can be used. */
+  missing: string[];
+  enabled: boolean;
+  paused_until: string | null;
+  available: boolean;
+  order: string[];
+}
+
+export const getGemini = () => api<GeminiStatus>("/api/settings/gemini");
+/** The key is sent once and never read back: the API only says whether one is set. */
+export const setGeminiKey = (key: string) => api<GeminiStatus>("/api/settings/gemini-key", { method: "POST", body: { key } });
+export const clearGeminiKey = () => api<GeminiStatus>("/api/settings/gemini-key", { method: "DELETE" });
+export const putGemini = (body: { model?: string; clear_model?: boolean; terms?: { checked_on: string; outcome: "ok" | "not_ok" } }) =>
+  api<GeminiStatus>("/api/settings/gemini", { method: "PUT", body });
+export const putPreferredProvider = (first: "gemini" | "claude_handoff") =>
+  api<GeminiStatus>("/api/settings/ai-provider", { method: "PUT", body: { first } });
+
 export const previewContext = (selection: Selection) =>
   api<Preview>("/api/ai/context-preview", { method: "POST", body: selection });
 

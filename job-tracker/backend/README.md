@@ -143,6 +143,21 @@ is turned off. Masking is not anonymity. The prompt itself is never stored: a dr
 of what went in (ids, dates and choices, not text), the prompt's hash, and, only until the reply is
 saved, the map from tokens back to real values.
 
+## Gemini (off until you turn it on)
+
+Gemini is a second AI provider. It stays off until Settings has all three of: an API key (kept only in
+the OS keyring), a model name (the app does not pick one), and a record that you read Google's current
+Gemini API data-use terms and found them acceptable (decision C1). Until then only the Claude hand-off
+is available.
+
+- Code: `app/ai_providers/` (the only place with AI network code; `app/ai/` has none, and a test says so).
+  It calls one fixed Google host over HTTPS, sends the key in a header, and never logs or returns it.
+- Limits: no retry loop. After a rate limit of 10 seconds or less it retries once; after a daily quota
+  limit it pauses Gemini until Google's reset (or 24 hours) and the dialog offers the Claude hand-off,
+  which needs its own approval.
+- Every request is still previewed and approved one at a time, and the button names the receiver.
+- Tests use a fake HTTP session. No live call is made in tests or CI, and tests never touch the real keyring.
+
 ## Backups
 The database is the only record of your edits (decision C10), so the backend backs it up every
 day it runs: at start-up if today's copy is missing, and then checked every hour.

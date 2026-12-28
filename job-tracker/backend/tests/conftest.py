@@ -35,6 +35,12 @@ class MemoryKeyring:
         del self.items[(service, username)]
 
 
+@pytest.fixture(autouse=True)
+def _no_real_keyring_for_gemini(monkeypatch):
+    """Nothing in the test suite reads or writes the real OS keyring."""
+    monkeypatch.setattr("app.ai_providers.keystore.keyring", MemoryKeyring())
+
+
 class FakeCreds:
     def __init__(self, refresh_token="rt-123", scopes=None, id_token=None) -> None:
         self.refresh_token = refresh_token

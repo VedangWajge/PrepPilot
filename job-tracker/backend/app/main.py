@@ -16,6 +16,10 @@ from app import __version__
 from app.ai.api import build_router as build_ai_router
 from app.ai.provider import ClaudeHandoff, Provider
 from app.ai.summaries import build_router as build_summaries_router
+from app.ai_providers.api import build_router as build_ai_settings_router
+from app.ai_providers.gemini import Http
+from app.ai_providers.keystore import GeminiKey
+from app.ai_providers.registry import Registry
 from app.application_writes import build_write_router
 from app.applications import build_router as build_applications_router
 from app.backup import BackupError, BackupService
@@ -59,6 +63,8 @@ def create_app(
     sync: SyncService | None = None,
     backups: BackupService | None = None,
     ai_providers: dict[str, Provider] | None = None,
+    gemini_key: GeminiKey | None = None,
+    gemini_http: Http | None = None,
 ) -> FastAPI:
     settings = settings or Settings.from_env()
     token = token or new_token()
@@ -93,8 +99,10 @@ def create_app(
     app.state.google = google
     app.state.sessions = session_factory
     app.state.sync = sync
-    # Only the Claude hand-off, which makes no call. Paid providers are never added on their own.
-    app.state.ai_providers = ai_providers or {"claude_handoff": ClaudeHandoff()}
+    # The Claude hand-off makes no call. Gemini joins only through the registry, once its key, model
+    # name and terms record are all set (decision C1). Paid providers are never added on their own.
+    app.state.ai_registry = Registry(ai_providers or {"claude_handoff": ClaudeHandoff()},
+                                     gemini_key or GeminiKey(), gemini_http)
     app.state.backups = backups
     app.add_middleware(LocalOnlyMiddleware, settings=settings, token=token)
     install_problem_handlers(app)
@@ -188,6 +196,7 @@ def create_app(
     api.include_router(build_communications_router())
     api.include_router(build_followups_router())
     api.include_router(build_ai_router())
+    api.include_router(build_ai_settings_router())
     api.include_router(build_summaries_router())
     api.include_router(build_write_router())
 

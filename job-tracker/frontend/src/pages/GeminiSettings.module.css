@@ -1,0 +1,8 @@
+.status { margin: 0 0 12px; }
+.block { display: flex; flex-direction: column; gap: 4px; margin: 0 0 16px; }
+.block label { font-weight: 600; font-size: var(--text-sm); }
+.wide { flex: 1 1 16rem; width: auto; min-width: 12rem; }
+.date { width: 11rem; }
+.fieldset { border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+.fieldset legend { padding: 0; font-weight: 600; font-size: var(--text-sm); }
+.block .choice { display: flex; align-items: center; gap: 8px; font-weight: 400; font-size: var(--text-base, 1em); }
