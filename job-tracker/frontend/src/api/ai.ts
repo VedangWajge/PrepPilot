@@ -98,6 +98,9 @@ export const sendReply = (draftId: string, text: string) =>
 
 const summaryUrl = (id: string, verb: string) => `/api/summaries/${encodeURIComponent(id)}:${verb}`;
 
+export const patchDraft = (draftId: string, text: string) =>
+  api<Draft>(`/api/ai/drafts/${encodeURIComponent(draftId)}`, { method: "PATCH", body: { text } });
+
 export const saveSummary = (communicationId: string, draftId: string, text: string) =>
   api<CommunicationSummary>(`/api/communications/${encodeURIComponent(communicationId)}/summary`, {
     method: "POST",

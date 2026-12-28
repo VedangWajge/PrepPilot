@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useState, type ReactNode } from "react";
 import {
   createDraft,
   previewContext,
@@ -20,15 +20,17 @@ interface Props {
   title: string;
   base: Base;
   /** The button on the last step, for example "Save as a pending summary". */
-  useLabel: string;
+  useLabel?: string;
   /** Called with the reply as edited. Throw to show the problem and keep the dialog open. */
-  onUse: (draft: Draft, text: string) => Promise<void>;
+  onUse?: (draft: Draft, text: string) => Promise<void>;
+  /** Replaces the last step, for a result that has its own actions (a message to send by hand). */
+  result?: (draft: Draft) => ReactNode;
   onClose: () => void;
 }
 
 type Stage = { name: "preview" } | { name: "handoff"; draft: Draft; prompt: string; openUrl: string } | { name: "result"; draft: Draft };
 
-const PLACEHOLDER = /\[\[fill:[^\]]*\]\]/;
+export const PLACEHOLDER = /\[\[fill:[^\]]*\]\]/;
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 /**
@@ -37,7 +39,7 @@ const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
  * with Claude the prompt is copied and pasted by hand, and the reply is pasted back here. Nothing is sent
  * by this app, and no step runs without a button press.
  */
-export function AiRequestDialog({ title, base, useLabel, onUse, onClose }: Props) {
+export function AiRequestDialog({ title, base, useLabel, onUse, result, onClose }: Props) {
   const [stage, setStage] = useState<Stage>({ name: "preview" });
   const heading = stage.name === "preview" ? title : stage.name === "handoff" ? "Copy, paste, and bring the reply back" : "Check the reply";
   return (
@@ -48,7 +50,8 @@ export function AiRequestDialog({ title, base, useLabel, onUse, onClose }: Props
       {stage.name === "handoff" && (
         <HandoffStep stage={stage} onReply={(draft) => setStage({ name: "result", draft })} onClose={onClose} />
       )}
-      {stage.name === "result" && <ResultStep draft={stage.draft} useLabel={useLabel} onUse={onUse} onClose={onClose} />}
+      {stage.name === "result" &&
+        (result ? result(stage.draft) : <ResultStep draft={stage.draft} useLabel={useLabel ?? "Save"} onUse={onUse ?? (async () => undefined)} onClose={onClose} />)}
     </Dialog>
   );
 }
@@ -305,7 +308,24 @@ function HandoffStep({ stage, onReply, onClose }: { stage: { draft: Draft; promp
   );
 }
 
-function ResultStep({ draft, useLabel, onUse, onClose }: { draft: Draft; useLabel: string; onUse: Props["onUse"]; onClose: () => void }) {
+/** What the check found in a reply that is not in the owner's records. */
+export function CheckNote({ check }: { check: Check | null }) {
+  if (!check || check.flags.length === 0) return null;
+  return (
+    <div role="note" className={styles.warn}>
+      <p>These are not in your records. Check them before you rely on the text:</p>
+      <ul>
+        {check.flags.map((f, i) => (
+          <li key={`${f.kind}-${f.value}-${i}`}>
+            {f.kind}: “{f.value}”
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function ResultStep({ draft, useLabel, onUse, onClose }: { draft: Draft; useLabel: string; onUse: NonNullable<Props["onUse"]>; onClose: () => void }) {
   const id = useId();
   const [text, setText] = useState(draft.text);
   const [busy, setBusy] = useState(false);
@@ -328,18 +348,7 @@ function ResultStep({ draft, useLabel, onUse, onClose }: { draft: Draft; useLabe
 
   return (
     <div>
-      {check && check.flags.length > 0 && (
-        <div role="note" className={styles.warn}>
-          <p>These are not in your records. Check them before you rely on the text:</p>
-          <ul>
-            {check.flags.map((f, i) => (
-              <li key={`${f.kind}-${f.value}-${i}`}>
-                {f.kind}: “{f.value}”
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
+      <CheckNote check={check} />
       {open && (
         <p role="alert" className={styles.problem}>
           Fill in or remove the [[fill: …]] placeholders first.

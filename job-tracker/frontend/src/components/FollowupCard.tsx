@@ -4,6 +4,7 @@ import { cancelFollowup, resumeFollowup } from "../api/followups";
 import type { FollowupItem } from "../api/types";
 import { companyLabel, formatDate, formatRelative } from "../lib/format";
 import { followupStateLabel, isOpen } from "../lib/followups";
+import { DraftFlow } from "./DraftFlow";
 import { CompleteDialog, RescheduleDialog, useFollowupSave } from "./FollowupDialogs";
 import { Problem } from "../pages/applications/panel/Problem";
 import { StatusChip } from "./StatusChip";
@@ -13,7 +14,7 @@ const KIND = { overdue: "serious", due: "warning", paused_reply_received: "warni
 
 /** One follow-up with what you can do to it. `showApplication` adds a link to the application (the Follow-ups page). */
 export function FollowupCard({ item, today, showApplication = false }: { item: FollowupItem; today: string; showApplication?: boolean }) {
-  const [dialog, setDialog] = useState<"done" | "date" | null>(null);
+  const [dialog, setDialog] = useState<"done" | "date" | "draft" | null>(null);
   const { run, busy, error } = useFollowupSave();
   const open = isOpen(item);
   const paused = item.state === "paused_reply_received";
@@ -51,6 +52,9 @@ export function FollowupCard({ item, today, showApplication = false }: { item: F
               Resume
             </button>
           ) : null}
+          <button type="button" disabled={busy} onClick={() => setDialog("draft")}>
+            Write a message
+          </button>
           <button type="button" disabled={busy} onClick={() => setDialog("date")}>
             Change date
           </button>
@@ -63,6 +67,7 @@ export function FollowupCard({ item, today, showApplication = false }: { item: F
         </div>
       )}
       {dialog === "done" && <CompleteDialog item={item} onClose={() => setDialog(null)} />}
+      {dialog === "draft" && <DraftFlow item={item} onClose={() => setDialog(null)} />}
       {dialog === "date" && <RescheduleDialog item={item} onClose={() => setDialog(null)} />}
     </li>
   );
