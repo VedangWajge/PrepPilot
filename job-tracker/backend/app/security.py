@@ -4,6 +4,10 @@ The backend listens on 127.0.0.1 only. A random token, created at start-up, is r
 X-PrepPilot-Token header on every /api request. The page the backend serves at "/" carries the
 token in a <meta> tag; a page from another origin can't read it, and the Host check stops DNS
 rebinding. This guards against malicious websites, not against other programs running as you.
+
+When the app is hosted, the same checks run against the public address and a signed-in session is
+required as well (app/auth.py): the API token then comes from the session, so it is never handed to
+someone who has not signed in.
 """
 
 from __future__ import annotations
@@ -15,6 +19,7 @@ from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoin
 from starlette.requests import Request
 from starlette.responses import Response
 
+from app import auth
 from app.config import Settings
 from app.problems import problem
 
@@ -28,8 +33,34 @@ SECURITY_HEADERS = {
 }
 
 
+HOSTED_HEADERS = {
+    "Strict-Transport-Security": "max-age=31536000",
+    "X-Frame-Options": "DENY",
+}
+# Reachable without signing in: the sign-in page itself, and the host's health check.
+OPEN_PATHS = frozenset({"/", "/login", "/login.css", "/logout", "/api/health"})
+
+
 def new_token() -> str:
     return secrets.token_urlsafe(32)
+
+
+def client_address(request: Request) -> str:
+    """Who is signing in, for the lockout. Behind the host's proxy the real address is the LAST
+    entry of X-Forwarded-For (the one the proxy added); anything earlier was sent by the client and
+    can be made up, so it is never used."""
+    forwarded = request.headers.get("x-forwarded-for", "")
+    last = forwarded.split(",")[-1].strip()
+    if last:
+        return last
+    return request.client.host if request.client else "unknown"
+
+
+def session_of(settings: Settings, request: Request) -> str | None:
+    """The id of the signed-in session, or None (also when the app is not hosted)."""
+    if not settings.hosted or not settings.session_secret:
+        return None
+    return auth.read_session(settings.session_secret, request.cookies.get(auth.COOKIE))
 
 
 class LocalOnlyMiddleware(BaseHTTPMiddleware):
@@ -43,16 +74,32 @@ class LocalOnlyMiddleware(BaseHTTPMiddleware):
         response = denied if denied is not None else await call_next(request)
         for name, value in SECURITY_HEADERS.items():
             response.headers[name] = value
+        if self._settings.hosted:
+            for name, value in HOSTED_HEADERS.items():
+                response.headers[name] = value
         return response
 
     def _check(self, request: Request) -> Response | None:
-        if request.headers.get("host") not in self._settings.allowed_hosts:
+        path = request.url.path
+        # The host's own health check may carry an internal Host header; it says nothing private.
+        health = self._settings.hosted and path == "/api/health"
+        if not health and request.headers.get("host") not in self._settings.allowed_hosts:
             return problem(403, "Host not allowed.")
         origin = request.headers.get("origin")
         if origin is not None and origin != self._settings.origin:
             return problem(403, "Origin not allowed.")
-        if request.url.path == "/api" or request.url.path.startswith("/api/"):
+        is_api = path == "/api" or path.startswith("/api/")
+        if self._settings.hosted:
+            if path in OPEN_PATHS:
+                return None
+            nonce = session_of(self._settings, request)
+            if nonce is None:
+                return problem(401, "Sign in required.")
+            expected = auth.session_token(self._settings.session_secret or "", nonce)
+        else:
+            expected = self._token
+        if is_api:
             sent = request.headers.get(TOKEN_HEADER, "")
-            if not hmac.compare_digest(sent.encode(), self._token.encode()):
+            if not hmac.compare_digest(sent.encode(), expected.encode()):
                 return problem(401, "Missing or wrong session token.")
         return None

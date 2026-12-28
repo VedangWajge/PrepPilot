@@ -6,13 +6,14 @@ import asyncio
 import html
 import logging
 from contextlib import asynccontextmanager
+from urllib.parse import parse_qs
 
 from fastapi import APIRouter, FastAPI, Request
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy.orm import Session, sessionmaker
 
-from app import __version__
+from app import __version__, auth
 from app.ai.api import build_router as build_ai_router
 from app.ai.provider import ClaudeHandoff, Provider
 from app.ai.summaries import build_router as build_summaries_router
@@ -32,7 +33,7 @@ from app.followups import build_router as build_followups_router
 from app.google.auth import GoogleAuth, GoogleAuthError, GoogleNotConfigured
 from app.google.sheets_reader import GoogleSheetsReader, InvalidSheetId, extract_sheet_id
 from app.problems import install_problem_handlers, problem
-from app.security import LocalOnlyMiddleware, new_token
+from app.security import LocalOnlyMiddleware, client_address, new_token, session_of
 from app.settings_store import SHEET_ID, get_setting, set_setting
 from app.sync import SyncBusy, SyncFailed, SyncNotReady, SyncService
 
@@ -67,6 +68,7 @@ def create_app(
     gemini_http: Http | None = None,
 ) -> FastAPI:
     settings = settings or Settings.from_env()
+    settings.check_hosted()
     token = token or new_token()
     google = google or GoogleAuth(settings.google_client_file)
     session_factory = session_factory or make_session_factory(
@@ -110,14 +112,60 @@ def create_app(
     app.add_middleware(LocalOnlyMiddleware, settings=settings, token=token)
     install_problem_handlers(app)
 
+    limiter = auth.LoginLimiter()
+
     @app.get("/", response_class=HTMLResponse, include_in_schema=False)
-    def index() -> HTMLResponse:
+    def index(request: Request) -> HTMLResponse:
         # The one place the token is handed out. The Host and Origin checks have already run.
+        page_token = token
+        if settings.hosted:
+            nonce = session_of(settings, request)
+            if nonce is None:
+                return HTMLResponse(auth.login_page())
+            page_token = auth.session_token(settings.session_secret or "", nonce)
         built = settings.frontend_dist / "index.html"
         if built.is_file():
-            page = built.read_text(encoding="utf-8").replace(TOKEN_PLACEHOLDER, html.escape(token))
+            page = built.read_text(encoding="utf-8").replace(
+                TOKEN_PLACEHOLDER, html.escape(page_token))
             return HTMLResponse(page)
-        return HTMLResponse(PLACEHOLDER_PAGE.format(token=html.escape(token)))
+        return HTMLResponse(PLACEHOLDER_PAGE.format(token=html.escape(page_token)))
+
+    if settings.hosted:
+        @app.get("/login.css", include_in_schema=False)
+        def login_css() -> Response:
+            return Response(auth.LOGIN_CSS, media_type="text/css")
+
+        @app.post("/login", include_in_schema=False)
+        async def login(request: Request) -> Response:
+            address = client_address(request)
+            wait = limiter.blocked_for(address)
+            if wait:
+                return HTMLResponse(
+                    auth.login_page(
+                        f"Too many wrong passwords. Try again in {wait // 60 + 1} minutes."),
+                    status_code=429, headers={"Retry-After": str(wait)})
+            if int(request.headers.get("content-length") or 0) > 4096:
+                return problem(413, "That request is too large.")
+            form = parse_qs((await request.body())[:4096].decode("utf-8", "replace"))
+            password = (form.get("password") or [""])[0]
+            # scrypt takes ~100 ms: run it off the event loop so a flood cannot stall the site.
+            right = await asyncio.to_thread(auth.verify_password, password, settings.password_hash)
+            if not right:
+                await asyncio.sleep(limiter.failed(address))
+                return HTMLResponse(auth.login_page("That password is not right."), status_code=401)
+            limiter.succeeded(address)
+            reply = RedirectResponse("/", status_code=303)
+            reply.set_cookie(auth.COOKIE, auth.new_session(settings.session_secret or ""),
+                             max_age=auth.SESSION_SECONDS, httponly=True, secure=True,
+                             samesite="strict", path="/")
+            return reply
+
+        @app.post("/logout", include_in_schema=False)
+        def logout() -> Response:
+            reply = RedirectResponse("/", status_code=303)
+            reply.delete_cookie(auth.COOKIE, path="/", secure=True, httponly=True,
+                                samesite="strict")
+            return reply
 
     @app.get("/assets/{name:path}", include_in_schema=False)
     def asset(name: str):
@@ -140,6 +188,7 @@ def create_app(
         runs = service.runs(limit=1)
         return {
             "app_version": __version__,
+            "hosted": settings.hosted,
             "google": request.app.state.google.status().as_dict(),
             "sync": {"ready": service.readiness() is None, "not_ready_reason": service.readiness(),
                      "last_run": runs[0] if runs else None},

@@ -25,6 +25,18 @@ export function readToken(doc: Document = document): string | null {
   return content && content !== TOKEN_PLACEHOLDER ? content : null;
 }
 
+/** Reloads the page so it gets a fresh sign-in or token, but never twice within 10 seconds. */
+function reloadOnce(): void {
+  try {
+    const last = Number(sessionStorage.getItem("preppilot-reloaded") ?? "0");
+    if (Date.now() - last < 10_000) return;
+    sessionStorage.setItem("preppilot-reloaded", String(Date.now()));
+    window.location.reload();
+  } catch {
+    // No storage or no reload here (for example a test): the error below still shows.
+  }
+}
+
 export async function api<T>(path: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
   if (!path.startsWith("/api/")) throw new Error(`API paths start with /api/: ${path}`);
   const token = readToken();
@@ -43,6 +55,7 @@ export async function api<T>(path: string, init: { method?: string; body?: unkno
   } catch {
     throw new ApiError(0, "Backend unreachable", "The backend isn't running. Start it and reload this page.");
   }
+  if (response.status === 401) reloadOnce(); // the sign-in expired, or the backend restarted
   if (!response.ok) {
     // Errors are RFC 9457 problem+json: { title, detail }.
     const body: unknown = await response.json().catch(() => ({}));
