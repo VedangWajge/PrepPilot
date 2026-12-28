@@ -320,3 +320,12 @@ test('with nothing to do, the email says so', () => {
   const env = run({});
   assert.match(env.sentMail[0].htmlBody, /Nothing needs your attention today\./);
 });
+
+test('a company\'s "we received your application" email leaves the row as Applied', () => {
+  const body = "Thank you for applying. We've received your application successfully. If your profile is shortlisted, we'll reach out with the next steps. If your application isn't selected, we'll let you know.";
+  const env = run({
+    rows: [{ company: 'Acme Corp', source: 'Email', applied: T - 1, status: 'Applied' }],
+    emails: [{ id: 'c1', from: 'Acme Corp/Backend Engineer <job.x@recruitee-email.example>', subject: 'Backend Engineer - Confirmation of your application', body }],
+  });
+  assert.equal(find(env, 'Acme Corp')[0].status, 'Applied');
+});

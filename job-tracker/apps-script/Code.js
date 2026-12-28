@@ -69,6 +69,12 @@ const INTERVIEWING = ['Interview Scheduled', 'Technical Interview', 'HR Intervie
 const REJECT_RE = /(unfortunately|not moving forward|other candidates|not been selected|not selected|regret to inform|will not be proceeding|decided not to (move|proceed|continue)|unable to (offer|proceed|move))/i;
 const ASSESS_RE = /(assessment|coding test|online test|hackerrank|codility|take-home|aptitude test|screening call|coding round)/i;
 const INTERVIEW_RE = /(interview|shortlisted|next round|schedule a call|invite you to (a|an|the)|call with (our|the) (team|recruiter|hiring))/i;
+// "Thank you for applying", "we received your application": an acknowledgement, not news about the application.
+const CONFIRM_RE = /(thank(s| you) for (applying|your (application|interest))|(received|got) your application|confirmation of your application|application (has been )?(received|submitted)|successfully (received|submitted))/i;
+// Wording that really is an invite or an assessment request, not a description of the process.
+const INVITE_RE = /(invite[sd]? you|(you (have been|are|were|'ve been)|you've been) shortlisted|(schedule|scheduled|book|booked|confirm|confirmed)\b[^.\n]{0,40}\b(interview|call|round)|interview (is|has been) (scheduled|confirmed)|interview (on|at|for) |your interview|next round|(complete|attempt|take|link to)\b[^.\n]{0,40}\b(assessment|test|round)|(hackerrank|codility))/i;
+// A sentence that only says what might happen ("if you are shortlisted, we will reach out").
+const CONDITIONAL_RE = /\b(if|in case|unless|whether|once|should you|should your|when your|may be|might be|could be|will be contacted)\b/i;
 const OFFER_RE = /(offer letter|pleased to offer|delighted to offer|we would like to offer)/i;
 const IGNORE_FROM_RE = /(leetcode|steampowered|simplilearn|getjobcopilot|match\.indeed|jobalert\.indeed|alert@indeed|medium\.com|substack|workafy|piripiricv|onwingspan|groww|newsletter)/i;
 const IGNORE_SUBJECT_RE = /(job alert|new jobs?|jobs? you might like|recommended|webinar|digest|reset password|welcome to|your copilot|weekly)/i;
@@ -216,9 +222,14 @@ function decodeEntities(s) {
 /** A status email -> 'Offer' | 'Rejected' | 'Assessment' | 'Interview Scheduled', or null to ignore it. */
 function classifyStatusEmail(from, subject, body) {
   if (IGNORE_FROM_RE.test(from) || IGNORE_SUBJECT_RE.test(subject)) return null;
-  const text = subject + '\n' + body;
+  // Drop sentences that only say what might happen, so "if your profile is shortlisted..." counts for nothing.
+  const said = String(body).split(/(?<=[.!?])\s+|\n+/).filter(s => !CONDITIONAL_RE.test(s)).join('\n');
+  const text = subject + '\n' + said;
   if (OFFER_RE.test(text)) return 'Offer';
   if (REJECT_RE.test(text)) return 'Rejected';
+  // An acknowledgement ("we received your application") is not an invite unless it also reads like one.
+  const ack = CONFIRM_RE.test(subject + '\n' + body) && !INVITE_RE.test(text);
+  if (ack) return null;
   if (ASSESS_RE.test(text)) return 'Assessment';
   if (INTERVIEW_RE.test(text)) return 'Interview Scheduled';
   return null;
