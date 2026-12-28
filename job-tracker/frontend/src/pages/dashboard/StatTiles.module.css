@@ -1,5 +1,6 @@
 .row { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
-.tile { display: flex; flex-direction: column; gap: 2px; padding: 14px 16px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); }
+.tile { display: flex; flex-direction: column; gap: 2px; padding: 14px 16px; color: var(--text); text-decoration: none; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); transition: border-color var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out); }
+.tile:hover { border-color: var(--accent); box-shadow: var(--shadow-sm); }
 .label { margin: 0; font-size: var(--text-sm); color: var(--text-muted); }
 .value { margin: 0; font-size: 1.75rem; font-weight: 600; line-height: 1.2; }
 .note { min-height: 24px; display: flex; align-items: center; font-size: var(--text-sm); }
