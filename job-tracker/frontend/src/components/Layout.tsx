@@ -3,6 +3,7 @@ import { useReviewQueue } from "../pages/dashboard/useReviewQueue";
 import { Icon, type IconName } from "./Icon";
 import styles from "./Layout.module.css";
 import { QuickAdd } from "./QuickAdd";
+import { SignOut } from "./SignOut";
 import { ThemeToggle } from "./ThemeToggle";
 
 const LINKS: Array<{ to: string; label: string; icon: IconName; end: boolean }> = [
@@ -62,6 +63,7 @@ export function Layout() {
       <div className={styles.column}>
         <header className={styles.topbar}>
           <QuickAdd />
+          <SignOut />
           <ThemeToggle />
         </header>
         <main id="main" tabIndex={-1} className={styles.main}>

@@ -96,3 +96,17 @@ describe("api", () => {
     await expect(api("/api/health")).rejects.toMatchObject({ status: 0, detail: expect.stringContaining("isn't running") });
   });
 });
+
+describe("a 401 (sign-in expired or backend restarted)", () => {
+  it("reloads the page once, and not again within 10 seconds", async () => {
+    setToken("abc123");
+    sessionStorage.clear();
+    const reload = vi.fn();
+    vi.stubGlobal("location", { ...window.location, reload });
+    mockFetch({ ok: false, status: 401, json: async () => ({ title: "Unauthorized", detail: "Sign in required." }) });
+    await expect(api("/api/dashboard")).rejects.toMatchObject({ status: 401 });
+    await expect(api("/api/dashboard")).rejects.toMatchObject({ status: 401 });
+    expect(reload).toHaveBeenCalledTimes(1);
+    vi.unstubAllGlobals();
+  });
+});

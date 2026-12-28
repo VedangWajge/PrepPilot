@@ -11,6 +11,7 @@ import sys
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
+from urllib.parse import urlsplit
 
 HOST = "127.0.0.1"
 PORT = 8765
@@ -18,6 +19,12 @@ ENV_DATA_DIR = "PREPPILOT_DATA_DIR"
 ENV_BACKUP_DIR = "PREPPILOT_BACKUP_DIR"  # for example a Google Drive-synced folder, later
 # A Postgres address for hosted use. Unset means the local SQLite file.
 ENV_DATABASE_URL = "DATABASE_URL"
+# Hosted use: the site's public https address, the sign-in password hash and the session secret.
+ENV_PUBLIC_URL = "PREPPILOT_PUBLIC_URL"
+ENV_PASSWORD_HASH = "PREPPILOT_PASSWORD_HASH"
+ENV_SESSION_SECRET = "PREPPILOT_SESSION_SECRET"
+ENV_PORT = "PORT"  # set by hosts such as Render
+MIN_SECRET_LENGTH = 32
 
 
 class ConfigError(Exception):
@@ -61,26 +68,60 @@ class Settings:
     backup_check_seconds: float = 3600  # how often to check that today's backup exists; 0 = off
     # Set only for hosted use (for example a Neon Postgres address). Never printed or logged.
     database_url: str | None = field(default=None, repr=False)
+    public_url: str | None = None  # set only when hosted
+    password_hash: str | None = field(default=None, repr=False)
+    session_secret: str | None = field(default=None, repr=False)
 
     @classmethod
     def from_env(cls, env: Mapping[str, str] | None = None) -> Settings:
         env = os.environ if env is None else env
         folder = env.get(ENV_BACKUP_DIR)
+        public = (env.get(ENV_PUBLIC_URL) or "").strip().rstrip("/") or None
+        where: dict[str, object] = {}
+        if public:  # hosted: listen on every interface at the host's port; the host adds TLS
+            where = {"host": "0.0.0.0", "port": int(env.get(ENV_PORT) or 10000)}
         return cls(data_dir=default_data_dir(env),
                    backup_folder=Path(folder).expanduser() if folder else None,
-                   database_url=(env.get(ENV_DATABASE_URL) or "").strip() or None)
+                   database_url=(env.get(ENV_DATABASE_URL) or "").strip() or None,
+                   public_url=public,
+                   password_hash=(env.get(ENV_PASSWORD_HASH) or "").strip() or None,
+                   session_secret=(env.get(ENV_SESSION_SECRET) or "").strip() or None,
+                   **where)
 
     @property
     def backups_dir(self) -> Path:
         return self.backup_folder or self.data_dir / "backups"
 
     @property
+    def hosted(self) -> bool:
+        return self.public_url is not None
+
+    @property
     def origin(self) -> str:
-        return f"http://{self.host}:{self.port}"
+        return self.public_url or f"http://{self.host}:{self.port}"
 
     @property
     def allowed_hosts(self) -> frozenset[str]:
+        if self.public_url:
+            return frozenset({urlsplit(self.public_url).netloc})
         return frozenset({f"{self.host}:{self.port}"})
+
+    def check_hosted(self) -> None:
+        """Refuses a hosted set-up that would be open or weak. The messages never show a value."""
+        if not self.hosted:
+            return
+        from app.auth import hash_is_valid  # not needed locally
+
+        parts = urlsplit(self.public_url or "")
+        if parts.scheme != "https" or not parts.netloc or parts.path not in ("", "/"):
+            raise ConfigError(f"{ENV_PUBLIC_URL} must be the site's https address, for example "
+                              "https://preppilot.onrender.com")
+        if not hash_is_valid(self.password_hash):
+            raise ConfigError(f"{ENV_PASSWORD_HASH} is missing or not a PrepPilot password hash. "
+                              "Make one with: python -m app.hosted_setup")
+        if len(self.session_secret or "") < MIN_SECRET_LENGTH:
+            raise ConfigError(f"{ENV_SESSION_SECRET} must be at least {MIN_SECRET_LENGTH} "
+                              "characters. Make one with: python -m app.hosted_setup")
 
     @property
     def uses_sqlite(self) -> bool:

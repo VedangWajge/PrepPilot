@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import uvicorn
 
-from app.config import Settings
+from app.config import ConfigError, Settings
 from app.db import database_url
 from app.envfile import load_env_file
 from app.logging_config import configure_logging
@@ -16,10 +16,14 @@ from app.security import new_token
 def main() -> None:
     load_env_file()  # the optional, git-ignored backend/.env
     settings = Settings.from_env()
+    try:
+        settings.check_hosted()
+    except ConfigError as exc:
+        raise SystemExit(f"PrepPilot: {exc}") from None
     settings.ensure_data_dir()
     upgrade(database_url(settings))  # creates or updates the database; safe to repeat
     token = new_token()
-    configure_logging(token)
+    configure_logging(settings.session_secret or token)
     print(f"PrepPilot backend: open {settings.origin}/  (data directory: {settings.data_dir})")
     uvicorn.run(create_app(settings, token), host=settings.host, port=settings.port,
                 server_header=False, log_config=None)
