@@ -1,0 +1,26 @@
+# Render Blueprint for PrepPilot (see docs/hosting.md). Values marked sync: false are typed into
+# Render's dashboard by the owner. They are never written in this file.
+services:
+  - type: web
+    name: preppilot
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/health
+    autoDeploy: false  # deploy by hand from the dashboard after you merge a change
+    envVars:
+      - key: PREPPILOT_PUBLIC_URL        # https://<service-name>.onrender.com, no trailing path
+        sync: false
+      - key: DATABASE_URL                # Neon: the direct connection string, not -pooler
+        sync: false
+      - key: PREPPILOT_PASSWORD_HASH     # from: python -m app.hosted_setup
+        sync: false
+      - key: PREPPILOT_SESSION_SECRET    # from: python -m app.hosted_setup
+        sync: false
+      - key: PREPPILOT_ENCRYPTION_KEY    # from: python -m app.hosted_setup. Never change it later.
+        sync: false
+      - key: PREPPILOT_GOOGLE_CLIENT_ID  # Google Cloud "Web application" OAuth client
+        sync: false
+      - key: PREPPILOT_GOOGLE_CLIENT_SECRET
+        sync: false

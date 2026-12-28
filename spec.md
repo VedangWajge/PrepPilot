@@ -40,6 +40,7 @@ Requirements and design for building INTENT.md into the PrepPilot codebase.
 
 ## 1. Summary
 
+> **Decision C11 (2026-12-28), §14.5:** the app may be **hosted** (Render free tier, Neon Postgres) behind a password sign-in, with its secrets encrypted in the database. Where this spec says "local only" (D1, D8, §12.1, §12.3), C11 adds the hosted case and §12.2 T10 to T16.
 > **Decision C10 (2026-12-16), §14.4:** the Sheet is now **intake only**. SQLite is the source of truth for every application field and the Needs Review flag, the app never writes to the Sheet, and its Google token stays read-only. Where this spec says the app writes through the script, C10 replaces it.
 
 Phase 1 builds a **local, single-user web app**: a FastAPI backend, a React frontend and a SQLite database. It runs alongside the **existing Google Apps Script and Google Sheet**, which keep running every day at 7 AM IST whether or not the app is open.
@@ -169,14 +170,14 @@ flowchart LR
 
 | # | Decision | Satisfies | Label |
 |---|---|---|---|
-| D1 | The backend and frontend run **only on the owner's laptop** and listen on `127.0.0.1`. There is no hosting in Phase 1. | INTENT Q4, no-cost rule | [DECIDED Q4] |
+| D1 | **Amended by C11 (§14.5, 2026-12-28): they may also run hosted; local use is unchanged.** The backend and frontend run **only on the owner's laptop** and listen on `127.0.0.1`. There is no hosting in Phase 1. | INTENT Q4, no-cost rule | [DECIDED Q4] |
 | D2 | **Superseded by C10 (§14.4, 2026-12-16):** **Single writer to the Sheet: the Apps Script.** The backend never calls the Sheets API with write scope. Every write goes to a script function that takes `LockService.getScriptLock()`, the same lock as `dailyRun`. The functions are called through the **Apps Script API `scripts.run` with the owner's OAuth token**. There are **no `doPost` or `doGet` web-app endpoints**. | INTENT Q7, C2 | [INTENT] [DECIDED C2]; feasibility test first (§8.7, R1–R3) |
 | D3 | **Superseded by C10 (§14.4, 2026-12-16):** **Optimistic concurrency.** Each write carries `app_id`, the field, the expected current value and the new value. The script validates the input and rejects the write if the cell has changed since. | INTENT Q7, C2 | [INTENT] [DECIDED C2] |
 | D4 | (Still true for reads; the Gmail half is superseded by C10, §14.4.) **Reads** use the Sheets API with `spreadsheets.readonly` for bulk sync. Gmail context reads go through the script via `scripts.run` (it already has Gmail access). | Least privilege | [DESIGN] |
 | D5 | **Superseded by C10 (§14.4, 2026-12-16):** **Hybrid source of truth:** the Sheet owns B–P, SQLite owns the new entities, and the App ID (UUID v4) in column R is the join key. **Exception: the operational Needs Review flag lives in Sheet column S**, and SQLite keeps a synchronised copy plus the review reasons. | INTENT Q2, C3 | [INTENT] [DECIDED C3] |
 | D6 | **Sync is pull-based and idempotent.** It runs on backend start-up, on demand, and every 10 minutes while the app is open. Running it twice changes nothing. | INTENT Data integrity | [DESIGN] |
 | D7 | **The AI is behind a `Provider` interface.** Gemini free tier is the default and the Claude Pro hand-off the fallback. The app never switches to a paid provider by itself. Contact and communication data leaves the machine **only** in a request the user has previewed and approved, one request at a time. | INTENT Q1, C1 | [INTENT] [DECIDED C1] |
-| D8 | **Local-only data.** SQLite and the secrets live outside the git working tree, in the OS user profile. | INTENT Privacy, CLAUDE.md | [DESIGN] |
+| D8 | **Amended by C11 (§14.5): hosted, the data is in the owner's Postgres database and the secrets are encrypted in it.** **Local-only data.** SQLite and the secrets live outside the git working tree, in the OS user profile. | INTENT Privacy, CLAUDE.md | [DESIGN] |
 
 ### 5.3 Technology
 
@@ -684,7 +685,7 @@ These are derived from the project's existing shipped styles (`scripts/build_htm
 ### 12.1 Data classification
 | Class | Examples | Where it may live |
 |---|---|---|
-| **Secret** | Google OAuth refresh token, Gemini API key, local session token | OS keyring only. Never in files, logs, git or the browser's `localStorage`. |
+| **Secret** | Google OAuth refresh token, Gemini API key, local session token | OS keyring only. Never in files, logs, git or the browser's `localStorage`. **Hosted (C11):** the token and key are encrypted in the `secret` table with `PREPPILOT_ENCRYPTION_KEY`, which lives only in the host's environment; the password hash, session secret and Google client secret are environment settings too. |
 | **Personal: third parties** | Contact names, emails, phones, LinkedIn URLs, message text, Gmail content | Local storage by default: SQLite and the Sheet (only what exists today: column K free text). It goes into a Gemini or Claude prompt **only through §10.4**: previewed, pseudonymised by default, and approved one request at a time [DECIDED C1]. |
 | **Personal: owner** | Applications, salary, notes, resumes | SQLite, the Sheet |
 | **Public** | Code, the topic bank | git |
@@ -702,7 +703,19 @@ These are derived from the project's existing shipped styles (`scripts/build_htm
 | T8 | Secrets in logs | Structured logging with redaction of tokens, keys, email bodies and prompts. Logs keep only IDs and counts. |
 | T9 | Supply-chain risk from new dependencies | Pin versions with lock files (`uv.lock` or `requirements.txt` with hashes; `package-lock.json`). Turn on GitHub's dependency alerts in "alerts only" mode. Dependabot PRs were turned off on purpose earlier, so re-enabling them is the owner's call. |
 
+#### Hosted threats (C11)
+| # | Threat | Control |
+|---|---|---|
+| T10 | Anyone on the internet reaches the site | Every page, asset and API call needs a signed session cookie except the sign-in page, its stylesheet, the Google callback and the health check. Passwords are stored as scrypt hashes and checked in constant time. The app refuses to start hosted without a valid hash, a 32-character session secret, an encryption key and an https address. |
+| T11 | Password guessing | Five wrong passwords lock an address out for 15 minutes, each failure adds a delay, and the body is capped at 4 KB. The lock-out is in memory, so it resets when the service restarts or sleeps. The address is the last `X-Forwarded-For` entry (the one Render's proxy adds), so a made-up leading entry cannot dodge it. There is **no second factor** (owner's decision), so the password must be a long passphrase. |
+| T12 | A stolen session cookie | `HttpOnly`, `Secure`, `SameSite=Strict`, 7 days, HSTS, no framing. The API also needs a per-session token that only a signed-in page receives. Sessions are stateless: rotating `PREPPILOT_SESSION_SECRET` signs everyone out, but one session cannot be revoked alone. |
+| T13 | Someone who reads the database (a leaked dump, the Neon console) | The Google token and the Gemini key are Fernet-encrypted, each bound to its own name. **Applications, contacts, notes and salary are not encrypted by the app**: they rely on Neon's storage encryption and on the security of the Neon, Render and Google accounts (turn on two-step verification on all three). |
+| T14 | Forged Google sign-in (login CSRF) | `state` and PKCE (S256), held in a signed, `HttpOnly`, `SameSite=Lax` cookie scoped to `/google`, so only the browser that started the sign-in can finish it. The callback saves nothing otherwise. |
+| T15 | The host or its staff | Render and Neon can read the environment settings and the data while the service runs. The owner accepts this with C11. Only free-tier, read-only Google scopes are used (no Gmail). |
+| T16 | Losing data or access | Neon keeps a short history on the free plan, and `docs/hosting.md` explains a `pg_dump` copy to keep elsewhere. Losing the encryption key loses only the saved Google token and Gemini key, which are re-entered. |
+
 ### 12.3 Authentication
+- **Hosted (C11):** a single password (see T10 to T12). Google sign-in is a web redirect with `state` and PKCE and the same read-only scopes (T14).
 - **To the app:** none beyond being on the machine and having the session token (T1). This is single-user and local [DECIDED Q4].
 - **To Google:** installed-app OAuth (loopback redirect) on first run, using the OAuth client in the script's standard Google Cloud project (C2). The refresh token goes in the keyring. The Settings page shows the connected account, with a Disconnect button that revokes the token. If the token expires (see R3), the app shows "Reconnect Google" and keeps working from cached data.
 
@@ -846,6 +859,20 @@ another way (for example the Gmail API with a read-only scope, which needs its o
 Logged communications still work.
 
 
+### 14.5 Decision C11 (2026-12-28): hosting on Render and Neon
+**Why.** The owner wants to use the tracker from any device, for free, as its only user.
+
+**Rules (approved by the owner on 2026-12-28):**
+1. One Render free web service (Docker image) and the owner's own Neon Postgres database. No paid tier.
+2. Hosted mode switches on with `PREPPILOT_PUBLIC_URL`; without it the app behaves exactly as before.
+3. Sign-in is one password with no second factor; sessions last 7 days.
+4. Secrets are encrypted in the database (see T13); the key is only in the host's environment.
+5. The owner knowingly accepts that the data is now stored on the host's servers (T13, T15).
+6. Deploys are manual. The free service sleeps when idle, and the 10-minute sync runs only while it is awake.
+7. The Apps Script and the 7 AM Gmail run are unaffected.
+
+**Built in four pull requests:** Postgres support (#108, #109), hosted mode and sign-in (#110), encrypted secrets and Google web sign-in (#111), and the Docker image, `render.yaml`, `docs/hosting.md` and these amendments.
+
 ---
 
 ## 15. Decisions still needed
@@ -924,3 +951,4 @@ Supply the real brand, security and UX policies if they exist. Until then, the t
 | Q7 (decided, transport set by C2) | §5.2 (D2, D3), §8.4, §8.7 | #36 |
 | Q14 (decided through C9) | §8.1, FR-30 | #34 |
 | C8 working standards | §2, §11.6, §11.7, §12 | #30 |
+| C11 hosting | §5.2 (D1, D8), §12.1 to §12.3, §14.5 | `docs/hosting.md` |

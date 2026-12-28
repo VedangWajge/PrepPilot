@@ -50,7 +50,7 @@ class ManagedBackups:
     """Stands in for BackupService when the database is hosted: the provider keeps the backups.
 
     A file copy of a hosted database isn't possible from here, so the daily backup loop is off and
-    the manual backup says so. The owner's JSON and CSV export (Settings) is the copy to keep.
+    the manual backup says so. docs/hosting.md explains how to take a copy with pg_dump.
     """
 
     managed = True
@@ -67,7 +67,7 @@ class ManagedBackups:
 
     def backup_now(self) -> BackupInfo:
         raise BackupError("This database is hosted. Its provider keeps the backups; "
-                          "use the export in Settings for your own copy.")
+                          "see docs/hosting.md for taking your own copy.")
 
 
 class BackupService:

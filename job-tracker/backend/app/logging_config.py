@@ -30,9 +30,10 @@ class RedactingFilter(logging.Filter):
         return True
 
 
-def configure_logging(token: str, level: int = logging.INFO) -> None:
+def configure_logging(*secrets: str | None, level: int = logging.INFO) -> None:
+    """Every handler hides each given secret (empty ones are skipped) wherever it appears."""
     logging.basicConfig(level=level, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
-    flt = RedactingFilter(token)
+    flt = RedactingFilter(*(s for s in secrets if s))
     for handler in logging.getLogger().handlers:
         handler.addFilter(flt)
     for name in ("uvicorn", "uvicorn.error", "uvicorn.access"):

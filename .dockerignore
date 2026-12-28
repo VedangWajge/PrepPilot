@@ -1,0 +1,19 @@
+# Keep the build small and keep private things out of the image.
+.git
+.venv
+private
+*.pdf
+.env
+.env.*
+**/.env
+**/node_modules
+**/dist
+**/__pycache__
+**/.pytest_cache
+**/.ruff_cache
+interview-prep
+docs
+job-tracker/frontend/test-results
+job-tracker/frontend/playwright-report
+job-tracker/feasibility
+job-tracker/apps-script

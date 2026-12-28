@@ -23,7 +23,8 @@ def main() -> None:
     settings.ensure_data_dir()
     upgrade(database_url(settings))  # creates or updates the database; safe to repeat
     token = new_token()
-    configure_logging(settings.session_secret or token)
+    configure_logging(token, settings.session_secret, settings.encryption_key,
+                      settings.google_client_secret, settings.password_hash)
     print(f"PrepPilot backend: open {settings.origin}/  (data directory: {settings.data_dir})")
     uvicorn.run(create_app(settings, token), host=settings.host, port=settings.port,
                 server_header=False, log_config=None)
