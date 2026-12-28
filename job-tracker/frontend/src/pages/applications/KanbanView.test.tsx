@@ -106,16 +106,16 @@ beforeEach(() => {
 });
 
 describe("the Kanban view", () => {
-  it("shows the 14 columns in the spec order with a count on each", async () => {
+  it("shows the 15 columns in the spec order with a count on each", async () => {
     setUp([app(), app({ id: "a2", company: "Globex", status: "Offer" }), app({ id: "a3", company: "Initech" })]);
     renderPage();
     await screen.findByRole("region", { name: "Kanban board" });
     const headings = screen.getAllByRole("heading", { level: 3 }).map((h) => h.textContent);
-    expect(headings).toHaveLength(14);
+    expect(headings).toHaveLength(15);
     expect(headings[0]).toBe("Wishlist 0");
     expect(headings[1]).toBe("Applied 2");
-    expect(headings[9]).toBe("Offer 1");
-    expect(headings[13]).toBe("Ghosted 0");
+    expect(headings[10]).toBe("Offer 1");
+    expect(headings[14]).toBe("Ghosted 0");
     expect(within(column("Applied")).getByRole("button", { name: "Acme" })).toBeInTheDocument();
     expect(within(column("Applied")).getByRole("button", { name: "Initech" })).toBeInTheDocument();
   });

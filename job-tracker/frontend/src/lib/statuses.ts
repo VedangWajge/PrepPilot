@@ -1,9 +1,10 @@
-/** The 14 statuses, in the order of spec 6.3. The backend's app/statuses.py has the same list. */
+/** The 15 statuses, in the order of spec 6.3. The backend's app/statuses.py has the same list. */
 export const STATUSES = [
   "Wishlist",
   "Applied",
   "Referral Requested",
   "Assessment",
+  "Assessment Submitted",
   "Shortlisted",
   "Interview Scheduled",
   "Technical Interview",
@@ -31,6 +32,7 @@ export function statusTone(status: string | null): Tone {
     case "Referral Requested":
       return "blue";
     case "Assessment":
+    case "Assessment Submitted":
     case "Shortlisted":
     case "Interview Scheduled":
     case "Technical Interview":

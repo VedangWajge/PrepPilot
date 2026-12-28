@@ -87,15 +87,18 @@ test('status-email patterns', () => {
 });
 
 test('status rules: the 14 statuses (spec 6.3)', () => {
-  assert.deepEqual([...code.STATUSES], ['Wishlist', 'Applied', 'Referral Requested', 'Assessment', 'Shortlisted',
-    'Interview Scheduled', 'Technical Interview', 'HR Interview', 'On Hold', 'Offer', 'Accepted', 'Rejected',
+  assert.deepEqual([...code.STATUSES], ['Wishlist', 'Applied', 'Referral Requested', 'Assessment',
+    'Assessment Submitted', 'Shortlisted', 'Interview Scheduled', 'Technical Interview', 'HR Interview', 'On Hold', 'Offer', 'Accepted', 'Rejected',
     'Withdrawn', 'Ghosted']);
   assert.deepEqual([...code.LOCKED], ['On Hold', 'Technical Interview', 'HR Interview', 'Offer', 'Accepted', 'Withdrawn']);
   assert.deepEqual([...code.AUTO_SET], ['Applied', 'Assessment', 'Interview Scheduled', 'Offer', 'Rejected', 'Ghosted']);
-  assert.deepEqual([...code.ACTIVE], ['Applied', 'Referral Requested', 'Assessment', 'Shortlisted', 'Interview Scheduled',
-    'Technical Interview', 'HR Interview']);
+  assert.deepEqual([...code.ACTIVE], ['Applied', 'Referral Requested', 'Assessment', 'Assessment Submitted',
+    'Shortlisted', 'Interview Scheduled', 'Technical Interview', 'HR Interview']);
   const R = code.RANK;
   assert.ok(R['Wishlist'] < R['Applied'] && R['Applied'] === R['Referral Requested']);
+  // Same rank as Assessment, and never set by automation: only the owner records a submission.
+  assert.equal(R['Assessment Submitted'], R['Assessment']);
+  assert.ok(!code.AUTO_SET.includes('Assessment Submitted') && !code.LOCKED.includes('Assessment Submitted'));
   assert.ok(R['Applied'] < R['Assessment'] && R['Assessment'] < R['Interview Scheduled']);
   assert.ok(R['Shortlisted'] === R['Interview Scheduled'] && R['Interview Scheduled'] < R['Offer'] && R['Offer'] < R['Accepted']);
   for (const s of Object.keys(code.LEGACY_STATUS)) assert.ok(!code.STATUSES.includes(s), s + ' is an old name');

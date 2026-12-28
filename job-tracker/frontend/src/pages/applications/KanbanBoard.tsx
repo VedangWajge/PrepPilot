@@ -17,7 +17,7 @@ interface Props {
   movingId: string | null;
 }
 
-/** 14 status columns in spec order (plus one for applications with no status, when there are any). */
+/** 15 status columns in spec order (plus one for applications with no status, when there are any). */
 export function KanbanBoard({ items, onOpen, onMove, movingId }: Props) {
   const base = useId();
   const [showEmpty, setShowEmpty] = useState(false);

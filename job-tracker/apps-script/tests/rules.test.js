@@ -173,7 +173,7 @@ test('emailBlockReason: unknown or locked rows, and emails older than a manual c
   assert.equal(code.emailBlockReason({ appId: 'a1', status: 'Applied' }, 2000, manual), '');
   assert.match(code.emailBlockReason({ appId: 'a1', status: 'Applied' }, 999, manual), /older than your manual change to Applied/);
   assert.match(code.emailBlockReason({ appId: 'a2', status: 'On Hold' }, 2000, manual), /row is On Hold/);
-  assert.match(code.emailBlockReason({ appId: 'a2', status: 'Pending' }, 2000, manual), /not one of the 14/);
+  assert.match(code.emailBlockReason({ appId: 'a2', status: 'Pending' }, 2000, manual), /not one of the 15/);
   assert.equal(code.emailBlockReason({ appId: 'a2', status: 'Applied' }, 0, manual), '');
 });
 

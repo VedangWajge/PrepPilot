@@ -48,13 +48,13 @@ const FORMULA_COLS = [1, 14, 17];   // A, N, Q: never written
 const NEEDS_REVIEW = 'Needs Review';
 const NOTE_MAX = 50000;             // Google Sheets cell limit
 
-// The 14 statuses, in display order (spec 6.3).
-const STATUSES = ['Wishlist', 'Applied', 'Referral Requested', 'Assessment', 'Shortlisted', 'Interview Scheduled',
-                  'Technical Interview', 'HR Interview', 'On Hold', 'Offer', 'Accepted', 'Rejected', 'Withdrawn', 'Ghosted'];
+// The 15 statuses, in display order (spec 6.3).
+const STATUSES = ['Wishlist', 'Applied', 'Referral Requested', 'Assessment', 'Assessment Submitted', 'Shortlisted',
+                  'Interview Scheduled', 'Technical Interview', 'HR Interview', 'On Hold', 'Offer', 'Accepted', 'Rejected', 'Withdrawn', 'Ghosted'];
 // Old Sheet values and their new names. Read as the new name until migrateStatuses rewrites column I.
 const LEGACY_STATUS = { 'Referral Asked': 'Referral Requested', 'Online Assessment': 'Assessment', 'Interview': 'Interview Scheduled' };
 // Automation only moves a row up this ladder. Rejected and Ghosted are outcomes, handled separately.
-const RANK = { 'Wishlist': 0, 'Applied': 1, 'Referral Requested': 1, 'Ghosted': 1, 'Assessment': 2,
+const RANK = { 'Wishlist': 0, 'Applied': 1, 'Referral Requested': 1, 'Ghosted': 1, 'Assessment': 2, 'Assessment Submitted': 2,
                'Shortlisted': 3, 'Interview Scheduled': 3, 'Technical Interview': 4, 'HR Interview': 4,
                'Offer': 5, 'Accepted': 6 };
 // Never changed by automation. An email about one of these rows goes to Review.
@@ -62,8 +62,8 @@ const LOCKED = ['On Hold', 'Technical Interview', 'HR Interview', 'Offer', 'Acce
 // The only statuses automation may set.
 const AUTO_SET = ['Applied', 'Assessment', 'Interview Scheduled', 'Offer', 'Rejected', 'Ghosted'];
 // Get follow-ups and appear in the to-do.
-const ACTIVE = ['Applied', 'Referral Requested', 'Assessment', 'Shortlisted', 'Interview Scheduled',
-                'Technical Interview', 'HR Interview'];
+const ACTIVE = ['Applied', 'Referral Requested', 'Assessment', 'Assessment Submitted', 'Shortlisted',
+                'Interview Scheduled', 'Technical Interview', 'HR Interview'];
 const INTERVIEWING = ['Interview Scheduled', 'Technical Interview', 'HR Interview'];
 
 const REJECT_RE = /(unfortunately|not moving forward|other candidates|not been selected|not selected|regret to inform|will not be proceeding|decided not to (move|proceed|continue)|unable to (offer|proceed|move))/i;
@@ -305,7 +305,7 @@ function normUrl(u) {
   return s.replace(/^https?:\/\//, '').replace(/^www\./, '').replace(/[?#].*$/, '').replace(/\/+$/, '');
 }
 
-/** A status cell -> one of the 14 (old names mapped to new), or the trimmed value as it is. */
+/** A status cell -> one of the 15 (old names mapped to new), or the trimmed value as it is. */
 function canonicalStatus(v) {
   const s = String(v).trim();
   return LEGACY_STATUS[s] || s;
@@ -328,7 +328,7 @@ function canAutoSetStatus(current, next) {
 
 /** Why an email may not change row `r` now, or '' if it may. `msgMs` is the email's time. */
 function emailBlockReason(r, msgMs, manual) {
-  if (!isKnownStatus(r.status)) return 'row status "' + r.status + '" is not one of the 14';
+  if (!isKnownStatus(r.status)) return 'row status "' + r.status + '" is not one of the 15';
   if (LOCKED.indexOf(r.status) >= 0) return 'row is ' + r.status + ' (never changed by automation)';
   const m = manual && r.appId ? manual[r.appId] : null;
   if (m && msgMs < m.at) return 'email is older than your manual change to ' + (m.to || '(blank)');
@@ -415,7 +415,7 @@ function toSerial(day) { return day + 25569; }
 
 /**
  * The status migration plan for Sheet1 cells [{row, appId, company, value}]: the old names to rename,
- * and the values that are neither one of the 14 nor an old name (left as they are).
+ * and the values that are neither one of the 15 nor an old name (left as they are).
  */
 function planStatusMigration(cells) {
   const changes = [], unknown = [];
@@ -585,7 +585,7 @@ function setStatusFromEmail(ctx, r, newStatus, m, why, kind) {
   return setStatus(ctx, r, newStatus, day, why);
 }
 
-/** Flags and lists every row whose status is not one of the 14 (after mapping old names). */
+/** Flags and lists every row whose status is not one of the 15 (after mapping old names). */
 function flagUnknownStatuses(ctx) {
   ctx.rows.forEach(r => {
     if (!isKnownStatus(r.status)) {

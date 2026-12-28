@@ -1,9 +1,10 @@
-"""The 14 statuses (spec 6.3) and the ones automation never changes (C6), matching Code.js."""
+"""The 15 statuses (spec 6.3) and the ones automation never changes (C6), matching Code.js."""
 
 from __future__ import annotations
 
 STATUSES = (
-    "Wishlist", "Applied", "Referral Requested", "Assessment", "Shortlisted",
+    "Wishlist", "Applied", "Referral Requested", "Assessment", "Assessment Submitted",
+    "Shortlisted",
     "Interview Scheduled", "Technical Interview", "HR Interview", "On Hold", "Offer", "Accepted",
     "Rejected", "Withdrawn", "Ghosted",
 )

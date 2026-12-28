@@ -252,7 +252,7 @@ describe("filters", () => {
     expect(button).toHaveAttribute("aria-expanded", "false");
     await userEvent.click(button);
     const menu = screen.getByRole("group", { name: "Filter by status" });
-    expect(within(menu).getAllByRole("checkbox")).toHaveLength(14);
+    expect(within(menu).getAllByRole("checkbox")).toHaveLength(15);
     await userEvent.click(within(menu).getByRole("checkbox", { name: "Offer" }));
     await userEvent.click(within(menu).getByRole("checkbox", { name: "Applied" }));
     await waitFor(() => expect(lastQuery().getAll("status")).toEqual(["Offer", "Applied"]));

@@ -33,7 +33,7 @@ One personal web app, a **command centre for the job search**, that works alongs
 
 **3. Statuses (Confirmed)**
 Fixed list for Phase 1 (statuses are not customisable):
-Wishlist, Applied, Referral Requested, Assessment, Shortlisted, Interview Scheduled, Technical Interview, HR Interview, On Hold, Offer, Accepted, Rejected, Withdrawn, Ghosted.
+Wishlist, Applied, Referral Requested, Assessment, Assessment Submitted, Shortlisted, Interview Scheduled, Technical Interview, HR Interview, On Hold, Offer, Accepted, Rejected, Withdrawn, Ghosted.
 
 Mapping from the statuses the Apps Script writes today (Decided; Open question 3):
 
