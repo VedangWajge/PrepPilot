@@ -16,7 +16,7 @@ const EXPORTS = [
   'CFG', 'COL', 'RANK', 'LOCKED', 'ACTIVE',
   'REJECT_RE', 'ASSESS_RE', 'INTERVIEW_RE', 'OFFER_RE', 'IGNORE_FROM_RE', 'IGNORE_SUBJECT_RE', 'ATS_DOMAINS',
   'dailyRun', 'readRows', 'addNote', 'addApplication', 'setStatus', 'handleMessage', 'markStale',
-  'parseWellfoundDigest', 'displayName', 'senderDomainWord', 'matchRow', 'norm', 'buildTodo',
+  'parseWellfoundDigest', 'parseWellfoundConfirmation', 'displayName', 'senderDomainWord', 'matchRow', 'norm', 'buildTodo',
   'esc', 'dayNum', 'today', 'toDay', 'toSerial', 'fmtDay',
 ];
 // Pure functions added by the refactor. Exported only when present, so the

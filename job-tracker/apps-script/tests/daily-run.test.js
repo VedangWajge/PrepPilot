@@ -167,6 +167,45 @@ test('Wellfound "successfully submitted" adds an Applied row', () => {
   assert.equal(r.status, 'Applied');
 });
 
+// The layout of Wellfound's confirmation email, as seen in a real one (company and title made up).
+const WELLFOUND_HTML = [
+  '<h1>Your application has been submitted!</h1><p>If there is a match, we will make an email introduction.</p>',
+  '<div><b>Software Developer</b></div>',
+  '<div>Initech Labs &middot; Springfield &middot; Remote</div>',
+  '<div>&#8377;97-1000K</div>',
+  '<div>You applied today</div><a href="#">View my application</a>',
+].join('\n');
+
+test('Wellfound confirmation: the job title and place come from the email body, so nothing is flagged', () => {
+  const env = run({ emails: [{ id: 'w1', from: WELLFOUND, subject: 'Application to Initech Labs successfully submitted', html: WELLFOUND_HTML }] });
+  const r = find(env, 'Initech Labs')[0];
+  assert.equal(r.role, 'Software Developer');
+  assert.equal(r.source, 'Wellfound');
+  assert.equal(r.status, 'Applied');
+  assert.equal(env.sheet1.data[1][3], 'Springfield'); // the Location column
+  assert.equal(r.notes, '');
+  assert.deepEqual(reviewsOf(env), ['']); // no "job title missing" flag
+});
+
+test('Wellfound confirmation: a plain-text body works too', () => {
+  const body = 'Your application has been submitted!\nBackend Engineer\nInitech Labs \u00b7 Pune \u00b7 Hybrid\nYou applied today';
+  const env = run({ emails: [{ id: 'w1', from: WELLFOUND, subject: 'Application to Initech Labs successfully submitted', body }] });
+  assert.equal(find(env, 'Initech Labs')[0].role, 'Backend Engineer');
+});
+
+test('Wellfound confirmation: a body that does not name the same company leaves the title blank and flagged', () => {
+  const body = 'Backend Engineer\nSomebody Else \u00b7 Pune \u00b7 Remote';
+  const env = run({ emails: [{ id: 'w1', from: WELLFOUND, subject: 'Application to Initech Labs successfully submitted', body }] });
+  assert.equal(find(env, 'Initech Labs')[0].role, '');
+  assert.deepEqual(reviewsOf(env), ['Needs Review']);
+});
+
+test('Wellfound confirmation: an unfamiliar body layout still adds the row, flagged for the missing title', () => {
+  const env = run({ emails: [{ id: 'w1', from: WELLFOUND, subject: 'Application to Initech Labs successfully submitted', body: 'Thanks for applying.' }] });
+  assert.equal(find(env, 'Initech Labs')[0].role, '');
+  assert.deepEqual(reviewsOf(env), ['Needs Review']);
+});
+
 test('Wellfound single-company update is treated as a rejection', () => {
   const env = run({
     rows: [{ company: 'Initech', source: 'Wellfound', applied: T - 10, status: 'Applied' }],
