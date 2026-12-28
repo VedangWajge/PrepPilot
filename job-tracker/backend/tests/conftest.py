@@ -3,13 +3,16 @@
 from __future__ import annotations
 
 import json
+import os
+import uuid
 from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import create_engine, text
 
 from app.config import Settings
-from app.db import database_url, make_engine, make_session_factory
+from app.db import database_url, make_engine, make_session_factory, postgres_url
 from app.google.auth import SCOPES, GoogleAuth
 from app.main import create_app
 from app.migrate import upgrade
@@ -69,8 +72,24 @@ def settings(tmp_path: Path) -> Settings:
 
 @pytest.fixture
 def url(settings: Settings):
+    """The database address: a SQLite file, or (when TEST_DATABASE_URL is set, as in CI) a fresh
+    schema of a throwaway Postgres database, dropped afterwards. Never point it at real data."""
     settings.data_dir.mkdir(parents=True, exist_ok=True)
-    return database_url(settings)
+    address = os.environ.get("TEST_DATABASE_URL")
+    if not address:
+        yield database_url(settings)
+        return
+    base = postgres_url(address)
+    schema = "t_" + uuid.uuid4().hex[:12]
+    admin = create_engine(base, isolation_level="AUTOCOMMIT")
+    with admin.connect() as conn:
+        conn.execute(text(f'CREATE SCHEMA "{schema}"'))
+    try:
+        yield base.update_query_dict({"options": f"-csearch_path={schema}"})
+    finally:
+        with admin.connect() as conn:
+            conn.execute(text(f'DROP SCHEMA "{schema}" CASCADE'))
+        admin.dispose()
 
 
 @pytest.fixture

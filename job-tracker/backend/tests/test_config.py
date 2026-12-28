@@ -44,3 +44,46 @@ def test_the_listening_address_is_loopback_only():
     assert (s.host, s.port) == ("127.0.0.1", 8765)
     assert s.allowed_hosts == {"127.0.0.1:8765"}
     assert s.origin == "http://127.0.0.1:8765"
+
+
+# -- the database address (hosted use) ---------------------------------------------------------
+
+
+def test_the_database_is_a_local_sqlite_file_unless_an_address_is_set(tmp_path):
+    from app.db import database_url
+
+    local = Settings(data_dir=tmp_path)
+    assert local.uses_sqlite
+    assert str(database_url(local)).startswith("sqlite")
+    hosted = Settings(data_dir=tmp_path, database_url="postgresql://u:p@db.example/app?sslmode=require")
+    assert not hosted.uses_sqlite
+
+
+@pytest.mark.parametrize("address", [
+    "postgres://u:p@db.example/app?sslmode=require",
+    "postgresql://u:p@db.example/app?sslmode=require",
+    "postgresql+psycopg://u:p@db.example/app?sslmode=require",
+])
+def test_every_spelling_of_a_postgres_address_uses_the_psycopg_driver(address):
+    from app.db import postgres_url
+
+    url = postgres_url(address)
+    assert url.drivername == "postgresql+psycopg"
+    assert url.host == "db.example" and url.query["sslmode"] == "require"
+
+
+def test_a_non_postgres_address_is_refused_without_echoing_it():
+    from app.db import postgres_url
+
+    with pytest.raises(ValueError, match="Postgres") as caught:
+        postgres_url("mysql://user:secret-pass@db.example/app")
+    assert "secret-pass" not in str(caught.value)
+
+
+def test_the_address_is_read_from_the_environment_and_never_shown(tmp_path):
+    s = Settings.from_env({"DATABASE_URL": " postgresql://u:secret-pass@h/db ",
+                           "PREPPILOT_DATA_DIR": str(tmp_path)})
+    assert s.database_url == "postgresql://u:secret-pass@h/db"
+    assert "secret-pass" not in repr(s)
+    blank = Settings.from_env({"DATABASE_URL": "  ", "PREPPILOT_DATA_DIR": str(tmp_path)})
+    assert blank.uses_sqlite

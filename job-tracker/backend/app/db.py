@@ -1,20 +1,36 @@
-"""The SQLite engine and sessions. SQLite for now; the models avoid anything SQLite-only."""
+"""The engine and sessions: SQLite on the owner's machine, Postgres when DATABASE_URL is set."""
 
 from __future__ import annotations
 
 from sqlalchemy import Engine, create_engine, event, select
-from sqlalchemy.engine import URL
+from sqlalchemy.engine import URL, make_url
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.config import Settings
 from app.models import User
 
 
+def postgres_url(address: str) -> URL:
+    """A Postgres address in any of the usual spellings, as a URL for the psycopg 3 driver."""
+    if address.startswith("postgres://"):  # the short spelling some providers show
+        address = "postgresql://" + address[len("postgres://"):]
+    url = make_url(address)
+    if url.get_backend_name() != "postgresql":
+        raise ValueError("DATABASE_URL must be a Postgres address (postgresql://...).")
+    return url.set(drivername="postgresql+psycopg")
+
+
 def database_url(settings: Settings) -> URL:
+    if settings.database_url:
+        return postgres_url(settings.database_url)
     return URL.create("sqlite", database=str(settings.database_path))
 
 
 def make_engine(url: URL | str) -> Engine:
+    if make_url(url).get_backend_name() != "sqlite":
+        # A small pool (free database tiers allow few connections), and a check before each use,
+        # because a serverless database closes idle connections.
+        return create_engine(url, pool_size=3, max_overflow=2, pool_pre_ping=True, pool_recycle=240)
     engine = create_engine(url)
 
     @event.listens_for(engine, "connect")

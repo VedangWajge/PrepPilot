@@ -16,6 +16,8 @@ HOST = "127.0.0.1"
 PORT = 8765
 ENV_DATA_DIR = "PREPPILOT_DATA_DIR"
 ENV_BACKUP_DIR = "PREPPILOT_BACKUP_DIR"  # for example a Google Drive-synced folder, later
+# A Postgres address for hosted use. Unset means the local SQLite file.
+ENV_DATABASE_URL = "DATABASE_URL"
 
 
 class ConfigError(Exception):
@@ -57,13 +59,16 @@ class Settings:
     backup_folder: Path | None = None
     backup_keep_days: int = 30
     backup_check_seconds: float = 3600  # how often to check that today's backup exists; 0 = off
+    # Set only for hosted use (for example a Neon Postgres address). Never printed or logged.
+    database_url: str | None = field(default=None, repr=False)
 
     @classmethod
     def from_env(cls, env: Mapping[str, str] | None = None) -> Settings:
         env = os.environ if env is None else env
         folder = env.get(ENV_BACKUP_DIR)
         return cls(data_dir=default_data_dir(env),
-                   backup_folder=Path(folder).expanduser() if folder else None)
+                   backup_folder=Path(folder).expanduser() if folder else None,
+                   database_url=(env.get(ENV_DATABASE_URL) or "").strip() or None)
 
     @property
     def backups_dir(self) -> Path:
@@ -76,6 +81,10 @@ class Settings:
     @property
     def allowed_hosts(self) -> frozenset[str]:
         return frozenset({f"{self.host}:{self.port}"})
+
+    @property
+    def uses_sqlite(self) -> bool:
+        return self.database_url is None
 
     @property
     def database_path(self) -> Path:
