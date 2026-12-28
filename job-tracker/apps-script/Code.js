@@ -135,6 +135,7 @@ function dailyRun() {
                   manual: loadManual(), staleDays: staleDays() };
     syncGmail(ctx);
     syncSpam(ctx);
+    syncSent(ctx);
     markStale(ctx);
     flagUnknownStatuses(ctx);
     saveSeen(ctx.seen);
@@ -763,6 +764,57 @@ function syncSpam(ctx) {
       const r = matchRow(ctx.rows, from, subject, (m.getPlainBody() || '').substring(0, 1500));
       ctx.review.push({ company: r ? r.company : displayName(from), subject: subject + ' [found in Spam: check it before acting]',
                         kind: 'In Spam: ' + kind, day: day });
+    });
+  });
+}
+
+const FREE_MAIL_RE = /^(gmail|googlemail|outlook|hotmail|live|msn|yahoo|ymail|rediffmail|icloud|me|proton|protonmail|aol|zoho)$/i;
+
+/** The job title in a subject like "Application for Backend Engineer - Name", or ''. */
+function roleFromSubject(subject) {
+  const m = String(subject).match(/(?:application|applying|apply)\s+(?:for|to)\s+(?:the\s+|a\s+|an\s+)?(.+?)(?:\s+(?:position|role|opening|vacancy|at)\b|\s+[-|(\u2013\u2014]|[,:]|$)/i);
+  const role = m ? m[1].trim() : '';
+  return role.length >= 3 && role.length <= 80 ? role : '';
+}
+
+/**
+ * Emails you sent: an application with an attachment becomes a Cold Email row (always Needs Review, because the
+ * company and role are guessed from the recipient and subject); any other sent job email to a company you already
+ * track is logged as a follow-up. Nothing else is read, and no address, name or text of yours is copied into the Sheet.
+ */
+function syncSent(ctx) {
+  const q = 'in:sent ' + CFG.LOOKBACK + ' (resume OR CV OR "application for" OR "applying for" OR "applying to" OR "follow up" OR "following up" OR "follow-up")';
+  const me = Session.getEffectiveUser().getEmail().toLowerCase();
+  GmailApp.search(q, 0, 50).forEach(th => {
+    th.getMessages().forEach(m => {
+      const id = m.getId();
+      if (ctx.seen.indexOf(id) >= 0) return;
+      ctx.seen.push(id);
+      if (m.getFrom().toLowerCase().indexOf(me) < 0) return; // only what you sent
+      const to = String(m.getTo() || '').split(',')[0].trim();
+      if (!to || to.toLowerCase().indexOf(me) >= 0) return;
+      const day = dayNum(m.getDate());
+      if (day < today() - 5) return;
+      const subject = m.getSubject() || '';
+      const word = senderDomainWord(to);
+      const r = matchRow(ctx.rows, to, subject, '');
+      if (r) { // already tracked: a follow-up, not a new application
+        if (ACTIVE.indexOf(r.status) < 0) return;
+        r.last = day; setCell(ctx, r, COL.LAST, toSerial(day));
+        r.next = day + CFG.FOLLOWUP_GAP_DAYS; setCell(ctx, r, COL.NEXT, toSerial(r.next));
+        addNote(ctx, r, 'Email sent on ' + fmtDay(day) + ' (follow-up)');
+        ctx.changes.push({ type: 'Follow-up sent', company: r.company, detail: 'email' });
+        return;
+      }
+      if (!m.getAttachments || m.getAttachments().length === 0) return; // no attachment: not an application
+      if (!word || FREE_MAIL_RE.test(word)) {
+        ctx.review.push({ company: 'Cold Email', subject: subject + ' [sent to a personal address: add the company by hand]',
+                          kind: 'Cold email: company unknown', day: day });
+        return;
+      }
+      const company = word.charAt(0).toUpperCase() + word.slice(1);
+      const row = addApplication(ctx, company, roleFromSubject(subject), 'Cold Email', day, 'Applied', '', subject);
+      if (row) flagReview(ctx, row, 'Cold email: company and role guessed from the recipient and subject, check them');
     });
   });
 }
