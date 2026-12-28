@@ -68,6 +68,7 @@ def test_a_target_that_already_has_data_is_refused_and_left_alone(url, session_f
 
 
 def test_the_command_needs_an_address_and_a_source_file(monkeypatch, tmp_path, capsys):
+    monkeypatch.setattr("app.copy_data.load_env_file", lambda: [])  # ignore a real backend/.env
     monkeypatch.delenv("DATABASE_URL", raising=False)
     assert main(["--from", str(tmp_path / "x.db")]) == 2
     assert "DATABASE_URL" in capsys.readouterr().err

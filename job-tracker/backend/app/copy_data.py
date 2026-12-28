@@ -20,6 +20,7 @@ from sqlalchemy.engine import URL
 
 from app.config import ENV_DATABASE_URL, Settings
 from app.db import make_engine, postgres_url
+from app.envfile import load_env_file
 from app.migrate import upgrade
 from app.models import Base
 
@@ -63,6 +64,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--from", dest="source", type=Path,
                         help="the SQLite file to copy (default: the local PrepPilot database)")
     args = parser.parse_args(argv)
+    load_env_file()  # the optional, git-ignored backend/.env
     address = os.environ.get(ENV_DATABASE_URL, "").strip()
     if not address:
         print(f"Set {ENV_DATABASE_URL} to the empty Postgres database to copy into.",
