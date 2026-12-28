@@ -189,6 +189,39 @@ describe("the dashboard's numbers and lists", () => {
     expect(tiles.getByText("Needs a look")).toBeInTheDocument();
   });
 
+  it("makes each stat tile a link to the list behind it", async () => {
+    setUp([app()], false, rich());
+    renderDashboard();
+    const tiles = within(await screen.findByRole("group", { name: "Summary" }));
+    expect(tiles.getByRole("link", { name: /Total applications/ })).toHaveAttribute("href", "/applications");
+    expect(tiles.getByRole("link", { name: /Follow-ups due/ })).toHaveAttribute("href", "/followups");
+    expect(tiles.getByRole("link", { name: /Needs review/ })).toHaveAttribute("href", "/applications?review=1");
+    const href = tiles.getByRole("link", { name: /Interviews and assessments/ }).getAttribute("href") ?? "";
+    expect(new URLSearchParams(href.split("?")[1]).getAll("status")).toEqual([
+      "Assessment",
+      "Interview Scheduled",
+      "Technical Interview",
+      "HR Interview",
+    ]);
+  });
+
+  it("draws the pipeline strip: one linked segment per stage, with its count and share", async () => {
+    setUp([app()], false, rich());
+    renderDashboard();
+    const strip = within(await screen.findByRole("navigation", { name: "Pipeline" }));
+    const segments = strip.getAllByRole("link");
+    expect(segments).toHaveLength(5);
+    expect(segments[0]).toHaveTextContent("Applied");
+    expect(segments[0]).toHaveTextContent("59");
+    expect(segments[0]).toHaveTextContent("33% of all"); // 59 of 177 counted
+    const applied = new URLSearchParams((segments[0].getAttribute("href") ?? "").split("?")[1]).getAll("status");
+    expect(applied).toEqual(["Applied", "Referral Requested"]);
+    expect(segments[3]).toHaveTextContent("Rejected");
+    expect(segments[3]).toHaveTextContent("10");
+    // Ghosted (108) sits with the parked and closed ones.
+    expect(segments[4]).toHaveTextContent("108");
+  });
+
   it("lists due and overdue follow-ups with an Overdue chip only on the late one", async () => {
     setUp([app()], false, rich());
     renderDashboard();

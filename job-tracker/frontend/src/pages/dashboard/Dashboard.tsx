@@ -5,6 +5,7 @@ import { ClearOverdueDialog } from "../../components/FollowupDialogs";
 import { ApplicationPanel } from "../applications/panel/ApplicationPanel";
 import { AppRows } from "./AppRows";
 import styles from "./Dashboard.module.css";
+import { PipelineStrip } from "./PipelineStrip";
 import { RecentActivity } from "./RecentActivity";
 import { ReviewList } from "./ReviewList";
 import { StatTiles } from "./StatTiles";
@@ -58,6 +59,7 @@ export function Dashboard() {
       )}
 
       {data && <StatTiles data={data} />}
+      {data && <div className={styles.pipeline}><PipelineStrip counts={data.by_status} /></div>}
 
       <div className={styles.columns}>
         <div className={styles.column}>
@@ -65,7 +67,7 @@ export function Dashboard() {
             <div className={styles.heading}>
               <h2 id="due-heading">Due today</h2>
               {overdue > 0 && (
-                <button type="button" className="btn-quiet" aria-haspopup="dialog" onClick={() => setClearing(true)}>
+                <button type="button" aria-haspopup="dialog" onClick={() => setClearing(true)}>
                   Clear {overdue} overdue
                 </button>
               )}

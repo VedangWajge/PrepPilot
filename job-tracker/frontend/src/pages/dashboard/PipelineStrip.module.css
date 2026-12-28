@@ -1,0 +1,15 @@
+.list { display: flex; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.item { flex-basis: 0; min-width: 96px; }
+.segment { display: grid; gap: 1px; height: 100%; padding: 10px 12px 10px; color: var(--text); text-decoration: none; background: var(--surface); border: 1px solid var(--border); border-top: 4px solid var(--stage); border-radius: var(--radius-lg); transition: opacity var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out); }
+.blue { --stage: var(--stage-blue); }
+.violet { --stage: var(--stage-violet); }
+.green { --stage: var(--stage-green); }
+.red { --stage: var(--stage-red); }
+.grey { --stage: var(--stage-grey); }
+.name { font-size: var(--text-sm); color: var(--text-muted); }
+.count { font-size: 1.75rem; font-weight: 600; line-height: 1.15; }
+.share { font-size: var(--text-xs); color: var(--text-muted); }
+.segment:hover { transform: translateY(-1px); box-shadow: var(--shadow-md); }
+/* Looking at one stage quiets the others, so the one you are on reads first. */
+.list:has(.segment:hover) .segment:not(:hover), .list:has(.segment:focus-visible) .segment:not(:focus-visible) { opacity: 0.6; }
+@media (max-width: 719px) { .list { flex-wrap: wrap; } .item { flex: 1 1 140px; } }

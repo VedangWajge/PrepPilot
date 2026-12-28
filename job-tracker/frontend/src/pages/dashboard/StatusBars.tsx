@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
+import { statusTone } from "../../lib/statuses";
 import styles from "./StatusBars.module.css";
 
 interface Props {
@@ -60,10 +61,11 @@ export function StatusBars({ counts, other }: Props) {
               >
                 <span className={styles.name}>{c.status}</span>{" "}
                 <span className={styles.track} aria-hidden="true">
-                  <span className={styles.fill} style={{ width: `${(c.count / max) * 100}%` }} />
+                  <span className={`${styles.fill} ${styles[statusTone(c.status)]}`} style={{ width: `${(c.count / max) * 100}%` }} />
                 </span>
                 <span className={`${styles.value} num`}>
                   {c.count}
+                  <span className={styles.share}>{share(c.count)}%</span>
                 </span>
               </Link>
             </li>
