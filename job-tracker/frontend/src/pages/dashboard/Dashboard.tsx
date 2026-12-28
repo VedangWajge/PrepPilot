@@ -1,5 +1,7 @@
+import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { EmptyState } from "../../components/EmptyState";
+import { ClearOverdueDialog } from "../../components/FollowupDialogs";
 import { ApplicationPanel } from "../applications/panel/ApplicationPanel";
 import { AppRows } from "./AppRows";
 import styles from "./Dashboard.module.css";
@@ -15,6 +17,9 @@ export function Dashboard() {
   const openId = params.get("app");
   const query = useDashboard();
   const data = query.data;
+  const [clearing, setClearing] = useState(false);
+  const [cleared, setCleared] = useState<number | null>(null);
+  const overdue = data?.followups.overdue ?? 0;
 
   const setOpenId = (id: string | null) => {
     const p = new URLSearchParams(params);
@@ -57,7 +62,19 @@ export function Dashboard() {
       <div className={styles.columns}>
         <div className={styles.column}>
           <section aria-labelledby="due-heading">
-            <h2 id="due-heading">Due today</h2>
+            <div className={styles.heading}>
+              <h2 id="due-heading">Due today</h2>
+              {overdue > 0 && (
+                <button type="button" className="btn-quiet" aria-haspopup="dialog" onClick={() => setClearing(true)}>
+                  Clear {overdue} overdue
+                </button>
+              )}
+            </div>
+            {cleared !== null && (
+              <p role="status" className={`${styles.more} muted`}>
+                Cleared {cleared} overdue follow-up{cleared === 1 ? "" : "s"}. Nothing was deleted.
+              </p>
+            )}
             {data &&
               (data.followups.items.length === 0 ? (
                 <EmptyState title="No follow-ups due" icon="check">
@@ -98,6 +115,8 @@ export function Dashboard() {
       </div>
 
       {data && <StatusBars counts={data.by_status} other={data.other_status} />}
+
+      {clearing && <ClearOverdueDialog count={overdue} onClose={() => setClearing(false)} onDone={setCleared} />}
 
       {openId && <ApplicationPanel key={openId} id={openId} onClose={close} />}
     </section>

@@ -77,6 +77,9 @@ function setUp(list: ApplicationSummary[], failList = false, data: DashboardData
         if (failList) return { ok: false, status: 500, json: async () => ({ title: "Server error", detail: "Boom" }) };
         return { ok: true, json: async () => ({ total: flagged.length, items: flagged }) };
       }
+      if (method === "POST" && path === "/api/followups:cancel-overdue") {
+        return { ok: true, json: async () => ({ cleared: 2, followups: 1, sheet_dates: 1 }) };
+      }
       const id = path.split("/")[3];
       const found = flagged.find((i) => i.id === id)!;
       if (method === "POST" && path.endsWith("/review:clear")) {
@@ -237,6 +240,34 @@ describe("the dashboard's numbers and lists", () => {
     expect(items[0]).toHaveTextContent("Applied → Offer");
     expect(items[1]).toHaveTextContent("Brought in from the Sheet");
     expect(items[1]).toHaveTextContent("Sheet sync");
+  });
+
+  it("clears the overdue follow-ups only after a confirmation, and says what it did", async () => {
+    setUp([app()], false, rich());
+    const user = userEvent.setup();
+    renderDashboard();
+    await user.click(await screen.findByRole("button", { name: "Clear 2 overdue" }));
+    const dialog = screen.getByRole("dialog", { name: "Clear overdue follow-ups?" });
+    expect(within(dialog).getByText(/2 follow-ups are overdue/)).toBeInTheDocument();
+    expect(requested).not.toContain("POST /api/followups:cancel-overdue");
+    await user.click(within(dialog).getByRole("button", { name: "Clear 2" }));
+    expect(await screen.findByText("Cleared 2 overdue follow-ups. Nothing was deleted.")).toHaveAttribute("role", "status");
+    expect(requested).toContain("POST /api/followups:cancel-overdue");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("cancelling the confirmation clears nothing, and with nothing overdue there is no button", async () => {
+    setUp([app()], false, rich());
+    const user = userEvent.setup();
+    const { unmount } = renderDashboard();
+    await user.click(await screen.findByRole("button", { name: "Clear 2 overdue" }));
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Cancel" }));
+    expect(requested).not.toContain("POST /api/followups:cancel-overdue");
+    unmount();
+    setUp([app()]);
+    renderDashboard();
+    await screen.findByText("No follow-ups due");
+    expect(screen.queryByRole("button", { name: /overdue/ })).not.toBeInTheDocument();
   });
 
   it("shows only the 3 newest activity entries until you ask for more", async () => {

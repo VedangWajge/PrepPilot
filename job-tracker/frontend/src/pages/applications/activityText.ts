@@ -50,6 +50,7 @@ export function describeActivity(entry: ActivityEntry): string {
     case "followup_completed":
       return `Follow-up done${p.channel ? ` by ${channelLabel(String(p.channel)).toLowerCase()}` : ""}${p.next_due_on ? `; next on ${formatDate(String(p.next_due_on))}` : ""}`;
     case "followup_cancelled":
+      if (p.reason === "overdue_cleared") return `Overdue follow-up cleared (was due ${formatDate(String(p.due_on))})`;
       return p.reason === "contact_unlinked" ? "Follow-up cancelled because the contact was unlinked" : "Follow-up cancelled";
     case "followup_paused":
       return "Follow-up paused: the contact replied";

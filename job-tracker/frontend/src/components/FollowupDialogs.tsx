@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useId, useState, type FormEvent, type ReactNode } from "react";
-import { changeFollowup, completeFollowup, scheduleFollowup } from "../api/followups";
+import { cancelOverdueFollowups, changeFollowup, completeFollowup, scheduleFollowup } from "../api/followups";
 import type { FollowupItem } from "../api/types";
 import { CHANNELS, toLocalInput } from "../lib/communications";
 import { formatDate, todayInIndia } from "../lib/format";
@@ -85,6 +85,45 @@ function Field({ id, label, children, hint }: { id: string; label: string; child
       {children}
       {hint && <span className={`${styles.hint} muted`}>{hint}</span>}
     </div>
+  );
+}
+
+/** Asks before clearing every overdue follow-up. They are cancelled, not deleted, and each keeps its history entry. */
+export function ClearOverdueDialog({
+  count,
+  onClose,
+  onDone,
+}: {
+  count: number;
+  onClose: () => void;
+  onDone: (cleared: number) => void;
+}) {
+  const { run, busy, error } = useFollowupSave();
+  return (
+    <Shell
+      title="Clear overdue follow-ups?"
+      onClose={onClose}
+      error={error}
+      busy={busy}
+      submitLabel={`Clear ${count}`}
+      onSubmit={async () => {
+        let cleared = count;
+        if (
+          await run(async () => {
+            cleared = (await cancelOverdueFollowups()).cleared;
+          })
+        ) {
+          onDone(cleared);
+          onClose();
+        }
+      }}
+    >
+      <p>
+        {count === 1 ? "1 follow-up is" : `${count} follow-ups are`} overdue. Clearing {count === 1 ? "it" : "them"} cancels the
+        reminder, not the application: statuses stay as they are, and each one stays in the application&apos;s history.
+      </p>
+      <p className="muted">Follow-ups that are due today or later, and replies waiting for review, are not touched.</p>
+    </Shell>
   );
 }
 
