@@ -42,7 +42,14 @@ export function Dashboard() {
 
   return (
     <section>
-      <h1>Dashboard</h1>
+      <header className={styles.pagehead}>
+        <h1>Dashboard</h1>
+        {data && (
+          <p className={styles.today}>
+            {new Date(`${data.today}T00:00:00`).toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long" })}
+          </p>
+        )}
+      </header>
 
       {query.isError && (
         <div role="alert" className={styles.problem}>
