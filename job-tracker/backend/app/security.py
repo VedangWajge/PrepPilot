@@ -28,7 +28,9 @@ TOKEN_HEADER = "X-PrepPilot-Token"
 SECURITY_HEADERS = {
     "Content-Security-Policy": "default-src 'self'",
     "X-Content-Type-Options": "nosniff",
-    "Referrer-Policy": "no-referrer",
+    # Not "no-referrer": with it some browsers send `Origin: null` on a form post (Sign out, Sign
+    # in), which the Origin check rightly refuses. "same-origin" still sends nothing to other sites.
+    "Referrer-Policy": "same-origin",
     "Cache-Control": "no-store",
 }
 
