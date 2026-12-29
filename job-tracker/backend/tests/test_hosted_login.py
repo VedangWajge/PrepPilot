@@ -251,3 +251,11 @@ def test_a_local_app_has_no_login_routes(client):
     assert client.get("/login.css").status_code == 404
     assert client.post("/login", content="password=x").status_code in (404, 405)
     assert client.get("/api/system/status").json()["hosted"] is False
+
+
+def test_forms_can_post_because_pages_do_not_ask_for_a_null_origin(site):
+    # Under "no-referrer" some browsers send `Origin: null` on a form post, so Sign out failed.
+    assert site.get("/").headers["referrer-policy"] == "same-origin"
+    assert site.post("/logout", headers={"Origin": SITE}).status_code == 303
+    # A null origin (a sandboxed frame, a data page) is still refused.
+    assert site.post("/logout", headers={"Origin": "null"}).status_code == 403
