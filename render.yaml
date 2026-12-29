@@ -24,3 +24,5 @@ services:
         sync: false
       - key: PREPPILOT_GOOGLE_CLIENT_SECRET
         sync: false
+      - key: PREPPILOT_VIEWER_EMAILS     # optional: Google accounts that may look but not change
+        sync: false

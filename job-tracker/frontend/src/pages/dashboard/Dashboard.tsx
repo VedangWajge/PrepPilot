@@ -1,7 +1,8 @@
 import { useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { EmptyState } from "../../components/EmptyState";
 import { ClearOverdueDialog } from "../../components/FollowupDialogs";
+import { useIsViewer } from "../../lib/role";
 import { ApplicationPanel } from "../applications/panel/ApplicationPanel";
 import { AppRows } from "./AppRows";
 import styles from "./Dashboard.module.css";
@@ -22,7 +23,10 @@ export function Dashboard() {
   const [cleared, setCleared] = useState<number | null>(null);
   const overdue = data?.followups.overdue ?? 0;
 
+  const viewer = useIsViewer();
+  const navigate = useNavigate();
   const setOpenId = (id: string | null) => {
+    if (viewer && id) return navigate(`/applications/${id}`); // a guest gets the read-only page
     const p = new URLSearchParams(params);
     if (id) p.set("app", id);
     else p.delete("app");
@@ -66,7 +70,7 @@ export function Dashboard() {
           <section aria-labelledby="due-heading">
             <div className={styles.heading}>
               <h2 id="due-heading">Due today</h2>
-              {overdue > 0 && (
+              {overdue > 0 && !viewer && (
                 <button type="button" aria-haspopup="dialog" onClick={() => setClearing(true)}>
                   Clear {overdue} overdue
                 </button>

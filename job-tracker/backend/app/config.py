@@ -7,6 +7,7 @@ outside the git working tree (spec 12.2 T2), so a database can never be committe
 from __future__ import annotations
 
 import os
+import re
 import sys
 from collections.abc import Mapping
 from dataclasses import dataclass, field
@@ -28,11 +29,19 @@ ENV_PORT = "PORT"  # set by hosts such as Render
 ENV_ENCRYPTION_KEY = "PREPPILOT_ENCRYPTION_KEY"
 ENV_GOOGLE_CLIENT_ID = "PREPPILOT_GOOGLE_CLIENT_ID"
 ENV_GOOGLE_CLIENT_SECRET = "PREPPILOT_GOOGLE_CLIENT_SECRET"
+# Hosted use: Google accounts (comma-separated emails) that may look but not change anything.
+ENV_VIEWER_EMAILS = "PREPPILOT_VIEWER_EMAILS"
 MIN_SECRET_LENGTH = 32
+EMAIL_SHAPE = re.compile(r"^[^@\s,]+@[^@\s,]+\.[^@\s,]+$")
 
 
 class ConfigError(Exception):
     """The settings are unusable. The message says how to fix them."""
+
+
+def parse_emails(text: str | None) -> frozenset[str]:
+    """A comma-separated list of email addresses, lower-cased. Blank entries are ignored."""
+    return frozenset(p.strip().lower() for p in (text or "").split(",") if p.strip())
 
 
 def default_data_dir(env: Mapping[str, str] | None = None, platform: str | None = None) -> Path:
@@ -78,6 +87,7 @@ class Settings:
     encryption_key: str | None = field(default=None, repr=False)
     google_client_id: str | None = None
     google_client_secret: str | None = field(default=None, repr=False)
+    viewer_emails: frozenset[str] = frozenset()
 
     @classmethod
     def from_env(cls, env: Mapping[str, str] | None = None) -> Settings:
@@ -96,6 +106,7 @@ class Settings:
                    encryption_key=(env.get(ENV_ENCRYPTION_KEY) or "").strip() or None,
                    google_client_id=(env.get(ENV_GOOGLE_CLIENT_ID) or "").strip() or None,
                    google_client_secret=(env.get(ENV_GOOGLE_CLIENT_SECRET) or "").strip() or None,
+                   viewer_emails=parse_emails(env.get(ENV_VIEWER_EMAILS)),
                    **where)
 
     @property
@@ -135,6 +146,14 @@ class Settings:
         if len(self.encryption_key or "") < MIN_SECRET_LENGTH:
             raise ConfigError(f"{ENV_ENCRYPTION_KEY} must be at least {MIN_SECRET_LENGTH} "
                               "characters. Make one with: python -m app.hosted_setup")
+        if self.viewer_emails:
+            if not (self.google_client_id and self.google_client_secret):
+                raise ConfigError(f"{ENV_VIEWER_EMAILS} needs the Google web client "
+                                  f"({ENV_GOOGLE_CLIENT_ID} and {ENV_GOOGLE_CLIENT_SECRET}), "
+                                  "because viewers sign in with Google.")
+            if any(not EMAIL_SHAPE.match(e) for e in self.viewer_emails):
+                raise ConfigError(f"{ENV_VIEWER_EMAILS} must be email addresses, "
+                                  "separated by commas.")
         if bool(self.google_client_id) != bool(self.google_client_secret):
             raise ConfigError(f"Set both {ENV_GOOGLE_CLIENT_ID} and {ENV_GOOGLE_CLIENT_SECRET}, "
                               "or neither.")

@@ -1,4 +1,5 @@
 import { NavLink, Outlet } from "react-router-dom";
+import { useIsViewer } from "../lib/role";
 import { useReviewQueue } from "../pages/dashboard/useReviewQueue";
 import { Icon, type IconName } from "./Icon";
 import styles from "./Layout.module.css";
@@ -33,6 +34,8 @@ function NavItem({ to, label, icon, end, badge }: (typeof LINKS)[number] & { bad
 
 export function Layout() {
   const review = useReviewQueue();
+  const viewer = useIsViewer();
+  const links = viewer ? LINKS.filter((l) => l.to === "/" || l.to === "/applications") : LINKS;
   return (
     <div className={styles.shell}>
       <a className={styles.skip} href="#main">
@@ -47,22 +50,24 @@ export function Layout() {
         </strong>
         <nav aria-label="Main" className={styles.nav}>
           <ul>
-            {LINKS.map((l) => (
+            {links.map((l) => (
               <li key={l.to}>
                 <NavItem {...l} badge={l.to === "/" ? review.data?.total : undefined} />
               </li>
             ))}
           </ul>
-          <ul className={styles.bottom}>
-            <li>
-              <NavItem {...SETTINGS} />
-            </li>
-          </ul>
+          {!viewer && (
+            <ul className={styles.bottom}>
+              <li>
+                <NavItem {...SETTINGS} />
+              </li>
+            </ul>
+          )}
         </nav>
       </aside>
       <div className={styles.column}>
         <header className={styles.topbar}>
-          <QuickAdd />
+          {viewer ? <span className="muted">View only</span> : <QuickAdd />}
           <SignOut />
           <ThemeToggle />
         </header>

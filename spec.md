@@ -40,7 +40,7 @@ Requirements and design for building INTENT.md into the PrepPilot codebase.
 
 ## 1. Summary
 
-> **Decision C11 (2026-12-28), §14.5:** the app may be **hosted** (Render free tier, Neon Postgres) behind a password sign-in, with its secrets encrypted in the database. Where this spec says "local only" (D1, D8, §12.1, §12.3), C11 adds the hosted case and §12.2 T10 to T16.
+> **Decision C11 (2026-12-28), §14.5:** the app may be **hosted** (Render free tier, Neon Postgres) behind a password sign-in, with its secrets encrypted in the database. Where this spec says "local only" (D1, D8, §12.1, §12.3), C11 adds the hosted case and §12.2 T10 to T17.
 > **Decision C10 (2026-12-16), §14.4:** the Sheet is now **intake only**. SQLite is the source of truth for every application field and the Needs Review flag, the app never writes to the Sheet, and its Google token stays read-only. Where this spec says the app writes through the script, C10 replaces it.
 
 Phase 1 builds a **local, single-user web app**: a FastAPI backend, a React frontend and a SQLite database. It runs alongside the **existing Google Apps Script and Google Sheet**, which keep running every day at 7 AM IST whether or not the app is open.
@@ -713,6 +713,7 @@ These are derived from the project's existing shipped styles (`scripts/build_htm
 | T14 | Forged Google sign-in (login CSRF) | `state` and PKCE (S256), held in a signed, `HttpOnly`, `SameSite=Lax` cookie scoped to `/google`, so only the browser that started the sign-in can finish it. The callback saves nothing otherwise. |
 | T15 | The host or its staff | Render and Neon can read the environment settings and the data while the service runs. The owner accepts this with C11. Only free-tier, read-only Google scopes are used (no Gmail). |
 | T16 | Losing data or access | Neon keeps a short history on the free plan, and `docs/hosting.md` explains a `pg_dump` copy to keep elsewhere. Losing the encryption key loses only the saved Google token and Gemini key, which are re-entered. |
+| T17 | A view-only guest sees or changes too much (C12) | Viewers sign in with Google and are admitted only if their verified address is on `PREPPILOT_VIEWER_EMAILS`; the list is re-checked on every request, so removing an address ends their session. The server allows them only GET on the dashboard, the applications and a bare status page; every other `/api` call is a 403, so a hand-made request fails too. Their answers are trimmed: no contacts, message text, follow-ups, history detail, Google account or sync details. The guest's Google sign-in asks for `openid` and the email only, and saves nothing. They do see applications, notes and salary. |
 
 ### 12.3 Authentication
 - **Hosted (C11):** a single password (see T10 to T12). Google sign-in is a web redirect with `state` and PKCE and the same read-only scopes (T14).
@@ -870,6 +871,8 @@ Logged communications still work.
 5. The owner knowingly accepts that the data is now stored on the host's servers (T13, T15).
 6. Deploys are manual. The free service sleeps when idle, and the 10-minute sync runs only while it is awake.
 7. The Apps Script and the 7 AM Gmail run are unaffected.
+
+**Addition C12 (2026-12-29): view-only guests.** The owner may invite people by Google address. They see the Dashboard and Applications read-only; contacts, communications, follow-ups, Settings and anything that changes data stay with the owner (T17). There is no registration and no second password.
 
 **Built in four pull requests:** Postgres support (#108, #109), hosted mode and sign-in (#110), encrypted secrets and Google web sign-in (#111), and the Docker image, `render.yaml`, `docs/hosting.md` and these amendments.
 

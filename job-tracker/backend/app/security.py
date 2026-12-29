@@ -19,7 +19,7 @@ from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoin
 from starlette.requests import Request
 from starlette.responses import Response
 
-from app import auth
+from app import auth, viewer
 from app.config import Settings
 from app.problems import problem
 
@@ -40,7 +40,8 @@ HOSTED_HEADERS = {
 # Reachable without signing in: the sign-in page itself, and the host's health check.
 # The Google callback is open because the browser arrives from Google and, with a SameSite=Strict
 # session cookie, sends none; it is guarded by its own state cookie instead (see main.py).
-OPEN_PATHS = frozenset({"/", "/login", "/login.css", "/logout", "/api/health", "/google/callback"})
+OPEN_PATHS = frozenset({"/", "/login", "/login.css", "/login/viewer", "/logout", "/api/health",
+                        "/google/callback"})
 
 
 def new_token() -> str:
@@ -58,11 +59,15 @@ def client_address(request: Request) -> str:
     return request.client.host if request.client else "unknown"
 
 
-def session_of(settings: Settings, request: Request) -> str | None:
-    """The id of the signed-in session, or None (also when the app is not hosted)."""
+def session_of(settings: Settings, request: Request) -> auth.Session | None:
+    """The signed-in session, or None (also when the app is not hosted). A viewer's session ends
+    the moment their address leaves PREPPILOT_VIEWER_EMAILS."""
     if not settings.hosted or not settings.session_secret:
         return None
-    return auth.read_session(settings.session_secret, request.cookies.get(auth.COOKIE))
+    found = auth.parse_session(settings.session_secret, request.cookies.get(auth.COOKIE))
+    if found and found.role == "viewer" and found.email not in settings.viewer_emails:
+        return None
+    return found
 
 
 class LocalOnlyMiddleware(BaseHTTPMiddleware):
@@ -94,10 +99,13 @@ class LocalOnlyMiddleware(BaseHTTPMiddleware):
         if self._settings.hosted:
             if path in OPEN_PATHS:
                 return None
-            nonce = session_of(self._settings, request)
-            if nonce is None:
+            session = session_of(self._settings, request)
+            if session is None:
                 return problem(401, "Sign in required.")
-            expected = auth.session_token(self._settings.session_secret or "", nonce)
+            request.state.role = session.role
+            if session.role == "viewer" and is_api and not viewer.allowed(request.method, path):
+                return problem(403, "This is a view-only account.")
+            expected = auth.session_token(self._settings.session_secret or "", session.nonce)
         else:
             expected = self._token
         if is_api:

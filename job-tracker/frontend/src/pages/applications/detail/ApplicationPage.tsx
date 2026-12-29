@@ -9,7 +9,9 @@ import { StatusBadge } from "../../../components/StatusBadge";
 import { StatusChip } from "../../../components/StatusChip";
 import { Tabs, type TabItem } from "../../../components/Tabs";
 import { companyLabel, formatDateTime } from "../../../lib/format";
+import { useIsViewer } from "../../../lib/role";
 import { ContactsTab } from "./ContactsTab";
+import { ViewerApplication } from "./ViewerApplication";
 import { FollowupSection } from "./FollowupSection";
 import { EditForm, dirtyKeys, type Draft } from "../panel/EditForm";
 import { ReviewSection } from "../panel/ReviewSection";
@@ -27,6 +29,7 @@ export function ApplicationPage() {
   const { id = "" } = useParams();
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
+  const viewer = useIsViewer();
   const [draft, setDraft] = useState<Draft>({});
   const [leaving, setLeaving] = useState(false);
   const query = useQuery({ queryKey: ["application", id], queryFn: () => getApplication(id) });
@@ -94,6 +97,8 @@ export function ApplicationPage() {
       </section>
     );
   }
+
+  if (viewer) return <ViewerApplication detail={detail} back={back} />;
 
   const tabs: TabItem[] = [
     {

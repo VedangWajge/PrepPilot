@@ -30,3 +30,7 @@
 
 .skeleton { height: 220px; margin-top: 12px; border-radius: var(--radius-lg); background: var(--sunken); animation: pulse 1.4s ease-in-out infinite; }
 @keyframes pulse { 50% { opacity: 0.55; } }
+
+.facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px 24px; margin: 16px 0; }
+.fact dt { font-size: var(--text-sm); color: var(--text-muted); }
+.fact dd { margin: 0; overflow-wrap: anywhere; }

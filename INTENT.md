@@ -253,7 +253,7 @@ AI-based follow-up scheduling, custom statuses, a dedicated Networking Dashboard
 - Personal data, such as phone numbers, is not committed in plain text.
 - Credentials and OAuth tokens live in environment variables or local secret storage.
 - No new data about contacts goes anywhere except my own storage, **except** information I approve for one AI request under the privacy controls above (Decided, C1).
-- **Hosted use (Decided, C11).** When hosted, my data (applications, contacts, notes, salary) is stored on the host's database and the app is reachable from the internet. It is protected by a password sign-in and by the controls in `spec.md` §12.2 (T10 to T16). The Google refresh token and the Gemini key are stored encrypted in the database, with the key held only in the host's environment settings. I accepted this change to "local only" knowingly.
+- **Hosted use (Decided, C11).** When hosted, my data (applications, contacts, notes, salary) is stored on the host's database and the app is reachable from the internet. It is protected by a password sign-in and by the controls in `spec.md` §12.2 (T10 to T17). The Google refresh token and the Gemini key are stored encrypted in the database, with the key held only in the host's environment settings. I accepted this change to "local only" knowingly.
 - **No public endpoints (Decided, C2).** The Apps Script exposes no publicly reachable `doPost` or `doGet`. The app calls it through Google's authenticated Apps Script API (`scripts.run`) with OAuth.
 
 **Working standards (Decided, C8: temporary, until real policies are supplied)**
@@ -333,10 +333,11 @@ Each question is now decided. The original context is kept so the reasoning stay
 | Point | Decision |
 |---|---|
 | Where | One Render free web service (Docker) and my own Neon Postgres database. Free tiers only. Local use still works. |
-| Privacy | Data lives on the host's servers. I accepted this, with the safeguards in `spec.md` §12.2 (T10 to T16). |
+| Privacy | Data lives on the host's servers. I accepted this, with the safeguards in `spec.md` §12.2 (T10 to T17). |
 | Sign-in | One password, no second factor, 7-day sessions, lock-out after repeated wrong passwords. |
 | Secrets | Google token and Gemini key encrypted in the database; the key is in the host's environment. |
 | Deploys | Manual, from the Render dashboard, after I merge a change. |
+| Viewers (C12, 2026-12-29) | I can invite people by Google address (`PREPPILOT_VIEWER_EMAILS`). They see the Dashboard and Applications read-only (no contacts, messages, follow-ups or Settings). No registration, and they never get a password. |
 | Known limits | The free service sleeps after about 15 minutes idle (the first load then takes up to a minute) and the 10-minute sync only runs while it is awake. Free-tier terms can change. |
 
 **2026-12-15: design interpretations I1–I7 (`spec.md` §15.3).** I1, I2, I4 and I6 accepted. I3 accepted only for a manual move into Applied. I5 accepted with an explicit warning and confirmation. I7 changed: writes are blocked until the script version is verified. **R1** (the `scripts.run` OAuth scopes) is a blocking risk, unresolved until the feasibility test.
