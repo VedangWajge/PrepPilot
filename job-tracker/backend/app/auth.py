@@ -194,41 +194,74 @@ class LoginLimiter:
 # -- the sign-in page ----------------------------------------------------------------------------
 
 LOGIN_CSS = """
-:root { color-scheme: light dark; --bg: #f2f4f9; --fg: #13172b; --card: #fff; --line: #858b9c;
-  --accent: #3a35d8; --on: #fff; --bad: #9b1c1c; }
-@media (prefers-color-scheme: dark) { :root { --bg: #0c0f1d; --fg: #e8eaf5; --card: #141829;
-  --line: #6b7285; --accent: #9ea8ff; --on: #0e1226; --bad: #ffb3b3; } }
+:root { color-scheme: light dark; --bg: #f2f4f9; --fg: #13172b; --muted: #555c73; --card: #fff;
+  --line: #d9dfeb; --control: #858b9c; --accent: #3a35d8; --accent-hover: #2c28b8; --on: #fff;
+  --soft: #e8e9fd; --bad: #9b1c1c; --bad-bg: #fde8e8;
+  --shadow: 0 16px 40px -12px rgb(16 24 40 / 30%); }
+@media (prefers-color-scheme: dark) { :root { --bg: #0c0f1d; --fg: #e8eaf5; --muted: #9aa1bb;
+  --card: #141829; --line: #242a42; --control: #6b7285; --accent: #9ea8ff; --accent-hover: #b6bdff;
+  --on: #0e1226; --soft: #1f2447; --bad: #ffb3b3; --bad-bg: #3a1a1c; --shadow: none; } }
 * { box-sizing: border-box; }
-body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: var(--bg);
-  color: var(--fg); font: 14px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
-main { width: min(360px, calc(100vw - 32px)); padding: 24px; background: var(--card);
-  border: 1px solid var(--line); border-radius: 8px; }
-h1 { margin: 0 0 4px; font-size: 20px; }
+body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 24px;
+  color: var(--fg); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+  background: radial-gradient(60rem 30rem at 50% -10%, var(--soft), transparent 70%), var(--bg); }
+main { width: min(400px, 100%); padding: 32px 28px 28px; background: var(--card);
+  border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow); }
+.brand { display: flex; align-items: center; gap: 10px; margin-bottom: 20px; font-weight: 650; }
+.mark { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 9px;
+  background: var(--accent); color: var(--on); font-weight: 700; }
+h1 { margin: 0 0 4px; font-size: 1.5rem; letter-spacing: -0.02em; line-height: 1.25; }
+.sub { margin: 0 0 22px; color: var(--muted); }
 p { margin: 0 0 16px; }
-label { display: block; margin-bottom: 4px; }
-input { width: 100%; min-height: 40px; padding: 8px 10px; font: inherit; color: inherit;
-  background: transparent; border: 1px solid var(--line); border-radius: 6px; }
-button { width: 100%; min-height: 40px; margin-top: 16px; font: inherit; font-weight: 600;
-  color: var(--on); background: var(--accent); border: 0; border-radius: 6px; cursor: pointer; }
+label { display: block; margin-bottom: 6px; font-weight: 600; font-size: 14px; }
+input { width: 100%; min-height: 46px; padding: 10px 12px; font: inherit; color: inherit;
+  background: transparent; border: 1px solid var(--control); border-radius: 10px; }
+input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--soft); }
+button, .alt { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%;
+  min-height: 46px; font: inherit; font-weight: 600; border-radius: 10px; cursor: pointer;
+  text-decoration: none; transition: background-color .12s, border-color .12s, transform .12s; }
+button { margin-top: 18px; color: var(--on); background: var(--accent);
+  border: 1px solid var(--accent); }
+button:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
+.alt { color: var(--fg); background: transparent; border: 1px solid var(--control); }
+.alt:hover { background: var(--soft); border-color: var(--accent); }
+button:active, .alt:active { transform: scale(.98); }
 :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
-.alt { display: block; margin-top: 16px; text-align: center; color: var(--accent); }
-.error { margin: 0 0 16px; padding: 8px 10px; color: var(--bad); border: 1px solid var(--bad);
-  border-radius: 6px; }
+.or { display: flex; align-items: center; gap: 12px; margin: 22px 0 14px; color: var(--muted);
+  font-size: 13px; }
+.or::before, .or::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+.note { margin: 10px 0 0; text-align: center; color: var(--muted); font-size: 13px; }
+.error { margin: 0 0 18px; padding: 10px 12px; color: var(--bad); background: var(--bad-bg);
+  border: 1px solid var(--bad); border-radius: 10px; }
+.link { display: inline-block; margin-top: 4px; font-weight: 600; color: var(--accent); }
 """
+
+GOOGLE_G = (
+    '<svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true">'
+    '<path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 '
+    '6.5 5.4 2.6 13.2l7.9 6.1C12.4 13.5 17.7 9.5 24 9.5z"/>'
+    '<path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.5 5.8'
+    'c4.4-4.1 7.1-10.1 7.1-17.5z"/>'
+    '<path fill="#FBBC05" d="M10.5 28.7A14.5 14.5 0 0 1 9.5 24c0-1.6.3-3.2.9-4.7l-7.9-6.1A24 24 '
+    '0 0 0 0 24c0 3.9.9 7.5 2.6 10.8l7.9-6.1z"/>'
+    '<path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.5-5.8c-2.1 1.4-4.8 2.3-8.4 2.3-'
+    '6.3 0-11.6-4-13.5-9.8l-7.9 6.1C6.4 42.6 14.6 48 24 48z"/></svg>'
+)
 
 
 def notice_page(title: str, message: str, link_text: str, ok: bool) -> str:
     """A small page that says how a hand-off went and links back to the app. The link is a click
     from this site, so the browser sends the session cookie that a redirect from Google would not
     (it is SameSite=Strict). The caller passes fixed, already-escaped text."""
-    kind = "" if ok else ' class="error" role="alert"'
+    kind = ' class="sub"' if ok else ' class="error" role="alert"'
     refresh = '<meta http-equiv="refresh" content="3;url=/">' if ok else ""
     return f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><title>{title} · PrepPilot</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">{refresh}<link rel="stylesheet" href="/login.css"></head>
-<body><main><h1>{title}</h1><p{kind}>{message}</p>
-<p><a href="/">{link_text}</a></p></main></body></html>
+<body><main><div class="brand"><span class="mark" aria-hidden="true">P</span>PrepPilot</div>
+<h1>{title}</h1><p{kind}>{message}</p>
+<a class="link" href="/">{link_text}</a></main></body></html>
 """
 
 
@@ -236,12 +269,17 @@ def login_page(error: str | None = None, viewer: bool = False) -> str:
     notice = f'<p class="error" role="alert">{error}</p>' if error else ""
     extra = ""
     if viewer:
-        extra = '<a class="alt" href="/login/viewer">Sign in with Google (view only)</a>'
+        extra = (
+            '<div class="or">or</div>'
+            f'<a class="alt" href="/login/viewer">{GOOGLE_G}<span>Sign in with Google</span></a>'
+            '<p class="note">View only, for people the owner has invited.</p>'
+        )
     return f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><title>Sign in · PrepPilot</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex"><link rel="stylesheet" href="/login.css"></head>
-<body><main><h1>PrepPilot</h1><p>Sign in to continue.</p>{notice}
+<body><main><div class="brand"><span class="mark" aria-hidden="true">P</span>PrepPilot</div>
+<h1>Welcome back</h1><p class="sub">Sign in to your job search tracker.</p>{notice}
 <form method="post" action="/login">
 <label for="password">Password</label>
 <input id="password" name="password" type="password"

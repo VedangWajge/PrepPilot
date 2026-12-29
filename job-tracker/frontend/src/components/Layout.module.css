@@ -29,9 +29,9 @@
 .mark {
   display: grid;
   place-items: center;
-  width: 24px;
-  height: 24px;
-  border-radius: var(--radius);
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
   background: var(--accent);
   color: var(--on-accent);
   font-size: var(--text-sm);
@@ -46,8 +46,8 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  min-height: 34px;
-  padding: 0 8px;
+  min-height: 38px;
+  padding: 0 10px;
   border-radius: var(--radius);
   color: var(--text-muted);
   font-weight: 500;
@@ -55,7 +55,7 @@
   transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
 }
 .link:hover { background: var(--sunken); color: var(--text); }
-.active, .active:hover { background: var(--accent-soft); color: var(--text); }
+.active, .active:hover { background: var(--accent-soft); color: var(--text); font-weight: 600; box-shadow: inset 3px 0 0 var(--accent); }
 .active svg { color: var(--accent); }
 
 .column { min-width: 0; display: flex; flex-direction: column; }
@@ -65,8 +65,10 @@
   align-items: center;
   justify-content: flex-end;
   gap: 8px;
-  height: 52px;
+  height: 56px;
   padding: 0 24px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg);
 }
 
 .main { width: 100%; max-width: 1480px; margin: 0 auto; padding: 4px 24px 40px; }
