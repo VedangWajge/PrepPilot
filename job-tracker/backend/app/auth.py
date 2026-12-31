@@ -273,24 +273,27 @@ def notice_page(title: str, message: str, link_text: str, ok: bool) -> str:
 """
 
 
-def login_page(error: str | None = None, viewer: bool = False) -> str:
+def login_page(error: str | None = None, google: bool = False, invite_only: bool = True) -> str:
     notice = f'<p class="error" role="alert">{error}</p>' if error else ""
-    extra = ""
-    if viewer:
-        extra = (
-            '<div class="or">or</div>'
-            f'<a class="alt" href="/login/viewer">{GOOGLE_G}<span>Sign in with Google</span></a>'
-            '<p class="note">View only, for people the owner has invited.</p>'
+    if google:
+        top = (
+            f'<a class="alt" href="/login/google">{GOOGLE_G}<span>Sign in with Google</span></a>'
+            '<p class="note">'
+            + ("Invite-only. Use the Google account you were invited with."
+               if invite_only else "Use your Google account.")
+            + '</p><div class="or">or sign in as the owner</div>'
         )
+    else:
+        top = ""
     return f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><title>Sign in · PrepPilot</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex"><link rel="stylesheet" href="/login.css"></head>
 <body><main><div class="brand"><span class="mark" aria-hidden="true">P</span>PrepPilot</div>
-<h1>Welcome back</h1><p class="sub">Sign in to your job search tracker.</p>{notice}
+<h1>Welcome back</h1><p class="sub">Sign in to your job search tracker.</p>{notice}{top}
 <form method="post" action="/login">
 <label for="password">Password</label>
 <input id="password" name="password" type="password"
 autocomplete="current-password" autofocus required>
-<button type="submit">Sign in</button></form>{extra}</main></body></html>
+<button type="submit">Sign in</button></form></main></body></html>
 """

@@ -26,3 +26,7 @@ services:
         sync: false
       - key: PREPPILOT_VIEWER_EMAILS     # optional: Google accounts that may look but not change
         sync: false
+      - key: PREPPILOT_INVITE_ONLY       # true (default): only invited Google accounts may sign in
+        value: "true"
+      - key: PREPPILOT_ADMIN_EMAIL       # your own Google address, so Google sign-in opens your account
+        sync: false

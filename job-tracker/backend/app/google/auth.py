@@ -26,7 +26,7 @@ SERVICE = "PrepPilot"
 TOKEN_KEY = "google-oauth"
 TOKEN_URI = "https://oauth2.googleapis.com/token"
 REVOKE_URI = "https://oauth2.googleapis.com/revoke"
-# A viewer signs in only to prove which Google account they are: no Sheets, no refresh token.
+# Signing in only proves which Google account it is: no Sheets, no refresh token.
 VIEWER_SCOPES = ["openid", "https://www.googleapis.com/auth/userinfo.email"]
 SCOPES = [
     "openid",
@@ -211,15 +211,15 @@ class GoogleAuth:
             raise GoogleAuthError("Google did not accept the sign-in. Try again.") from exc
         return self._save(flow.credentials, config["web"])
 
-    def begin_viewer(self, redirect_uri: str) -> tuple[str, str, str]:
-        """Like begin_web, but asks only who the person is."""
+    def begin_identity(self, redirect_uri: str) -> tuple[str, str, str]:
+        """Like begin_web, but asks only who the person is (to sign in to PrepPilot)."""
         if not self.web:
-            raise GoogleNotConfigured("Viewer sign-in needs the Google web client.")
+            raise GoogleNotConfigured("Signing in with Google needs the Google web client.")
         flow = self._web_flow_factory(self.client_config(), VIEWER_SCOPES, redirect_uri)
         url, state = flow.authorization_url(prompt="select_account")
         return url, state, flow.code_verifier
 
-    def finish_viewer(self, redirect_uri: str, code: str, verifier: str) -> str:
+    def finish_identity(self, redirect_uri: str, code: str, verifier: str) -> str:
         """The verified email Google reports for this sign-in. Nothing is stored."""
         flow = self._web_flow_factory(self.client_config(), VIEWER_SCOPES, redirect_uri, verifier)
         try:
@@ -231,6 +231,9 @@ class GoogleAuth:
         if not isinstance(email, str) or claims.get("email_verified") is not True:
             raise GoogleAuthError("Google did not confirm an email address for this account.")
         return email.lower()
+
+    begin_viewer = begin_identity  # the older names, removed with the view-only list
+    finish_viewer = finish_identity
 
     def _save(self, creds: Any, inner: dict[str, Any]) -> GoogleStatus:
         if not creds.refresh_token:
