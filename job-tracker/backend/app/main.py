@@ -45,6 +45,7 @@ from app.google.auth import (
 )
 from app.google.sheets_reader import GoogleSheetsReader, InvalidSheetId, extract_sheet_id
 from app.models import User
+from app.onboarding import build_router as build_onboarding_router
 from app.problems import install_problem_handlers, problem
 from app.profile import build_router as build_profile_router
 from app.secret_store import DbSecrets, ScopedSecrets, adopt_unscoped_secrets
@@ -425,6 +426,7 @@ def create_app(
     api.include_router(build_people_router())
     api.include_router(build_sharing_router())
     api.include_router(build_profile_router())
+    api.include_router(build_onboarding_router())
     api.include_router(build_applications_router())
     api.include_router(build_dashboard_router())
     api.include_router(build_contacts_router())
