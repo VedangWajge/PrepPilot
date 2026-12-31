@@ -11,6 +11,7 @@ from app.db import get_or_create_owner
 from app.models import Setting
 
 SHEET_ID = "sheet_id"
+ONBOARDING_DISMISSED = "onboarding_dismissed"
 
 
 def get_setting(session: Session, key: str, default: Any = None) -> Any:

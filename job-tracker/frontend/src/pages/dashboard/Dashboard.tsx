@@ -6,6 +6,7 @@ import { useIsViewer } from "../../lib/role";
 import { ApplicationPanel } from "../applications/panel/ApplicationPanel";
 import { AppRows } from "./AppRows";
 import styles from "./Dashboard.module.css";
+import { GettingStarted } from "../start/GettingStarted";
 import { PipelineStrip } from "./PipelineStrip";
 import { RecentActivity } from "./RecentActivity";
 import { ReviewList } from "./ReviewList";
@@ -50,6 +51,8 @@ export function Dashboard() {
           </p>
         )}
       </header>
+
+      <GettingStarted />
 
       {query.isError && (
         <div role="alert" className={styles.problem}>

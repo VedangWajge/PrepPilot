@@ -8,6 +8,7 @@ import { GeminiSettings } from "./GeminiSettings";
 import { Account } from "./account/Account";
 import { People } from "./people/People";
 import { Sharing } from "./shared/Sharing";
+import { SheetLink } from "./start/SheetLink";
 import styles from "./Settings.module.css";
 
 function formatTime(iso: string): string {
@@ -141,6 +142,16 @@ export function Settings() {
             </dt>
             <dd>
               <GoogleConnection google={data.google} />
+            </dd>
+          </div>
+          <div className={styles.row}>
+            <dt>
+              Your sheet
+              <span className={`${styles.hint} muted`}>The link of the Google Sheet your applications live in.</span>
+            </dt>
+            <dd>
+              {data.onboarding?.sheet_set && <p className="muted">A sheet is linked.</p>}
+              <SheetLink current={data.onboarding?.sheet_set} />
             </dd>
           </div>
           <div className={styles.row}>

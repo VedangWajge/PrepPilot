@@ -28,5 +28,7 @@ services:
         sync: false
       - key: PREPPILOT_INVITE_ONLY       # true (default): only invited Google accounts may sign in
         value: "true"
+      - key: PREPPILOT_SHEET_TEMPLATE_URL # the template Sheet's link, so new people can "Make a copy"
+        sync: false
       - key: PREPPILOT_ADMIN_EMAIL       # your own Google address, so Google sign-in opens your account
         sync: false

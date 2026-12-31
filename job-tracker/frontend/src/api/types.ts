@@ -16,6 +16,9 @@ export interface SystemStatus {
   /** Who is signed in. Only on the hosted site. */
   user?: { name: string; email: string | null; is_admin: boolean } | null;
   invite_only?: boolean;
+  /** What the "Get started" card needs. Only on the hosted site. */
+  onboarding?: { copy_url: string | null; sheet_set: boolean; dismissed: boolean };
+  hosted?: boolean;
 }
 
 export interface ApplicationSummary {

@@ -49,7 +49,7 @@ from app.problems import install_problem_handlers, problem
 from app.profile import build_router as build_profile_router
 from app.secret_store import DbSecrets, ScopedSecrets, adopt_unscoped_secrets
 from app.security import LocalOnlyMiddleware, client_address, new_token, session_of
-from app.settings_store import SHEET_ID, get_setting, set_setting
+from app.settings_store import ONBOARDING_DISMISSED, SHEET_ID, get_setting, set_setting
 from app.sharing import build_router as build_sharing_router
 from app.sync import SyncBusy, SyncFailed, SyncNotReady, SyncService
 
@@ -70,6 +70,7 @@ TOKEN_PLACEHOLDER = "__PREPPILOT_TOKEN__"
 class SettingsUpdate(BaseModel):
     model_config = ConfigDict(extra="forbid")
     sheet_id: str | None = None  # the Sheet's ID or its link
+    onboarding_dismissed: bool | None = None  # hide the "Get started" card
 
 
 def create_app(
@@ -333,10 +334,20 @@ def create_app(
             "role": "owner",
             "invite_only": settings.invite_only,
             "user": _who_am_i(request),
+            "onboarding": _onboarding(request),
         }
         if viewer.is_viewer(request):
             return viewer.system_status(status, getattr(request.state, "viewing", None))
         return status
+
+    def _onboarding(request: Request) -> dict:
+        """What the "Get started" card needs: where to copy the template, and what is set."""
+        with request.app.state.sessions() as session:
+            return {
+                "copy_url": settings.sheet_copy_url,
+                "sheet_set": bool(get_setting(session, SHEET_ID)),
+                "dismissed": bool(get_setting(session, ONBOARDING_DISMISSED, False)),
+            }
 
     def _who_am_i(request: Request) -> dict | None:
         user_id = getattr(request.state, "user_id", None)
@@ -391,6 +402,8 @@ def create_app(
                     set_setting(session, SHEET_ID, extract_sheet_id(body.sheet_id))
                 except InvalidSheetId as exc:
                     return problem(422, str(exc))
+            if body.onboarding_dismissed is not None:
+                set_setting(session, ONBOARDING_DISMISSED, body.onboarding_dismissed)
             return {"sheet_id": get_setting(session, SHEET_ID)}
 
     @api.post("/sync/sheet", response_model=None)
