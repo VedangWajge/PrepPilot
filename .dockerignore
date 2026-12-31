@@ -16,4 +16,5 @@ docs
 job-tracker/frontend/test-results
 job-tracker/frontend/playwright-report
 job-tracker/feasibility
-job-tracker/apps-script
+job-tracker/apps-script/*
+!job-tracker/apps-script/Code.js
