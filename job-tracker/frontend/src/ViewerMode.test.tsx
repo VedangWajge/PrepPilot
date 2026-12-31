@@ -88,3 +88,35 @@ describe("the owner", () => {
     expect(screen.queryByText("View only")).not.toBeInTheDocument();
   });
 });
+
+describe("looking at a tracker someone shared", () => {
+  it("says whose it is, is view only, and goes back to your own", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        if (url === "/api/system/status") return { ok: true, json: async () => ({ app_version: "0.1.0", hosted: true, role: "viewer", viewing: "Ann" }) };
+        if (url === "/api/shared") return { ok: true, json: async () => ({ trackers: [] }) };
+        return { ok: true, json: async () => ({ total: 0, items: [] }) };
+      }),
+    );
+    renderAt("/applications");
+    expect(await screen.findByText(/looking at/i)).toHaveTextContent("Ann");
+    expect(screen.getByText("View only")).toBeInTheDocument();
+    expect(screen.getByRole("navigation", { name: "Main" })).not.toHaveTextContent("Shared with me");
+    expect(screen.getByRole("button", { name: "Back to my tracker" })).toBeInTheDocument();
+  });
+
+  it("offers Shared with me to someone with their own account", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        if (url === "/api/system/status") {
+          return { ok: true, json: async () => ({ app_version: "0.1.0", hosted: true, role: "owner", user: { name: "Ben", email: "b@example.com", is_admin: false }, google: { connected: false, account: null, client_configured: true }, sync: { ready: false, not_ready_reason: null, last_run: null } }) };
+        }
+        return { ok: true, json: async () => ({ total: 0, items: [] }) };
+      }),
+    );
+    renderAt("/applications");
+    expect(await screen.findByRole("link", { name: "Shared with me" })).toBeInTheDocument();
+  });
+});

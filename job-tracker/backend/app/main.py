@@ -49,6 +49,7 @@ from app.problems import install_problem_handlers, problem
 from app.secret_store import DbSecrets, ScopedSecrets, adopt_unscoped_secrets
 from app.security import LocalOnlyMiddleware, client_address, new_token, session_of
 from app.settings_store import SHEET_ID, get_setting, set_setting
+from app.sharing import build_router as build_sharing_router
 from app.sync import SyncBusy, SyncFailed, SyncNotReady, SyncService
 
 log = logging.getLogger(__name__)
@@ -332,7 +333,9 @@ def create_app(
             "invite_only": settings.invite_only,
             "user": _who_am_i(request),
         }
-        return viewer.system_status(status) if viewer.is_viewer(request) else status
+        if viewer.is_viewer(request):
+            return viewer.system_status(status, getattr(request.state, "viewing", None))
+        return status
 
     def _who_am_i(request: Request) -> dict | None:
         user_id = getattr(request.state, "user_id", None)
@@ -406,6 +409,7 @@ def create_app(
         return request.app.state.sync.runs(limit=max(1, min(limit, 100)))
 
     api.include_router(build_people_router())
+    api.include_router(build_sharing_router())
     api.include_router(build_applications_router())
     api.include_router(build_dashboard_router())
     api.include_router(build_contacts_router())

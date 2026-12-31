@@ -22,7 +22,7 @@ from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoin
 from starlette.requests import Request
 from starlette.responses import Response
 
-from app import auth, tenancy, viewer
+from app import auth, sharing, tenancy, viewer
 from app.config import Settings
 from app.db import get_or_create_owner
 from app.models import User
@@ -124,7 +124,18 @@ class LocalOnlyMiddleware(BaseHTTPMiddleware):
             request.state.user_id = acting_user_id(request.app.state.sessions, session)
             if request.state.user_id is None:
                 return problem(401, "Sign in required.")
-            if session.role == "viewer" and is_api and not viewer.allowed(request.method, path):
+            view_as = request.headers.get(sharing.VIEW_AS_HEADER) if is_api else None
+            if view_as and session.role != "viewer":
+                # Looking at a tracker someone shared: their data, read-only, checked every time.
+                sharer = sharing.sharer_for(request.app.state.sessions, request.state.user_id,
+                                            view_as)
+                if sharer is None:
+                    return problem(403, "That tracker is not shared with you.")
+                request.state.role = "viewer"
+                request.state.user_id = sharer.id
+                request.state.viewing = sharer.display_name
+            if request.state.role == "viewer" and is_api \
+                    and not viewer.allowed(request.method, path):
                 return problem(403, "This is a view-only account.")
             expected = auth.session_token(self._settings.session_secret or "", session.nonce)
         else:

@@ -98,3 +98,6 @@
   .link { position: relative; }
   .badge { position: absolute; top: 2px; right: 2px; min-width: 16px; padding: 0 4px; line-height: 16px; font-size: 10px; }
 }
+
+.viewing { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 10px 24px; background: var(--accent-soft, var(--surface)); border-bottom: 1px solid var(--border); }
+@media (max-width: 800px) { .viewing { padding: 10px 16px; } }
