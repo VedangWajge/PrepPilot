@@ -5,6 +5,7 @@ import { getFollowupSettings, putFollowupSettings } from "../api/followups";
 import type { SystemStatus } from "../api/types";
 import { StatusChip } from "../components/StatusChip";
 import { GeminiSettings } from "./GeminiSettings";
+import { Account } from "./account/Account";
 import { People } from "./people/People";
 import { Sharing } from "./shared/Sharing";
 import styles from "./Settings.module.css";
@@ -173,6 +174,17 @@ export function Settings() {
           </div>
           <FollowupInterval />
           <GeminiSettings />
+          {data.user && (
+            <div className={styles.row}>
+              <dt>
+                Your account
+                <span className={`${styles.hint} muted`}>Name, your data, and leaving.</span>
+              </dt>
+              <dd>
+                <Account />
+              </dd>
+            </div>
+          )}
           {data.user && (
             <div className={styles.row}>
               <dt>

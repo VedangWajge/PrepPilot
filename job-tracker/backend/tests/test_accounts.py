@@ -14,7 +14,7 @@ from app.google.auth import GoogleAuth
 from app.main import create_app
 from app.migrate import upgrade
 from app.models import Application, Invite, User
-from app.secret_store import DbSecrets
+from app.secret_store import DbSecrets, ScopedSecrets
 from tests.test_hosted_login import SECRET, SITE, page_token, sign_in, stored_hash  # noqa: F401
 from tests.test_viewer_access import KEY, FakeFlow
 
@@ -39,8 +39,10 @@ def hosted(settings: Settings, stored_hash) -> Settings:  # noqa: F811
 
 
 def make_site(settings, session_factory, make_sync) -> TestClient:
-    google = GoogleAuth(settings.google_client_file, store=DbSecrets(session_factory, KEY),
-                        web_client=("an-id", "a-secret"), web_flow_factory=FakeFlow)
+    google = GoogleAuth(settings.google_client_file,
+                        store=ScopedSecrets(DbSecrets(session_factory, KEY)),
+                        web_client=("an-id", "a-secret"), web_flow_factory=FakeFlow,
+                        revoker=lambda token: True)
     app = create_app(settings, token="local-token", google=google,
                      session_factory=session_factory, sync=make_sync())
     return TestClient(app, base_url=SITE, follow_redirects=False)
