@@ -1,5 +1,7 @@
 /** The only way the app talks to the backend. Adds the session token to every request. */
 
+import { getViewingAs, VIEW_AS_HEADER } from "./viewing";
+
 const TOKEN_PLACEHOLDER = "__PREPPILOT_TOKEN__";
 export const TOKEN_HEADER = "X-PrepPilot-Token";
 
@@ -44,6 +46,8 @@ export async function api<T>(path: string, init: { method?: string; body?: unkno
     throw new ApiError(0, "No session token", "Open the app from the backend page (http://127.0.0.1:8765/).");
   }
   const headers: Record<string, string> = { [TOKEN_HEADER]: token };
+  const viewing = getViewingAs();
+  if (viewing) headers[VIEW_AS_HEADER] = viewing; // looking at a tracker someone shared
   if (init.body !== undefined) headers["Content-Type"] = "application/json";
   let response: Response;
   try {

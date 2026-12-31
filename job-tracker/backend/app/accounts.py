@@ -19,7 +19,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.config import EMAIL_SHAPE, Settings
-from app.models import Invite, User, utcnow
+from app.models import Invite, Share, User, utcnow
 from app.problems import problem
 
 MAX_PEOPLE = 100  # also the number of test users Google allows an unverified app
@@ -50,8 +50,10 @@ def may_join(session: Session, settings: Settings, email: str) -> bool:
     """True when this address may make a new account."""
     if not settings.invite_only:
         return True
-    return session.scalars(select(Invite).where(Invite.email == normalise(email))).first() \
-        is not None
+    email = normalise(email)
+    # Someone who has been shared with may come in to see what was shared (decision C13).
+    return (session.scalars(select(Invite).where(Invite.email == email)).first() is not None
+            or session.scalars(select(Share).where(Share.email == email)).first() is not None)
 
 
 def sign_in(session: Session, settings: Settings, email: str,
@@ -89,6 +91,8 @@ def bind_admin_email(session: Session, email: str | None) -> None:
     if first is not None and first.email is None and find_by_email(session, email) is None:
         first.email = normalise(email)
         first.is_admin = True
+        if first.display_name == "Me":
+            first.display_name = name_from(email)
 
 
 def remember_google_account(session: Session, user_id: str, email: str | None) -> None:
@@ -98,6 +102,8 @@ def remember_google_account(session: Session, user_id: str, email: str | None) -
     user = session.get(User, user_id)
     if user is not None and user.email is None and find_by_email(session, email) is None:
         user.email = normalise(email)
+        if user.display_name == "Me":
+            user.display_name = name_from(email)
 
 
 # -- the admin's list of people ---------------------------------------------------------------

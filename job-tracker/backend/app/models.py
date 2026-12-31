@@ -204,6 +204,21 @@ class User(IdAndTimestamps, Base):
     last_login_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
 
 
+class Share(IdAndTimestamps, Base):
+    """One person lets another look at their tracker, read-only (decision C13). The other person is
+    named by their Google address, so the share can exist before they have an account. This is not
+    an `Owned` table: the person being shared with must be able to read it too."""
+
+    __tablename__ = "share"
+    __table_args__ = (
+        UniqueConstraint("sharer_id", "email", name="uq_share_sharer_email"),
+        CheckConstraint("email = lower(email)", name="email_is_lower_case"),
+    )
+
+    sharer_id: Mapped[str] = mapped_column(ForeignKey("user.id"), index=True)
+    email: Mapped[str] = mapped_column(String(320), index=True)
+
+
 class Invite(IdAndTimestamps, Base):
     """An address the admin has let in while the site is invite-only. Removed once it signs in."""
 

@@ -9,6 +9,7 @@ import { Dashboard } from "./pages/dashboard/Dashboard";
 import { FollowupsPage } from "./pages/followups/FollowupsPage";
 import { Placeholder } from "./pages/Placeholder";
 import { Settings } from "./pages/Settings";
+import { SharedWithMe } from "./pages/shared/SharedWithMe";
 
 /** A view-only guest sees only the dashboard and applications. */
 function OwnerOnly({ children }: { children: React.ReactNode }) {
@@ -27,6 +28,7 @@ export function App() {
         <Route path="contacts/:id" element={<OwnerOnly><ContactPage /></OwnerOnly>} />
         <Route path="followups" element={<OwnerOnly><FollowupsPage /></OwnerOnly>} />
         <Route path="settings" element={<OwnerOnly><Settings /></OwnerOnly>} />
+        <Route path="shared" element={<OwnerOnly><SharedWithMe /></OwnerOnly>} />
         <Route path="*" element={<Placeholder title="Page not found">There is nothing at this address.</Placeholder>} />
       </Route>
     </Routes>
