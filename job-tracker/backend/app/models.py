@@ -305,7 +305,8 @@ class Communication(Owned, Base):
         CheckConstraint(one_of("channel", Channel), name="channel"),
         CheckConstraint(one_of("direction", Direction), name="direction"),
         CheckConstraint(one_of("source", CommunicationSource), name="source"),
-        UniqueConstraint("gmail_message_id", name="uq_communication_gmail_message_id"),
+        UniqueConstraint("owner_id", "gmail_message_id",
+                         name="uq_communication_owner_gmail_message_id"),
     )
 
     application_id: Mapped[str | None] = mapped_column(ForeignKey("application.id"), index=True)
@@ -411,7 +412,8 @@ class SheetBaseline(Owned, Base):
     """
 
     __tablename__ = "sheet_baseline"
-    __table_args__ = (UniqueConstraint("sheet_app_id", name="uq_sheet_baseline_sheet_app_id"),)
+    __table_args__ = (UniqueConstraint("owner_id", "sheet_app_id",
+                                      name="uq_sheet_baseline_owner_sheet_app_id"),)
 
     sheet_app_id: Mapped[str] = mapped_column(String(100))  # Sheet column R
     application_id: Mapped[str] = mapped_column(ForeignKey("application.id"), index=True)

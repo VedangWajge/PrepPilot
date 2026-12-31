@@ -1,3 +1,4 @@
+import threading
 from datetime import UTC, date, datetime, timedelta
 
 import pytest
@@ -279,13 +280,14 @@ def test_a_failure_halfway_leaves_the_data_untouched(
 def test_only_one_sync_runs_at_a_time(make_sync, session_factory):
     ready(session_factory)
     service = make_sync()
-    assert service._lock.acquire(blocking=False)
+    held = service._locks.setdefault("", threading.Lock())  # the one person of the local app
+    assert held.acquire(blocking=False)
     try:
         with pytest.raises(SyncBusy):
             service.run()
         assert service.run_if_ready() is None
     finally:
-        service._lock.release()
+        held.release()
 
 
 def test_old_runs_are_pruned(make_sync, session_factory, reader, monkeypatch):
