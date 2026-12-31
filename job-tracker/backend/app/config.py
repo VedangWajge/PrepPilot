@@ -35,7 +35,11 @@ ENV_VIEWER_EMAILS = "PREPPILOT_VIEWER_EMAILS"
 ENV_INVITE_ONLY = "PREPPILOT_INVITE_ONLY"
 # Hosted use: the owner's own Google address, so signing in with Google opens the owner's account.
 ENV_ADMIN_EMAIL = "PREPPILOT_ADMIN_EMAIL"
+# Hosted use: the link to a template copy of the tracker Sheet (with its Apps Script attached),
+# so each new person can "Make a copy" of it during set-up.
+ENV_SHEET_TEMPLATE_URL = "PREPPILOT_SHEET_TEMPLATE_URL"
 MIN_SECRET_LENGTH = 32
+SHEET_LINK = re.compile(r"^https://docs\.google\.com/spreadsheets/d/([A-Za-z0-9_-]{20,})(?:[/?#].*)?$")
 EMAIL_SHAPE = re.compile(r"^[^@\s,]+@[^@\s,]+\.[^@\s,]+$")
 
 
@@ -105,6 +109,7 @@ class Settings:
     viewer_emails: frozenset[str] = frozenset()
     invite_only: bool = True
     admin_email: str | None = None
+    sheet_template_url: str | None = None
 
     @classmethod
     def from_env(cls, env: Mapping[str, str] | None = None) -> Settings:
@@ -126,6 +131,7 @@ class Settings:
                    viewer_emails=parse_emails(env.get(ENV_VIEWER_EMAILS)),
                    invite_only=parse_switch(env.get(ENV_INVITE_ONLY), True),
                    admin_email=(env.get(ENV_ADMIN_EMAIL) or "").strip().lower() or None,
+                   sheet_template_url=(env.get(ENV_SHEET_TEMPLATE_URL) or "").strip() or None,
                    **where)
 
     @property
@@ -173,11 +179,20 @@ class Settings:
             if any(not EMAIL_SHAPE.match(e) for e in self.viewer_emails):
                 raise ConfigError(f"{ENV_VIEWER_EMAILS} must be email addresses, "
                                   "separated by commas.")
+        if self.sheet_template_url and not SHEET_LINK.match(self.sheet_template_url):
+            raise ConfigError(f"{ENV_SHEET_TEMPLATE_URL} must be the link to a Google Sheet "
+                              "(https://docs.google.com/spreadsheets/d/...).")
         if self.admin_email and not EMAIL_SHAPE.match(self.admin_email):
             raise ConfigError(f"{ENV_ADMIN_EMAIL} must be an email address.")
         if bool(self.google_client_id) != bool(self.google_client_secret):
             raise ConfigError(f"Set both {ENV_GOOGLE_CLIENT_ID} and {ENV_GOOGLE_CLIENT_SECRET}, "
                               "or neither.")
+
+    @property
+    def sheet_copy_url(self) -> str | None:
+        """The address that asks a person to make their own copy of the template Sheet."""
+        found = SHEET_LINK.match(self.sheet_template_url or "")
+        return f"https://docs.google.com/spreadsheets/d/{found.group(1)}/copy" if found else None
 
     @property
     def uses_sqlite(self) -> bool:
