@@ -66,7 +66,7 @@ def test_every_table_in_the_spec_exists(engine):
     assert tables == {
         "user", "application", "resume", "contact", "application_contact", "communication",
         "communication_summary", "followup", "draft", "activity", "setting", "sync_run",
-        "sheet_baseline", "intake_suggestion", "secret",
+        "sheet_baseline", "intake_suggestion", "secret", "invite",
     }
 
 

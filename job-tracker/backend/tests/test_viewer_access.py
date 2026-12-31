@@ -118,7 +118,7 @@ def site(hosted, session_factory, make_sync, seeded) -> TestClient:
 def sign_in_as_guest(site: TestClient, email: str = GUEST):
     """The whole round trip: start, Google, callback. Returns the callback's response."""
     FakeFlow.email = email
-    start = site.get("/login/viewer")
+    start = site.get("/login/google")
     assert start.status_code == 303 and start.headers["location"].startswith("https://accounts.")
     cookie = start.cookies.get(auth.OAUTH_COOKIE)
     browser = TestClient(site.app, base_url=SITE, follow_redirects=False)
@@ -160,15 +160,24 @@ def test_viewers_need_the_google_web_client_and_real_addresses(hosted):
 # -- signing in ----------------------------------------------------------------------------------
 
 
-def test_the_sign_in_page_offers_the_view_only_link_only_when_it_is_set_up(site, hosted):
-    assert "/login/viewer" in site.get("/").text
+def test_the_sign_in_page_offers_google_when_the_web_client_is_set_up(site, hosted):
+    assert "/login/google" in site.get("/").text
 
 
-def test_without_viewers_there_is_no_link_and_no_route(hosted, session_factory, make_sync, seeded):
-    client = build_site(dataclasses.replace(hosted, viewer_emails=frozenset()),
-                        session_factory, make_sync)
-    assert "/login/viewer" not in client.get("/").text
-    assert client.get("/login/viewer").status_code == 404
+def test_the_older_viewer_address_still_works_by_going_to_the_new_one(site):
+    assert site.get("/login/viewer").headers["location"] == "/login/google"
+
+
+def test_without_the_google_client_there_is_no_link_and_no_route(hosted, session_factory,
+                                                                make_sync, seeded):
+    plain = dataclasses.replace(hosted, google_client_id=None, google_client_secret=None,
+                                viewer_emails=frozenset())
+    google = GoogleAuth(plain.google_client_file, store=DbSecrets(session_factory, KEY))
+    app = create_app(plain, token="local-token", google=google, session_factory=session_factory,
+                     sync=make_sync())
+    client = TestClient(app, base_url=SITE, follow_redirects=False)
+    assert "/login/google" not in client.get("/").text
+    assert client.get("/login/google").status_code == 404
 
 
 def test_a_listed_account_gets_a_hardened_viewer_session_asking_only_who_they_are(site):
@@ -185,7 +194,7 @@ def test_a_listed_account_gets_a_hardened_viewer_session_asking_only_who_they_ar
 
 def test_an_account_not_on_the_list_gets_nothing(site):
     browser, back = sign_in_as_guest(site, OTHER)
-    assert back.status_code == 403 and "not on the list" in back.text
+    assert back.status_code == 403 and "invite-only" in back.text
     assert auth.COOKIE not in back.headers.get("set-cookie", "")
     assert browser.get("/api/dashboard").status_code == 401
 
@@ -200,10 +209,10 @@ def test_an_unverified_email_or_a_rejected_code_gets_nothing(site):
 
 
 def test_a_callback_without_this_browsers_cookie_or_the_right_state_is_refused(site):
-    site.get("/login/viewer")
+    site.get("/login/google")
     stranger = TestClient(site.app, base_url=SITE, follow_redirects=False)
     assert stranger.get("/google/callback?state=STATE9&code=c").status_code == 400
-    start = site.get("/login/viewer").cookies.get(auth.OAUTH_COOKIE)
+    start = site.get("/login/google").cookies.get(auth.OAUTH_COOKIE)
     stranger.cookies.set(auth.OAUTH_COOKIE, start, domain="preppilot-test.example", path="/google")
     assert stranger.get("/google/callback?state=WRONG&code=c").status_code == 400
 

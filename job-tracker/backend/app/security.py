@@ -47,8 +47,8 @@ HOSTED_HEADERS = {
 # Reachable without signing in: the sign-in page itself, and the host's health check.
 # The Google callback is open because the browser arrives from Google and, with a SameSite=Strict
 # session cookie, sends none; it is guarded by its own state cookie instead (see main.py).
-OPEN_PATHS = frozenset({"/", "/login", "/login.css", "/login/viewer", "/logout", "/api/health",
-                        "/google/callback"})
+OPEN_PATHS = frozenset({"/", "/login", "/login.css", "/login/google", "/login/viewer", "/logout",
+                        "/api/health", "/google/callback"})
 
 
 def new_token() -> str:
@@ -83,7 +83,7 @@ def acting_user_id(sessions: sessionmaker[DbSession], found: auth.Session) -> st
     with sessions.begin() as db:
         if found.role == "user":
             user = db.get(User, found.user_id or "")
-            return user.id if user is not None else None
+            return user.id if user is not None and user.disabled_at is None else None
         return get_or_create_owner(db).id
 
 

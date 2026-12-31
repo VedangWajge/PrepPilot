@@ -31,12 +31,27 @@ ENV_GOOGLE_CLIENT_ID = "PREPPILOT_GOOGLE_CLIENT_ID"
 ENV_GOOGLE_CLIENT_SECRET = "PREPPILOT_GOOGLE_CLIENT_SECRET"
 # Hosted use: Google accounts (comma-separated emails) that may look but not change anything.
 ENV_VIEWER_EMAILS = "PREPPILOT_VIEWER_EMAILS"
+# Hosted use: "true" (the default) lets in only invited Google accounts; "false" lets in anyone.
+ENV_INVITE_ONLY = "PREPPILOT_INVITE_ONLY"
+# Hosted use: the owner's own Google address, so signing in with Google opens the owner's account.
+ENV_ADMIN_EMAIL = "PREPPILOT_ADMIN_EMAIL"
 MIN_SECRET_LENGTH = 32
 EMAIL_SHAPE = re.compile(r"^[^@\s,]+@[^@\s,]+\.[^@\s,]+$")
 
 
 class ConfigError(Exception):
     """The settings are unusable. The message says how to fix them."""
+
+
+def parse_switch(text: str | None, default: bool) -> bool:
+    """An on/off setting from the environment. Anything it does not recognise is the default,
+    which for the invite-only switch is the safe one (on)."""
+    value = (text or "").strip().lower()
+    if value in ("1", "true", "yes", "on"):
+        return True
+    if value in ("0", "false", "no", "off"):
+        return False
+    return default
 
 
 def parse_emails(text: str | None) -> frozenset[str]:
@@ -88,6 +103,8 @@ class Settings:
     google_client_id: str | None = None
     google_client_secret: str | None = field(default=None, repr=False)
     viewer_emails: frozenset[str] = frozenset()
+    invite_only: bool = True
+    admin_email: str | None = None
 
     @classmethod
     def from_env(cls, env: Mapping[str, str] | None = None) -> Settings:
@@ -107,6 +124,8 @@ class Settings:
                    google_client_id=(env.get(ENV_GOOGLE_CLIENT_ID) or "").strip() or None,
                    google_client_secret=(env.get(ENV_GOOGLE_CLIENT_SECRET) or "").strip() or None,
                    viewer_emails=parse_emails(env.get(ENV_VIEWER_EMAILS)),
+                   invite_only=parse_switch(env.get(ENV_INVITE_ONLY), True),
+                   admin_email=(env.get(ENV_ADMIN_EMAIL) or "").strip().lower() or None,
                    **where)
 
     @property
@@ -154,6 +173,8 @@ class Settings:
             if any(not EMAIL_SHAPE.match(e) for e in self.viewer_emails):
                 raise ConfigError(f"{ENV_VIEWER_EMAILS} must be email addresses, "
                                   "separated by commas.")
+        if self.admin_email and not EMAIL_SHAPE.match(self.admin_email):
+            raise ConfigError(f"{ENV_ADMIN_EMAIL} must be an email address.")
         if bool(self.google_client_id) != bool(self.google_client_secret):
             raise ConfigError(f"Set both {ENV_GOOGLE_CLIENT_ID} and {ENV_GOOGLE_CLIENT_SECRET}, "
                               "or neither.")

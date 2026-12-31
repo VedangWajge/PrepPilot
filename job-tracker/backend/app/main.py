@@ -8,6 +8,7 @@ import html
 import logging
 from collections.abc import Callable
 from contextlib import asynccontextmanager
+from functools import partial
 from urllib.parse import parse_qs
 
 from fastapi import APIRouter, FastAPI, Request
@@ -16,7 +17,8 @@ from pydantic import BaseModel, ConfigDict
 from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
-from app import __version__, auth, tenancy, viewer
+from app import __version__, accounts, auth, tenancy, viewer
+from app.accounts import build_router as build_people_router
 from app.ai.api import build_router as build_ai_router
 from app.ai.provider import ClaudeHandoff, Provider
 from app.ai.summaries import build_router as build_summaries_router
@@ -32,7 +34,7 @@ from app.communications import build_router as build_communications_router
 from app.config import Settings
 from app.contacts import build_router as build_contacts_router
 from app.dashboard import build_router as build_dashboard_router
-from app.db import database_url, make_engine, make_session_factory
+from app.db import database_url, get_or_create_owner, make_engine, make_session_factory
 from app.followups import build_router as build_followups_router
 from app.google.auth import (
     SERVICE,
@@ -86,6 +88,11 @@ def create_app(
         make_engine(database_url(settings))
     )
     # Hosted, there is no OS keyring: secrets are encrypted into the database instead.
+    if settings.hosted:  # the owner's account exists, is the admin, and knows its Google address
+        with session_factory.begin() as boot:
+            owner = get_or_create_owner(boot)
+            owner.is_admin = True
+            accounts.bind_admin_email(boot, settings.admin_email)
     secret_store = None
     if settings.hosted:
         db_secrets = DbSecrets(session_factory, settings.encryption_key or "")
@@ -140,7 +147,8 @@ def create_app(
     install_problem_handlers(app)
 
     limiter = auth.LoginLimiter()
-    viewers_enabled = bool(settings.hosted and settings.viewer_emails and google.web)
+    google_signin = bool(settings.hosted and google.web)
+    sign_in_page = partial(auth.login_page, google=google_signin, invite_only=settings.invite_only)
 
     @app.get("/", response_class=HTMLResponse, include_in_schema=False)
     def index(request: Request) -> HTMLResponse:
@@ -149,7 +157,7 @@ def create_app(
         if settings.hosted:
             session = session_of(settings, request)
             if session is None:
-                return HTMLResponse(auth.login_page(viewer=viewers_enabled))
+                return HTMLResponse(sign_in_page())
             page_token = auth.session_token(settings.session_secret or "", session.nonce)
         built = settings.frontend_dist / "index.html"
         if built.is_file():
@@ -169,9 +177,8 @@ def create_app(
             wait = limiter.blocked_for(address)
             if wait:
                 return HTMLResponse(
-                    auth.login_page(
-                        f"Too many wrong passwords. Try again in {wait // 60 + 1} minutes.",
-                        viewer=viewers_enabled),
+                    sign_in_page(
+                        f"Too many wrong passwords. Try again in {wait // 60 + 1} minutes."),
                     status_code=429, headers={"Retry-After": str(wait)})
             if int(request.headers.get("content-length") or 0) > 4096:
                 return problem(413, "That request is too large.")
@@ -181,9 +188,7 @@ def create_app(
             right = await asyncio.to_thread(auth.verify_password, password, settings.password_hash)
             if not right:
                 await asyncio.sleep(limiter.failed(address))
-                return HTMLResponse(
-                    auth.login_page("That password is not right.", viewer=viewers_enabled),
-                    status_code=401)
+                return HTMLResponse(sign_in_page("That password is not right."), status_code=401)
             limiter.succeeded(address)
             reply = RedirectResponse("/", status_code=303)
             reply.set_cookie(auth.COOKIE, auth.new_session(settings.session_secret or ""),
@@ -191,44 +196,54 @@ def create_app(
                              samesite="strict", path="/")
             return reply
 
-        @app.get("/login/viewer", include_in_schema=False)
-        def login_viewer() -> Response:
-            """Starts the view-only sign-in: Google says who the person is, and only an address
-            on PREPPILOT_VIEWER_EMAILS gets in (see /google/callback)."""
-            if not viewers_enabled:
-                return HTMLResponse(auth.login_page("View-only sign-in is not set up."),
+        @app.get("/login/google", include_in_schema=False)
+        def login_google() -> Response:
+            """Starts signing in with Google. Google only says who the person is; whether that
+            address may come in is decided in `signin_callback` (see app/accounts.py)."""
+            if not google_signin:
+                return HTMLResponse(sign_in_page("Signing in with Google is not set up."),
                                     status_code=404)
-            url, state, verifier = google.begin_viewer(f"{settings.origin}/google/callback")
+            url, state, verifier = google.begin_identity(f"{settings.origin}/google/callback")
             reply = RedirectResponse(url, status_code=303)
             reply.set_cookie(auth.OAUTH_COOKIE,
                              auth.seal(settings.session_secret or "",
                                        {"state": state, "verifier": verifier,
-                                        "purpose": "viewer"}),
+                                        "purpose": "signin"}),
                              max_age=auth.OAUTH_SECONDS, httponly=True, secure=True,
                              samesite="lax", path="/google")
             return reply
 
-        def viewer_callback(request: Request, held: dict[str, str]) -> Response:
+        @app.get("/login/viewer", include_in_schema=False)
+        def login_viewer() -> Response:
+            return RedirectResponse("/login/google", status_code=303)  # the older address
+
+        def signin_callback(request: Request, held: dict[str, str]) -> Response:
             query = request.query_params
             session_cookie: str | None = None
-            if query.get("error") or not query.get("code"):
-                text = "Google sign-in was cancelled."
-            else:
+            text = "Google sign-in was cancelled."
+            ok_text = "Welcome to PrepPilot."
+            if not (query.get("error") or not query.get("code")):
                 try:
-                    email = request.app.state.google.finish_viewer(
+                    email = request.app.state.google.finish_identity(
                         f"{settings.origin}/google/callback", query["code"],
                         held.get("verifier", ""))
                 except GoogleAuthError as exc:
-                    text, email = html.escape(str(exc)), None
+                    text = html.escape(str(exc))
                 else:
-                    text = "That Google account is not on the list of people who may view."
-                    if email in settings.viewer_emails:
-                        session_cookie = auth.new_session(settings.session_secret or "",
-                                                          viewer_email=email)
+                    with session_factory.begin() as db:
+                        result = accounts.sign_in(db, settings, email)
+                        user_id = result.user.id if result.user else None
+                    secret = settings.session_secret or ""
+                    if user_id is not None:
+                        session_cookie = auth.new_session(secret, user_id=user_id)
+                    elif result.viewer:
+                        session_cookie = auth.new_session(secret, viewer_email=email)
+                        ok_text = ("You can look at the dashboard and applications, but not "
+                                   "change anything.")
+                    else:
+                        text = html.escape(result.reason or "That account cannot sign in.")
             if session_cookie:
-                reply = HTMLResponse(auth.notice_page(
-                    "Signed in", "You can look at the dashboard and applications, but not change "
-                    "anything.", "Continue", ok=True))
+                reply = HTMLResponse(auth.notice_page("Signed in", ok_text, "Continue", ok=True))
                 reply.set_cookie(auth.COOKIE, session_cookie, max_age=auth.SESSION_SECONDS,
                                  httponly=True, secure=True, samesite="strict", path="/")
             else:
@@ -250,8 +265,8 @@ def create_app(
             if held is None or not hmac.compare_digest(
                     held.get("state", ""), query.get("state", "")):
                 problem_text = "That sign-in did not start here, or it took too long. Try again."
-            elif held.get("purpose") == "viewer":
-                return viewer_callback(request, held)
+            elif held.get("purpose") in ("signin", "viewer"):
+                return signin_callback(request, held)
             elif query.get("error") or not query.get("code"):
                 problem_text = "Google sign-in was cancelled. Nothing was saved."
             else:
@@ -264,6 +279,10 @@ def create_app(
                             held.get("verifier", ""))
                 except GoogleAuthError as exc:
                     problem_text = str(exc)
+                else:
+                    if held.get("user"):  # remember which address the owner's Google account is
+                        with session_factory.begin() as db:
+                            accounts.remember_google_account(db, held["user"], status.account)
             if problem_text is None:
                 who = html.escape(status.account or "your Google account")
                 page = auth.notice_page("Connected", f"Google is connected as {who}.",
@@ -310,8 +329,20 @@ def create_app(
                      "last_run": runs[0] if runs else None},
             "backup": request.app.state.backups.status(),
             "role": "owner",
+            "invite_only": settings.invite_only,
+            "user": _who_am_i(request),
         }
         return viewer.system_status(status) if viewer.is_viewer(request) else status
+
+    def _who_am_i(request: Request) -> dict | None:
+        user_id = getattr(request.state, "user_id", None)
+        if not (settings.hosted and user_id):
+            return None
+        with request.app.state.sessions() as session:
+            user = session.get(User, user_id)
+        if user is None:
+            return None
+        return {"name": user.display_name, "email": user.email, "is_admin": user.is_admin}
 
     @api.post("/google/connect")
     def google_connect(request: Request) -> JSONResponse:
@@ -374,6 +405,7 @@ def create_app(
     def sync_runs(request: Request, limit: int = 20) -> list[dict]:
         return request.app.state.sync.runs(limit=max(1, min(limit, 100)))
 
+    api.include_router(build_people_router())
     api.include_router(build_applications_router())
     api.include_router(build_dashboard_router())
     api.include_router(build_contacts_router())
@@ -416,7 +448,8 @@ async def _backup_loop(service: BackupService | ManagedBackups, interval: float)
 
 def _user_ids(sessions: sessionmaker[Session]) -> list[str]:
     with sessions() as session:
-        return list(session.scalars(select(User.id).order_by(User.created_at)))
+        return list(session.scalars(select(User.id).where(User.disabled_at.is_(None))
+                                    .order_by(User.created_at)))
 
 
 async def _sync_loop(service: SyncService, interval: float,

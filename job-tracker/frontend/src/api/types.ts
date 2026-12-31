@@ -13,6 +13,9 @@ export interface SystemStatus {
   app_version: string;
   google: { connected: boolean; account: string | null; client_configured: boolean };
   sync: { ready: boolean; not_ready_reason: string | null; last_run: SyncRun | null };
+  /** Who is signed in. Only on the hosted site. */
+  user?: { name: string; email: string | null; is_admin: boolean } | null;
+  invite_only?: boolean;
 }
 
 export interface ApplicationSummary {

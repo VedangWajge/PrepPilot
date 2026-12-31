@@ -5,6 +5,7 @@ import { getFollowupSettings, putFollowupSettings } from "../api/followups";
 import type { SystemStatus } from "../api/types";
 import { StatusChip } from "../components/StatusChip";
 import { GeminiSettings } from "./GeminiSettings";
+import { People } from "./people/People";
 import styles from "./Settings.module.css";
 
 function formatTime(iso: string): string {
@@ -171,6 +172,17 @@ export function Settings() {
           </div>
           <FollowupInterval />
           <GeminiSettings />
+          {data.user?.is_admin && (
+            <div className={styles.row}>
+              <dt>
+                People
+                <span className={`${styles.hint} muted`}>Who can sign in to this site.</span>
+              </dt>
+              <dd>
+                <People />
+              </dd>
+            </div>
+          )}
           <div className={styles.row}>
             <dt>Version</dt>
             <dd className="num">{data.app_version}</dd>
