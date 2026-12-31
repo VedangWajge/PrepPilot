@@ -47,7 +47,7 @@ HOSTED_HEADERS = {
 # Reachable without signing in: the sign-in page itself, and the host's health check.
 # The Google callback is open because the browser arrives from Google and, with a SameSite=Strict
 # session cookie, sends none; it is guarded by its own state cookie instead (see main.py).
-OPEN_PATHS = frozenset({"/", "/login", "/login.css", "/login/google", "/login/viewer", "/logout",
+OPEN_PATHS = frozenset({"/", "/login", "/login.css", "/login/google", "/logout",
                         "/api/health", "/google/callback"})
 
 
@@ -67,14 +67,10 @@ def client_address(request: Request) -> str:
 
 
 def session_of(settings: Settings, request: Request) -> auth.Session | None:
-    """The signed-in session, or None (also when the app is not hosted). A viewer's session ends
-    the moment their address leaves PREPPILOT_VIEWER_EMAILS."""
+    """The signed-in session, or None (also when the app is not hosted)."""
     if not settings.hosted or not settings.session_secret:
         return None
-    found = auth.parse_session(settings.session_secret, request.cookies.get(auth.COOKIE))
-    if found and found.role == "viewer" and found.email not in settings.viewer_emails:
-        return None
-    return found
+    return auth.parse_session(settings.session_secret, request.cookies.get(auth.COOKIE))
 
 
 def acting_user_id(sessions: sessionmaker[DbSession], found: auth.Session) -> str | None:

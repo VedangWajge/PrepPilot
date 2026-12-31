@@ -80,21 +80,18 @@ OWNER = "owner"
 @dataclass(frozen=True)
 class Session:
     nonce: str
-    role: str  # "owner" (the password), "viewer" (a guest) or "user" (a signed-in account)
-    email: str | None = None  # the viewer's Google address (checked against the list on every use)
+    role: str  # "owner" (the password) or "user" (a signed-in account)
     user_id: str | None = None  # the account a "user" session belongs to
 
 
-def new_session(secret: str, now: float | None = None, viewer_email: str | None = None,
-                user_id: str | None = None) -> str:
+def new_session(secret: str, now: float | None = None, user_id: str | None = None) -> str:
     """A cookie value: expiry, a random id, who it is for, and a signature over all three.
-    `who` is "owner", "v" and the viewer's address (so removing them from the list ends it), or
-    "u" and an account id."""
+    `who` is "owner", or "u" and an account id."""
     expires = int((time.time() if now is None else now) + SESSION_SECONDS)
     if user_id is not None:
         who = "u" + _b64(user_id.encode())
     else:
-        who = OWNER if viewer_email is None else "v" + _b64(viewer_email.lower().encode())
+        who = OWNER
     body = f"{expires}.{secrets.token_urlsafe(16)}.{who}"
     return f"{body}.{_sign(secret, body)}"
 
@@ -109,8 +106,6 @@ def parse_session(secret: str, value: str | None, now: float | None = None) -> S
             return None
         if who == OWNER:
             return Session(nonce, "owner")
-        if who.startswith("v") and len(who) > 1:
-            return Session(nonce, "viewer", _unb64(who[1:]).decode())
         if who.startswith("u") and len(who) > 1:
             return Session(nonce, "user", user_id=_unb64(who[1:]).decode())
     except ValueError:

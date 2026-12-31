@@ -37,7 +37,6 @@ def find_by_email(session: Session, email: str) -> User | None:
 class SignInResult:
     user: User | None
     reason: str | None = None  # why not, in words for the person who was turned away
-    viewer: bool = False  # the address is on the older view-only list
 
 
 def name_from(email: str) -> str:
@@ -68,8 +67,6 @@ def sign_in(session: Session, settings: Settings, email: str,
             return SignInResult(None, "This account has been turned off. Ask the owner.")
         user.last_login_at = now
         return SignInResult(user)
-    if email in settings.viewer_emails:  # the older view-only list, until sharing replaces it
-        return SignInResult(None, viewer=True)
     if not may_join(session, settings, email):
         return SignInResult(None, "This site is invite-only, and that Google account has not "
                                   "been invited. Ask the owner to add it.")

@@ -232,8 +232,6 @@ class GoogleAuth:
             raise GoogleAuthError("Google did not confirm an email address for this account.")
         return email.lower()
 
-    begin_viewer = begin_identity  # the older names, removed with the view-only list
-    finish_viewer = finish_identity
 
     def _save(self, creds: Any, inner: dict[str, Any]) -> GoogleStatus:
         if not creds.refresh_token:
