@@ -25,6 +25,7 @@ from typing import Any
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session, sessionmaker
 
+from app import tenancy
 from app.db import get_or_create_owner
 from app.duplicates import Listing, duplicate_check, norm, norm_url
 from app.google.sheets_reader import NotConnected, SheetsReader
@@ -376,7 +377,8 @@ class SyncService:
         self._reader = reader
         self._is_connected = is_connected
         self._clock = clock
-        self._lock = threading.Lock()
+        self._guard = threading.Lock()
+        self._locks: dict[str, threading.Lock] = {}  # one sync at a time for each person
 
     def readiness(self) -> str | None:
         """None when a sync can run; otherwise why it can't."""
@@ -391,18 +393,32 @@ class SyncService:
         reason = self.readiness()
         if reason:
             raise SyncNotReady(reason)
-        if not self._lock.acquire(blocking=False):
+        with self._guard:
+            lock = self._locks.setdefault(tenancy.current_user_id() or "", threading.Lock())
+        if not lock.acquire(blocking=False):
             raise SyncBusy("A sync is already running.")
         try:
             return self._run()
         finally:
-            self._lock.release()
+            lock.release()
 
     def run_if_ready(self) -> dict[str, Any] | None:
         try:
             return self.run()
         except (SyncNotReady, SyncBusy):
             return None
+
+    def run_for_everyone(self, user_ids: list[str]) -> None:
+        """The background sync on a shared site: each person's own Sheet, one after another. One
+        person's failure never stops the others."""
+        for user_id in user_ids:
+            with tenancy.acting_as(user_id):
+                try:
+                    self.run_if_ready()
+                except SyncFailed:
+                    pass  # already recorded in that person's run history
+                except Exception as exc:  # keep going with the next person
+                    log.warning("background sync error: %s", type(exc).__name__)
 
     def _run(self) -> dict[str, Any]:
         started = self._clock()

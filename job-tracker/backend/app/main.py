@@ -6,20 +6,23 @@ import asyncio
 import hmac
 import html
 import logging
+from collections.abc import Callable
 from contextlib import asynccontextmanager
 from urllib.parse import parse_qs
 
 from fastapi import APIRouter, FastAPI, Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response
 from pydantic import BaseModel, ConfigDict
+from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
-from app import __version__, auth, viewer
+from app import __version__, auth, tenancy, viewer
 from app.ai.api import build_router as build_ai_router
 from app.ai.provider import ClaudeHandoff, Provider
 from app.ai.summaries import build_router as build_summaries_router
 from app.ai_providers.api import build_router as build_ai_settings_router
 from app.ai_providers.gemini import Http
+from app.ai_providers.keystore import NAME as GEMINI_KEY_NAME
 from app.ai_providers.keystore import GeminiKey
 from app.ai_providers.registry import Registry
 from app.application_writes import build_write_router
@@ -31,10 +34,17 @@ from app.contacts import build_router as build_contacts_router
 from app.dashboard import build_router as build_dashboard_router
 from app.db import database_url, make_engine, make_session_factory
 from app.followups import build_router as build_followups_router
-from app.google.auth import GoogleAuth, GoogleAuthError, GoogleNotConfigured
+from app.google.auth import (
+    SERVICE,
+    TOKEN_KEY,
+    GoogleAuth,
+    GoogleAuthError,
+    GoogleNotConfigured,
+)
 from app.google.sheets_reader import GoogleSheetsReader, InvalidSheetId, extract_sheet_id
+from app.models import User
 from app.problems import install_problem_handlers, problem
-from app.secret_store import DbSecrets
+from app.secret_store import DbSecrets, ScopedSecrets, adopt_unscoped_secrets
 from app.security import LocalOnlyMiddleware, client_address, new_token, session_of
 from app.settings_store import SHEET_ID, get_setting, set_setting
 from app.sync import SyncBusy, SyncFailed, SyncNotReady, SyncService
@@ -76,8 +86,14 @@ def create_app(
         make_engine(database_url(settings))
     )
     # Hosted, there is no OS keyring: secrets are encrypted into the database instead.
-    secret_store = DbSecrets(session_factory, settings.encryption_key or "") if settings.hosted \
-        else None
+    secret_store = None
+    if settings.hosted:
+        db_secrets = DbSecrets(session_factory, settings.encryption_key or "")
+        # Secrets saved before there were accounts belonged to the first user; each person now
+        # has their own copy of every secret (decision C13).
+        adopt_unscoped_secrets(session_factory, db_secrets,
+                               [(SERVICE, TOKEN_KEY), (SERVICE, GEMINI_KEY_NAME)])
+        secret_store = ScopedSecrets(db_secrets)
     if google is None:
         web_client = ((settings.google_client_id, settings.google_client_secret)
                       if settings.hosted and settings.google_client_id
@@ -99,7 +115,9 @@ def create_app(
     async def lifespan(app: FastAPI):
         tasks = []
         if settings.sync_interval_seconds > 0:
-            tasks.append(asyncio.create_task(_sync_loop(sync, settings.sync_interval_seconds)))
+            tasks.append(asyncio.create_task(
+                _sync_loop(sync, settings.sync_interval_seconds,
+                           (lambda: _user_ids(session_factory)) if settings.hosted else None)))
         if settings.backup_check_seconds > 0 and settings.uses_sqlite:
             tasks.append(asyncio.create_task(_backup_loop(backups, settings.backup_check_seconds)))
         yield
@@ -238,9 +256,12 @@ def create_app(
                 problem_text = "Google sign-in was cancelled. Nothing was saved."
             else:
                 try:
-                    status = request.app.state.google.finish_web(
-                        f"{settings.origin}/google/callback", query["code"],
-                        held.get("verifier", ""))
+                    # The browser arrives from Google without its session cookie, so the person
+                    # who started the connection comes from the signed cookie instead.
+                    with tenancy.acting_as(held.get("user") or None):
+                        status = request.app.state.google.finish_web(
+                            f"{settings.origin}/google/callback", query["code"],
+                            held.get("verifier", ""))
                 except GoogleAuthError as exc:
                     problem_text = str(exc)
             if problem_text is None:
@@ -304,7 +325,8 @@ def create_app(
             reply = JSONResponse({"authorization_url": url})
             reply.set_cookie(auth.OAUTH_COOKIE,
                              auth.seal(settings.session_secret or "",
-                                       {"state": state, "verifier": verifier}),
+                                       {"state": state, "verifier": verifier,
+                                        "user": tenancy.current_user_id() or ""}),
                              max_age=auth.OAUTH_SECONDS, httponly=True, secure=True,
                              samesite="lax", path="/google")
             return reply
@@ -392,11 +414,21 @@ async def _backup_loop(service: BackupService | ManagedBackups, interval: float)
         await asyncio.sleep(interval)
 
 
-async def _sync_loop(service: SyncService, interval: float) -> None:
-    """Syncs at start-up and then every `interval` seconds. Never lets an error end the loop."""
+def _user_ids(sessions: sessionmaker[Session]) -> list[str]:
+    with sessions() as session:
+        return list(session.scalars(select(User.id).order_by(User.created_at)))
+
+
+async def _sync_loop(service: SyncService, interval: float,
+                     user_ids: Callable[[], list[str]] | None = None) -> None:
+    """Syncs at start-up and then every `interval` seconds. Hosted, that is every person's own
+    Sheet in turn. Never lets an error end the loop."""
     while True:
         try:
-            await asyncio.to_thread(service.run_if_ready)
+            if user_ids is None:
+                await asyncio.to_thread(service.run_if_ready)
+            else:
+                await asyncio.to_thread(lambda: service.run_for_everyone(user_ids()))
         except SyncFailed:
             pass  # already recorded in the run history
         except Exception as exc:  # keep the loop alive

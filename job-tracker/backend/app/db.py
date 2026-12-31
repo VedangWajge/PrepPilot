@@ -6,6 +6,7 @@ from sqlalchemy import Engine, create_engine, event, select
 from sqlalchemy.engine import URL, make_url
 from sqlalchemy.orm import Session, sessionmaker
 
+from app import tenancy
 from app.config import Settings
 from app.models import User
 
@@ -48,9 +49,21 @@ def make_session_factory(engine: Engine) -> sessionmaker[Session]:
     return sessionmaker(engine, expire_on_commit=False)
 
 
+def first_user(session: Session) -> User | None:
+    """The oldest user: the owner of the data that existed before there were accounts."""
+    return session.scalars(select(User).order_by(User.created_at, User.id).limit(1)).first()
+
+
 def get_or_create_owner(session: Session) -> User:
-    """The single user of Phase 1, created on first use."""
-    owner = session.scalars(select(User).order_by(User.created_at).limit(1)).first()
+    """The person whose data is being handled: the signed-in user when a request (or a job) is
+    acting as one, otherwise the single user of the local app, created on first use."""
+    acting = tenancy.current_user_id()
+    if acting is not None:
+        found = session.get(User, acting)
+        if found is None:
+            raise tenancy.TenantViolation("That account no longer exists.")
+        return found
+    owner = first_user(session)
     if owner is None:
         owner = User()
         session.add(owner)

@@ -15,12 +15,17 @@ from __future__ import annotations
 import hmac
 import secrets
 
+from sqlalchemy.orm import Session as DbSession
+from sqlalchemy.orm import sessionmaker
+from starlette.concurrency import run_in_threadpool
 from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
 from starlette.requests import Request
 from starlette.responses import Response
 
-from app import auth, viewer
+from app import auth, tenancy, viewer
 from app.config import Settings
+from app.db import get_or_create_owner
+from app.models import User
 from app.problems import problem
 
 TOKEN_HEADER = "X-PrepPilot-Token"
@@ -72,6 +77,16 @@ def session_of(settings: Settings, request: Request) -> auth.Session | None:
     return found
 
 
+def acting_user_id(sessions: sessionmaker[DbSession], found: auth.Session) -> str | None:
+    """Whose data this session reads and writes, or None when the account is gone. The password
+    and view-only sessions use the first user (the owner); an account session uses its own."""
+    with sessions.begin() as db:
+        if found.role == "user":
+            user = db.get(User, found.user_id or "")
+            return user.id if user is not None else None
+        return get_or_create_owner(db).id
+
+
 class LocalOnlyMiddleware(BaseHTTPMiddleware):
     def __init__(self, app, settings: Settings, token: str) -> None:
         super().__init__(app)
@@ -79,8 +94,9 @@ class LocalOnlyMiddleware(BaseHTTPMiddleware):
         self._token = token
 
     async def dispatch(self, request: Request, call_next: RequestResponseEndpoint) -> Response:
-        denied = self._check(request)
-        response = denied if denied is not None else await call_next(request)
+        denied = await run_in_threadpool(self._check, request)
+        with tenancy.acting_as(getattr(request.state, "user_id", None)):
+            response = denied if denied is not None else await call_next(request)
         for name, value in SECURITY_HEADERS.items():
             response.headers[name] = value
         if self._settings.hosted:
@@ -105,6 +121,9 @@ class LocalOnlyMiddleware(BaseHTTPMiddleware):
             if session is None:
                 return problem(401, "Sign in required.")
             request.state.role = session.role
+            request.state.user_id = acting_user_id(request.app.state.sessions, session)
+            if request.state.user_id is None:
+                return problem(401, "Sign in required.")
             if session.role == "viewer" and is_api and not viewer.allowed(request.method, path):
                 return problem(403, "This is a view-only account.")
             expected = auth.session_token(self._settings.session_secret or "", session.nonce)
