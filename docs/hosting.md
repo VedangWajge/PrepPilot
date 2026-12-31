@@ -61,9 +61,11 @@ The app asks only for read-only Sheets access and your account's email.
 
 ## 4. Create the Render service
 
-1. Render builds from your GitHub repository. In Render choose **New >
-   Blueprint**, pick the PrepPilot repository, and accept `render.yaml` (a free Docker web service
-   named `preppilot`). If the name is taken, pick another and use that in the addresses below.
+1. Render builds from your GitHub repository. In Render choose **New > Web Service**, pick the
+   PrepPilot repository, and set: Runtime **Docker**, Dockerfile path `./Dockerfile`, Instance type
+   **Free**, Health check path `/api/health`, and Auto-Deploy **Off** (deploys are manual). Name it
+   `preppilot`; if the name is taken, pick another and use that in the addresses below. Enter the
+   settings below by hand under Environment (`render.yaml` lists the same names for reference).
 2. Render asks for each value marked `sync: false`:
 
    | Setting | Value |
@@ -72,6 +74,9 @@ The app asks only for read-only Sheets access and your account's email.
    | `DATABASE_URL` | the Neon direct connection string |
    | `PREPPILOT_PASSWORD_HASH`, `PREPPILOT_SESSION_SECRET`, `PREPPILOT_ENCRYPTION_KEY` | from step 1 |
    | `PREPPILOT_GOOGLE_CLIENT_ID`, `PREPPILOT_GOOGLE_CLIENT_SECRET` | from step 3 |
+   | `PREPPILOT_ADMIN_EMAIL` | your Google address: you become the admin who invites people |
+   | `PREPPILOT_INVITE_ONLY` | `true` (the default). `false` lets anyone with a Google account join |
+   | `PREPPILOT_SHEET_TEMPLATE_URL` | the template Sheet's address, so new people can Make a copy (see `docs/new-user-setup.md`) |
 
 3. Deploy. The first build takes a few minutes. The service must show as live and pass its health
    check (`/api/health`).
