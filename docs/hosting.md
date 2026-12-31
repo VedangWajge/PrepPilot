@@ -95,17 +95,16 @@ names the setting but never shows a value.
 
 To let a relative see your dashboard and applications without being able to change anything:
 
-1. Add their Google address to `PREPPILOT_VIEWER_EMAILS` in Render (several: separate with commas)
-   and redeploy.
+1. In PrepPilot open Settings, then Sharing, and add their Google address. No redeploy is needed.
 2. If your Google OAuth consent screen is in **Testing**, also add their address under **Audience /
    Test users** in Google Cloud, or Google will refuse them before the app is reached.
-3. They open the site and choose **Sign in with Google (view only)**. Only an address on your list
-   gets in. They never learn your password.
+3. They sign in with Google, then open **Shared with me** and pick your tracker. An address you
+   shared with may join even on an invite-only site. They never learn your password.
 
 They can see the Dashboard and Applications (including notes and salary). They cannot see contacts,
 message text, follow-ups, Settings or your Google details, and they cannot change anything: the
-server refuses it, not just the page. To remove access, delete their address and redeploy; their
-session ends at once. Their session otherwise lasts 7 days, and changing the session secret signs
+server refuses it, not just the page. To remove access, delete their address under Settings, then Sharing;
+their view ends at once. Their session otherwise lasts 7 days, and changing the session secret signs
 them out too.
 
 ## 7. Day to day

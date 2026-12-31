@@ -217,10 +217,6 @@ def create_app(
                              samesite="lax", path="/google")
             return reply
 
-        @app.get("/login/viewer", include_in_schema=False)
-        def login_viewer() -> Response:
-            return RedirectResponse("/login/google", status_code=303)  # the older address
-
         def signin_callback(request: Request, held: dict[str, str]) -> Response:
             query = request.query_params
             session_cookie: str | None = None
@@ -240,10 +236,6 @@ def create_app(
                     secret = settings.session_secret or ""
                     if user_id is not None:
                         session_cookie = auth.new_session(secret, user_id=user_id)
-                    elif result.viewer:
-                        session_cookie = auth.new_session(secret, viewer_email=email)
-                        ok_text = ("You can look at the dashboard and applications, but not "
-                                   "change anything.")
                     else:
                         text = html.escape(result.reason or "That account cannot sign in.")
             if session_cookie:
@@ -269,7 +261,7 @@ def create_app(
             if held is None or not hmac.compare_digest(
                     held.get("state", ""), query.get("state", "")):
                 problem_text = "That sign-in did not start here, or it took too long. Try again."
-            elif held.get("purpose") in ("signin", "viewer"):
+            elif held.get("purpose") == "signin":
                 return signin_callback(request, held)
             elif query.get("error") or not query.get("code"):
                 problem_text = "Google sign-in was cancelled. Nothing was saved."

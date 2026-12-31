@@ -285,17 +285,6 @@ def test_an_ordinary_account_cannot_manage_people(site):
         assert call().status_code == 403
 
 
-def test_a_view_only_guest_cannot_manage_people(hosted, session_factory, make_sync):
-    guest_site = make_site(dataclasses.replace(hosted, viewer_emails=frozenset({STRANGER})),
-                           session_factory, make_sync)
-    guest = signed_in_viewer(guest_site, STRANGER)
-    assert guest.get("/api/people", headers=tokenised(guest)).status_code == 403
-
-
-def signed_in_viewer(site: TestClient, email: str) -> TestClient:
-    return signed_in(site, email)
-
-
 def test_a_local_install_has_no_people_list(client):
     assert client.get("/api/people").status_code == 404
 

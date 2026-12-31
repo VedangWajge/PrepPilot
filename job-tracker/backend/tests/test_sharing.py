@@ -241,17 +241,12 @@ def test_being_shared_with_lets_you_join_an_invite_only_site(site, ann):
     assert back.status_code == 200
 
 
-def test_a_view_only_guest_from_the_older_list_ignores_the_header(hosted, session_factory,
-                                                                  make_sync, ann):
-    """The older view-only guests are unchanged, and cannot switch to another tracker."""
-    from tests.test_viewer_access import GUEST
-
-    guest_site = make_site(dataclasses.replace(hosted, viewer_emails=frozenset({GUEST})),
-                           session_factory, make_sync)
-    guest = signed_in(guest_site, GUEST)
-    reply = guest.get("/api/applications", headers=looking(guest, "someone-else"))
-    assert reply.status_code == 200 and reply.json()["items"][0]["id"] == "owners-app"
-
-
 def test_the_header_means_nothing_on_a_local_install(client):
     assert client.get("/api/applications", headers={VIEW_AS: "anyone"}).status_code == 200
+
+
+def test_someone_looking_at_a_tracker_cannot_manage_people(site, ann, friend):
+    headers = looking(friend, ann)
+    assert friend.get("/api/people", headers=headers).status_code == 403
+    assert friend.post("/api/people/invites", json={"email": "a@b.co"},
+                       headers=headers).status_code == 403
