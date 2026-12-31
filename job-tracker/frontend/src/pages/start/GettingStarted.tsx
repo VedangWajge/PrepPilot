@@ -3,6 +3,8 @@ import { useState } from "react";
 import { api } from "../../api/client";
 import type { SystemStatus } from "../../api/types";
 import { useIsViewer } from "../../lib/role";
+import { explainSyncProblem } from "../../lib/syncHelp";
+import { CopyScript } from "./CopyScript";
 import styles from "./GettingStarted.module.css";
 import { SheetLink } from "./SheetLink";
 
@@ -28,7 +30,7 @@ export function GettingStarted() {
       await job();
       if (done) setMessage(done);
     } catch (err: unknown) {
-      setMessage(err instanceof Error ? err.message : String(err));
+      setMessage(explainSyncProblem(err instanceof Error ? err.message : String(err)));
     } finally {
       setBusy(false);
       await queryClient.invalidateQueries({ queryKey: ["system-status"] });
@@ -89,6 +91,11 @@ export function GettingStarted() {
               {" "}
               In your sheet choose Extensions, then Apps Script. Pick <code>setup</code> in the toolbar and press Run. Google asks you to approve it: choose Advanced, then Go to project.
             </span>
+            <details className={styles.more}>
+              <summary>The script is missing or empty?</summary>
+              <p className="muted">Copy it here, paste it over everything in Apps Script, press Save, then run <code>setup</code>.</p>
+              <CopyScript />
+            </details>
           </div>
         </li>
         <li>

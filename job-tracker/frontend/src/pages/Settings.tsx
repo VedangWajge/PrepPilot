@@ -8,6 +8,7 @@ import { GeminiSettings } from "./GeminiSettings";
 import { Account } from "./account/Account";
 import { People } from "./people/People";
 import { Sharing } from "./shared/Sharing";
+import { CopyScript } from "./start/CopyScript";
 import { SheetLink } from "./start/SheetLink";
 import styles from "./Settings.module.css";
 
@@ -154,6 +155,18 @@ export function Settings() {
               <SheetLink current={data.onboarding?.sheet_set} />
             </dd>
           </div>
+          {data.user && (
+            <div className={styles.row}>
+              <dt>
+                Gmail reader
+                <span className={`${styles.hint} muted`}>The script in your sheet that reads your Gmail every morning.</span>
+              </dt>
+              <dd>
+                <CopyScript label="Copy the newest script" />
+                <p className="muted">In your sheet, open Extensions, then Apps Script. Paste it over everything, press Save, then run <code>setup</code> once.</p>
+              </dd>
+            </div>
+          )}
           <div className={styles.row}>
             <dt>
               Sheet sync

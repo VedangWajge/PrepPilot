@@ -6,6 +6,7 @@ All values are made up. Google is never called."""
 import dataclasses
 
 import pytest
+from fastapi.testclient import TestClient
 
 from app.config import ConfigError
 from tests.test_accounts import (
@@ -88,3 +89,39 @@ def test_a_bad_sheet_link_is_refused_and_changes_nothing(with_template):
     assert friend.put("/api/settings", json={"sheet_id": "https://example.com/x"},
                       headers=tokenised(friend)).status_code == 422
     assert friend.get("/api/settings", headers=tokenised(friend)).json()["sheet_id"] is None
+
+
+# -- the Gmail reader script --------------------------------------------------------------------
+
+
+def test_a_signed_in_person_can_get_the_gmail_reader_script(with_template):
+    invite(with_template, FRIEND)
+    friend = signed_in(with_template, FRIEND)
+    reply = friend.get("/api/onboarding/script", headers=tokenised(friend))
+    assert reply.status_code == 200 and reply.headers["content-type"].startswith("text/plain")
+    assert "function setup()" in reply.text and "function dailyRun()" in reply.text
+    assert reply.headers["cache-control"] == "no-store"
+
+
+def test_the_script_is_not_for_guests_the_signed_out_or_the_local_app(with_template, client,
+                                                                     owner_data):
+    invite(with_template, FRIEND)
+    friend = signed_in(with_template, FRIEND)
+    owner = admin_browser(with_template)
+    assert owner.post("/api/sharing", json={"email": FRIEND},
+                      headers=tokenised(owner)).status_code == 201
+    as_guest = {**tokenised(friend), "X-PrepPilot-View-As": owner_data}
+    assert friend.get("/api/onboarding/script", headers=as_guest).status_code == 403
+    anonymous = TestClient(with_template.app, base_url=with_template.base_url)
+    assert anonymous.get("/api/onboarding/script").status_code == 401
+    assert client.get("/api/onboarding/script").status_code == 404
+
+
+def test_the_docker_image_carries_the_script():
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[3]
+    assert "COPY job-tracker/apps-script/Code.js" in (root / "Dockerfile").read_text("utf-8")
+    from app.onboarding import SCRIPT
+
+    assert SCRIPT.is_file() and SCRIPT == root / "job-tracker" / "apps-script" / "Code.js"

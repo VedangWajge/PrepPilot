@@ -100,3 +100,38 @@ describe("Get started", () => {
     expect(screen.queryByRole("heading", { name: "Get started" })).not.toBeInTheDocument();
   });
 });
+
+describe("Get started: problems and the script", () => {
+  it("explains a failed sync in plain words", async () => {
+    status = base({ google: { connected: true, account: "f@example.com", client_configured: true }, onboarding: { copy_url: null, sheet_set: true, dismissed: false } });
+    const original = globalThis.fetch;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: { method?: string; body?: string }) => {
+        if (url === "/api/sync/sheet") return { ok: false, status: 502, json: async () => ({ title: "Bad Gateway", detail: "The sync failed: The Sheet returned no application rows, so nothing was changed." }) };
+        return (original as unknown as (u: string, i?: unknown) => Promise<unknown>)(url, init);
+      }),
+    );
+    show();
+    await userEvent.click(await screen.findByRole("button", { name: "Sync now" }));
+    expect(await screen.findByRole("status")).toHaveTextContent(/Gmail reader/);
+  });
+
+  it("copies the script when the copy came without it", async () => {
+    const writeText = vi.fn(async () => undefined);
+    vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText } });
+    const original = globalThis.fetch;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: unknown) => {
+        if (url === "/api/onboarding/script") return { ok: true, text: async () => "function setup() {}" };
+        return (original as unknown as (u: string, i?: unknown) => Promise<unknown>)(url, init);
+      }),
+    );
+    show();
+    await userEvent.click(await screen.findByText("The script is missing or empty?"));
+    await userEvent.click(screen.getByRole("button", { name: "Copy the Gmail reader script" }));
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith("function setup() {}"));
+    expect(await screen.findByText(/Copied/)).toBeInTheDocument();
+  });
+});
