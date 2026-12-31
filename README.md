@@ -1,8 +1,16 @@
 # PrepPilot
 
-**AI-powered interview prep: a software-topic question bank with answers, and agentic mock interviews run by two Claude Code agents.**
+**Interview prep and a job-search tracker in one repo: a software-topic question bank with mock interviews, and a web app that tracks your applications.**
 
-PrepPilot gives you two things. First, a bank of 11 software topics (220 topics, with questions and written answers) that you read as a web page. Second, an **interviewer agent** and a **candidate agent** that can run a full Jr SDE technical interview with each other, or the interviewer can interview you live. Everything runs inside Claude Code on your own subscription: no API key and no server.
+PrepPilot has three parts:
+
+| Part | What it is | Where |
+|---|---|---|
+| **1. Interview prep** | A bank of 11 software topics (220 topics, with questions and written answers) read as a web page, plus an **interviewer agent** and a **candidate agent** that run a Jr SDE mock interview. Runs inside Claude Code on your own subscription: no API key and no server. | [interview-prep/](interview-prep/topics/README.md), [.claude/](.claude) |
+| **2. Job tracker** | A FastAPI backend and a React app that keep your applications, contacts, follow-ups and AI-drafted messages in one place. A Google Apps Script reads Gmail into a Google Sheet every morning, and the app syncs from that Sheet. Requirements: [INTENT.md](INTENT.md). | [job-tracker/](job-tracker/) |
+| **3. Hosting and access** | Run the tracker on the web (Render and Neon free tiers) with a password sign-in, Google sign-in, and view-only access for people you invite. Setup guide: [docs/hosting.md](docs/hosting.md). | [Dockerfile](Dockerfile), [render.yaml](render.yaml) |
+
+The tracker also runs on your own computer only (127.0.0.1, SQLite) with no hosting.
 
 [![CI](https://github.com/VedangWajge/PrepPilot/actions/workflows/ci.yml/badge.svg)](https://github.com/VedangWajge/PrepPilot/actions/workflows/ci.yml)
 ![Claude Code](https://img.shields.io/badge/runs%20in-Claude%20Code-orange)
@@ -13,7 +21,7 @@ PrepPilot gives you two things. First, a bank of 11 software topics (220 topics,
 
 Progress is tracked with [GitHub Milestones](https://github.com/VedangWajge/PrepPilot/milestones). Each milestone groups issues, and its bar fills as the issues are closed. Close an issue when its topic is studied, practised and said aloud.
 
-**Current focus:** Python ([Prep M1](https://github.com/VedangWajge/PrepPilot/milestone/1)).
+**Current focus:** Python ([Prep M1](https://github.com/VedangWajge/PrepPilot/milestone/1)) for interview prep, and making the tracker usable by more than one person for the job tracker.
 
 **Interview prep** ([all issues](https://github.com/VedangWajge/PrepPilot/issues?q=label%3Ainterview-prep))
 
@@ -26,7 +34,7 @@ Progress is tracked with [GitHub Milestones](https://github.com/VedangWajge/Prep
 | [Prep M5: Blockchain](https://github.com/VedangWajge/PrepPilot/milestone/5) | Solidity and smart contracts |
 | [Prep M6: Mock interview](https://github.com/VedangWajge/PrepPilot/milestone/6) | Mock interviews with the agents, and review |
 
-**Job application tracker** ([all issues](https://github.com/VedangWajge/PrepPilot/issues?q=label%3Ajob-automation)). Requirements are in [INTENT.md](INTENT.md); no app code yet. Phase 1 is J1 to J6, Phase 2 is J7.
+**Job application tracker** ([all issues](https://github.com/VedangWajge/PrepPilot/issues?q=label%3Ajob-automation)). Requirements are in [INTENT.md](INTENT.md). Phase 1 (J1 to J6) is built and hosted-ready; J5 and Phase 2 (J7) still have open issues.
 
 | Milestone | Scope |
 |---|---|
@@ -65,7 +73,8 @@ Progress is tracked with [GitHub Milestones](https://github.com/VedangWajge/Prep
 | **Agentic mock interview** | [.claude/agents/](.claude/agents), [.claude/commands/interview.md](.claude/commands/interview.md) | An interviewer agent and a candidate agent, run by the `/interview` command. |
 | **Sample transcript** | [interview-prep/transcripts/](interview-prep/transcripts/2026-12-16-jr-sde-mock-interview.md) | An example interview with a scorecard (written by hand, see limitations). |
 | **Automation** | [.github/](.github/workflows) | CI on every push and PR, and a workflow that rebuilds `topics.html` from the markdown. |
-| **Job tracker** | [INTENT.md](INTENT.md), [job-tracker/](job-tracker/) | Requirements for the job-search tracker app, and the live Google Apps Script ([Code.js](job-tracker/apps-script/Code.js)) that reads Gmail into the tracker Sheet every morning. To use it from any device, see [docs/hosting.md](docs/hosting.md) (Render and Neon, free tiers). |
+| **Job tracker** | [INTENT.md](INTENT.md), [job-tracker/](job-tracker/) | The tracker app: dashboard, applications table and board, contacts, follow-ups with AI drafts, and Sheet sync. Backend: [job-tracker/backend/](job-tracker/backend/README.md). Frontend: [job-tracker/frontend/](job-tracker/frontend/README.md). The live Google Apps Script ([Code.js](job-tracker/apps-script/Code.js)) reads Gmail into the Sheet every morning. |
+| **Hosting and access** | [docs/hosting.md](docs/hosting.md) | Run the tracker from any device on Render and Neon (free tiers): password sign-in, Google sign-in, encrypted secrets, and view-only access for invited Google accounts. |
 | **Product plan** | [docs/](docs/PLAN-prep-app-and-job-tracker.md) | Earlier plan for a web UI and LinkedIn/Indeed tracking; [INTENT.md](INTENT.md) supersedes it where they differ. The requirements interview behind INTENT.md is in [docs/requirements/](docs/requirements/final_talk.md). |
 
 ---
@@ -158,9 +167,11 @@ PrepPilot/
 │   └── transcripts/            # saved interviews
 ├── job-tracker/
 │   ├── apps-script/Code.js     # live Google Apps Script: Gmail -> Sheet -> daily email
-│   ├── backend/                # local FastAPI backend (127.0.0.1 only); see its README
+│   ├── backend/                # FastAPI backend (local, or hosted with DATABASE_URL); see its README
 │   └── frontend/               # React app the backend serves; see its README
+├── Dockerfile  render.yaml     # hosted deployment (Render)
 ├── docs/
+│   ├── hosting.md                         # put the tracker on the web: Render, Neon, Google sign-in
 │   ├── PLAN-prep-app-and-job-tracker.md   # earlier plan (INTENT.md supersedes it)
 │   └── requirements/final_talk.md         # requirements interview behind INTENT.md
 ├── scripts/build_html.py       # builds interview-prep/site/topics.html from the topic bank
@@ -179,6 +190,8 @@ PrepPilot/
 **To run interviews:** [Claude Code](https://claude.com/claude-code) signed in with your Claude subscription. Nothing else.
 
 **To change the topic bank or run the tests:** Python 3.10+ and Git.
+
+**To run the job tracker:** see [job-tracker/backend/README.md](job-tracker/backend/README.md) and [job-tracker/frontend/README.md](job-tracker/frontend/README.md) to run it on your computer, or [docs/hosting.md](docs/hosting.md) to host it.
 
 ```powershell
 git clone https://github.com/VedangWajge/PrepPilot.git
@@ -267,6 +280,7 @@ The agent and command files are prompts, not code, so they are not unit tested. 
 ## Privacy and cost
 
 - The resume PDF is excluded by `.gitignore`. Only the text profile, without phone or email, is committed.
+- The job tracker keeps its data in a database outside the repo (a local data folder, or Neon when hosted). Hosted secrets are encrypted in the database, and `.env` files are git-ignored.
 - The profile and the sample transcript contain education and work history, so keep the repository **private** unless you are comfortable sharing that.
 - Interviews run in Claude Code on your **Claude subscription**, so there is no per-token bill. They count against your usage limits. Auto mode makes about two agent turns per round, live mode about one, and each turn re-reads the conversation so far.
 - To save usage: use live mode, lower `rounds`, name fewer `topics`, or set `model=haiku`.
@@ -275,7 +289,9 @@ The agent and command files are prompts, not code, so they are not unit tested. 
 
 ## Roadmap
 
-Full detail in [docs/PLAN-prep-app-and-job-tracker.md](docs/PLAN-prep-app-and-job-tracker.md).
+**Job tracker next:** more than one person using the hosted app, each with their own applications. Invite-only to start. See [INTENT.md](INTENT.md).
+
+**Earlier plan for interview prep as a web app.** Full detail in [docs/PLAN-prep-app-and-job-tracker.md](docs/PLAN-prep-app-and-job-tracker.md).
 
 ```mermaid
 flowchart LR
@@ -292,6 +308,7 @@ The web app would need an API key to run interviews from a server, because a Cla
 
 ## Status and limitations
 
+- The job tracker is single-user for now: one owner, plus view-only guests.
 - The two agents and the `/interview` command have **not been run end to end yet**. Try `/interview mode=auto rounds=3 model=haiku` first and adjust the prompts if anything behaves oddly.
 - The sample transcript in `interview-prep/transcripts/` was **written by Claude playing both roles** under an earlier, resume-based format. Numbers inside it that are not on the resume are placeholders.
 - The candidate agent improvises plausible details when asked about something not in the profile. Treat its answers as study material, not as facts about your work.
