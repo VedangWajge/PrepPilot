@@ -85,7 +85,11 @@ def bind_admin_email(session: Session, email: str | None) -> None:
     if not email:
         return
     first = session.scalars(select(User).order_by(User.created_at, User.id).limit(1)).first()
-    if first is not None and first.email is None and find_by_email(session, email) is None:
+    if first is None:
+        return
+    if first.email == normalise(email):  # they connected Google before accounts existed
+        first.is_admin = True
+    elif first.email is None and find_by_email(session, email) is None:
         first.email = normalise(email)
         first.is_admin = True
         if first.display_name == "Me":

@@ -305,3 +305,13 @@ def test_the_migration_makes_the_oldest_user_the_admin(url):
         admins = dict(conn.execute(text('SELECT id, is_admin FROM "user"')).all())
     engine.dispose()
     assert bool(admins["u-old"]) is True and bool(admins["u-new"]) is False
+
+
+def test_an_account_that_already_holds_the_admin_address_becomes_the_admin(session_factory):
+    """The owner connected Google before accounts existed, so the address is already saved."""
+    with session_factory() as s, s.begin():
+        s.add(User(email=ADMIN, is_admin=False))
+    with session_factory() as s, s.begin():
+        accounts.bind_admin_email(s, ADMIN.upper())
+    with session_factory() as s:
+        assert s.scalars(select(User)).one().is_admin is True
