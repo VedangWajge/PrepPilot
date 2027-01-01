@@ -1,5 +1,7 @@
-import { NavLink, Outlet } from "react-router-dom";
-import { useIsViewer } from "../lib/role";
+import { useQueryClient } from "@tanstack/react-query";
+import { NavLink, Outlet, useNavigate } from "react-router-dom";
+import { setViewingAs } from "../api/viewing";
+import { useHasAccount, useIsViewer, useViewing } from "../lib/role";
 import { useReviewQueue } from "../pages/dashboard/useReviewQueue";
 import { Icon, type IconName } from "./Icon";
 import styles from "./Layout.module.css";
@@ -13,6 +15,7 @@ const LINKS: Array<{ to: string; label: string; icon: IconName; end: boolean }> 
   { to: "/contacts", label: "Contacts", icon: "contacts", end: false },
   { to: "/followups", label: "Follow-ups", icon: "followups", end: false },
 ];
+const SHARED = { to: "/shared", label: "Shared with me", icon: "contacts" as IconName, end: false };
 const SETTINGS = { to: "/settings", label: "Settings", icon: "settings" as IconName, end: false };
 
 function NavItem({ to, label, icon, end, badge }: (typeof LINKS)[number] & { badge?: number }) {
@@ -35,7 +38,18 @@ function NavItem({ to, label, icon, end, badge }: (typeof LINKS)[number] & { bad
 export function Layout() {
   const review = useReviewQueue();
   const viewer = useIsViewer();
-  const links = viewer ? LINKS.filter((l) => l.to === "/" || l.to === "/applications") : LINKS;
+  const viewing = useViewing();
+  const hasAccount = useHasAccount();
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const links = viewer ? LINKS.filter((l) => l.to === "/" || l.to === "/applications") : hasAccount ? [...LINKS, SHARED] : LINKS;
+
+  function backToMine() {
+    setViewingAs(null);
+    queryClient.clear();
+    navigate("/shared");
+  }
+
   return (
     <div className={styles.shell}>
       <a className={styles.skip} href="#main">
@@ -71,6 +85,16 @@ export function Layout() {
           <SignOut />
           <ThemeToggle />
         </header>
+        {viewing && (
+          <div className={styles.viewing} role="status">
+            <span>
+              You are looking at <strong>{viewing}</strong>&apos;s tracker. It is view only.
+            </span>
+            <button type="button" onClick={backToMine}>
+              Back to my tracker
+            </button>
+          </div>
+        )}
         <main id="main" tabIndex={-1} className={styles.main}>
           <Outlet />
         </main>

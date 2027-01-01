@@ -61,9 +61,11 @@ The app asks only for read-only Sheets access and your account's email.
 
 ## 4. Create the Render service
 
-1. Render builds from your GitHub repository. In Render choose **New >
-   Blueprint**, pick the PrepPilot repository, and accept `render.yaml` (a free Docker web service
-   named `preppilot`). If the name is taken, pick another and use that in the addresses below.
+1. Render builds from your GitHub repository. In Render choose **New > Web Service**, pick the
+   PrepPilot repository, and set: Runtime **Docker**, Dockerfile path `./Dockerfile`, Instance type
+   **Free**, Health check path `/api/health`, and Auto-Deploy **Off** (deploys are manual). Name it
+   `preppilot`; if the name is taken, pick another and use that in the addresses below. Enter the
+   settings below by hand under Environment (`render.yaml` lists the same names for reference).
 2. Render asks for each value marked `sync: false`:
 
    | Setting | Value |
@@ -72,6 +74,9 @@ The app asks only for read-only Sheets access and your account's email.
    | `DATABASE_URL` | the Neon direct connection string |
    | `PREPPILOT_PASSWORD_HASH`, `PREPPILOT_SESSION_SECRET`, `PREPPILOT_ENCRYPTION_KEY` | from step 1 |
    | `PREPPILOT_GOOGLE_CLIENT_ID`, `PREPPILOT_GOOGLE_CLIENT_SECRET` | from step 3 |
+   | `PREPPILOT_ADMIN_EMAIL` | your Google address: you become the admin who invites people |
+   | `PREPPILOT_INVITE_ONLY` | `true` (the default). `false` lets anyone with a Google account join |
+   | `PREPPILOT_SHEET_TEMPLATE_URL` | the template Sheet's address, so new people can Make a copy (see `docs/new-user-setup.md`) |
 
 3. Deploy. The first build takes a few minutes. The service must show as live and pass its health
    check (`/api/health`).
@@ -90,17 +95,16 @@ names the setting but never shows a value.
 
 To let a relative see your dashboard and applications without being able to change anything:
 
-1. Add their Google address to `PREPPILOT_VIEWER_EMAILS` in Render (several: separate with commas)
-   and redeploy.
+1. In PrepPilot open Settings, then Sharing, and add their Google address. No redeploy is needed.
 2. If your Google OAuth consent screen is in **Testing**, also add their address under **Audience /
    Test users** in Google Cloud, or Google will refuse them before the app is reached.
-3. They open the site and choose **Sign in with Google (view only)**. Only an address on your list
-   gets in. They never learn your password.
+3. They sign in with Google, then open **Shared with me** and pick your tracker. An address you
+   shared with may join even on an invite-only site. They never learn your password.
 
 They can see the Dashboard and Applications (including notes and salary). They cannot see contacts,
 message text, follow-ups, Settings or your Google details, and they cannot change anything: the
-server refuses it, not just the page. To remove access, delete their address and redeploy; their
-session ends at once. Their session otherwise lasts 7 days, and changing the session secret signs
+server refuses it, not just the page. To remove access, delete their address under Settings, then Sharing;
+their view ends at once. Their session otherwise lasts 7 days, and changing the session secret signs
 them out too.
 
 ## 7. Day to day

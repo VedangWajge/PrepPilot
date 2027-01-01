@@ -1,4 +1,5 @@
-"""View-only guests: invited Google accounts that may look at the dashboard and applications.
+"""View-only guests: a person looking at a tracker that was shared with them. They may see the
+dashboard and applications, and nothing else.
 
 All addresses and values are made up. Google is never called."""
 
@@ -12,7 +13,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app import auth
-from app.config import ConfigError, Settings, parse_emails
+from app.config import Settings
 from app.google.auth import GoogleAuth, GoogleAuthError
 from app.main import create_app
 from app.models import (
@@ -22,6 +23,7 @@ from app.models import (
     ApplicationContact,
     Communication,
     Contact,
+    Share,
     User,
 )
 from app.secret_store import DbSecrets
@@ -77,7 +79,7 @@ def hosted(settings: Settings, stored_hash) -> Settings:  # noqa: F811
     return dataclasses.replace(
         settings, public_url=SITE, password_hash=stored_hash, session_secret=SECRET,
         encryption_key=KEY, google_client_id="an-id", google_client_secret="a-secret",
-        viewer_emails=frozenset({GUEST}), host="0.0.0.0", port=10000)
+        host="0.0.0.0", port=10000)
 
 
 @pytest.fixture
@@ -86,6 +88,7 @@ def seeded(session_factory) -> str:
         user = User()
         s.add(user)
         s.flush()
+        s.add(Share(sharer_id=user.id, email=GUEST))  # the guest may look at this tracker
         s.add(Application(id="a1", owner_id=user.id, company="Acme", role="SDE",
                           status="Applied", salary="12 LPA", legacy_contact="Ravi Recruiter",
                           notes_long="my own note"))
@@ -118,7 +121,7 @@ def site(hosted, session_factory, make_sync, seeded) -> TestClient:
 def sign_in_as_guest(site: TestClient, email: str = GUEST):
     """The whole round trip: start, Google, callback. Returns the callback's response."""
     FakeFlow.email = email
-    start = site.get("/login/viewer")
+    start = site.get("/login/google")
     assert start.status_code == 303 and start.headers["location"].startswith("https://accounts.")
     cookie = start.cookies.get(auth.OAUTH_COOKIE)
     browser = TestClient(site.app, base_url=SITE, follow_redirects=False)
@@ -127,12 +130,14 @@ def sign_in_as_guest(site: TestClient, email: str = GUEST):
     return browser, back
 
 
-def guest(site: TestClient) -> TestClient:
+def guest(site: TestClient, owner_id: str) -> TestClient:
+    """A signed-in friend who is looking at the owner's tracker, as the page does it."""
     browser, back = sign_in_as_guest(site)
     assert back.status_code == 200, back.text
     cookies = back.cookies.get(auth.COOKIE)
     assert cookies
     browser.cookies.set(auth.COOKIE, cookies, domain="preppilot-test.example", path="/")
+    browser.headers["X-PrepPilot-View-As"] = owner_id
     return browser
 
 
@@ -143,35 +148,25 @@ def tokenised(browser: TestClient) -> dict:
 # -- the set-up ----------------------------------------------------------------------------------
 
 
-def test_the_list_is_read_as_lower_case_addresses_and_blanks_are_ignored():
-    assert parse_emails(" A@x.com, ,b@Y.com,") == {"a@x.com", "b@y.com"}
-    assert parse_emails(None) == frozenset()
-
-
-def test_viewers_need_the_google_web_client_and_real_addresses(hosted):
-    hosted = dataclasses.replace(hosted, encryption_key=KEY)
-    hosted.check_hosted()
-    for change in ({"google_client_id": None, "google_client_secret": None},
-                   {"viewer_emails": frozenset({"not-an-email"})}):
-        with pytest.raises(ConfigError):
-            dataclasses.replace(hosted, **change).check_hosted()
-
-
 # -- signing in ----------------------------------------------------------------------------------
 
 
-def test_the_sign_in_page_offers_the_view_only_link_only_when_it_is_set_up(site, hosted):
-    assert "/login/viewer" in site.get("/").text
+def test_the_sign_in_page_offers_google_when_the_web_client_is_set_up(site, hosted):
+    assert "/login/google" in site.get("/").text
 
 
-def test_without_viewers_there_is_no_link_and_no_route(hosted, session_factory, make_sync, seeded):
-    client = build_site(dataclasses.replace(hosted, viewer_emails=frozenset()),
-                        session_factory, make_sync)
-    assert "/login/viewer" not in client.get("/").text
-    assert client.get("/login/viewer").status_code == 404
+def test_without_the_google_client_there_is_no_link_and_no_route(hosted, session_factory,
+                                                                make_sync, seeded):
+    plain = dataclasses.replace(hosted, google_client_id=None, google_client_secret=None)
+    google = GoogleAuth(plain.google_client_file, store=DbSecrets(session_factory, KEY))
+    app = create_app(plain, token="local-token", google=google, session_factory=session_factory,
+                     sync=make_sync())
+    client = TestClient(app, base_url=SITE, follow_redirects=False)
+    assert "/login/google" not in client.get("/").text
+    assert client.get("/login/google").status_code == 404
 
 
-def test_a_listed_account_gets_a_hardened_viewer_session_asking_only_who_they_are(site):
+def test_a_shared_with_account_gets_a_hardened_viewer_session_asking_only_who_they_are(site):
     _, back = sign_in_as_guest(site)
     assert back.status_code == 200 and "Signed in" in back.text
     cookie = back.headers["set-cookie"].lower()
@@ -183,9 +178,9 @@ def test_a_listed_account_gets_a_hardened_viewer_session_asking_only_who_they_ar
     assert GUEST not in back.headers["set-cookie"]  # the address is encoded, not shown
 
 
-def test_an_account_not_on_the_list_gets_nothing(site):
+def test_an_account_nobody_invited_gets_nothing(site):
     browser, back = sign_in_as_guest(site, OTHER)
-    assert back.status_code == 403 and "not on the list" in back.text
+    assert back.status_code == 403 and "invite-only" in back.text
     assert auth.COOKIE not in back.headers.get("set-cookie", "")
     assert browser.get("/api/dashboard").status_code == 401
 
@@ -200,10 +195,10 @@ def test_an_unverified_email_or_a_rejected_code_gets_nothing(site):
 
 
 def test_a_callback_without_this_browsers_cookie_or_the_right_state_is_refused(site):
-    site.get("/login/viewer")
+    site.get("/login/google")
     stranger = TestClient(site.app, base_url=SITE, follow_redirects=False)
     assert stranger.get("/google/callback?state=STATE9&code=c").status_code == 400
-    start = site.get("/login/viewer").cookies.get(auth.OAUTH_COOKIE)
+    start = site.get("/login/google").cookies.get(auth.OAUTH_COOKIE)
     stranger.cookies.set(auth.OAUTH_COOKIE, start, domain="preppilot-test.example", path="/google")
     assert stranger.get("/google/callback?state=WRONG&code=c").status_code == 400
 
@@ -220,8 +215,8 @@ def test_a_viewer_cookie_cannot_be_used_to_connect_google_and_the_reverse(site, 
 # -- what a viewer can see -----------------------------------------------------------------------
 
 
-def test_a_viewer_sees_the_dashboard_and_the_applications(site):
-    g = guest(site)
+def test_a_viewer_sees_the_dashboard_and_the_applications(site, seeded):
+    g = guest(site, seeded)
     headers = tokenised(g)
     assert g.get("/api/dashboard", headers=headers).status_code == 200
     listing = g.get("/api/applications", headers=headers)
@@ -230,8 +225,8 @@ def test_a_viewer_sees_the_dashboard_and_the_applications(site):
     assert detail["company"] == "Acme" and detail["notes_long"] == "my own note"
 
 
-def test_a_viewer_never_receives_contacts_message_text_or_who_was_involved(site):
-    g = guest(site)
+def test_a_viewer_never_receives_contacts_message_text_or_who_was_involved(site, seeded):
+    g = guest(site, seeded)
     headers = tokenised(g)
     detail = g.get("/api/applications/a1", headers=headers)
     assert detail.status_code == 200
@@ -248,10 +243,11 @@ def test_the_owner_still_sees_everything(site):
     assert detail["communications"][0]["original_text"] == SECRET_TEXT
 
 
-def test_a_viewers_status_page_has_no_google_account_or_sync_details(site):
-    g = guest(site)
+def test_a_viewers_status_page_has_no_google_account_or_sync_details(site, seeded):
+    g = guest(site, seeded)
     status = g.get("/api/system/status", headers=tokenised(g)).json()
-    assert status == {"app_version": status["app_version"], "hosted": True, "role": "viewer"}
+    assert status["role"] == "viewer" and status["hosted"] is True
+    assert "google" not in status and "sync" not in status
     sign_in(site)
     assert site.get("/api/system/status", headers=tokenised(site)).json()["role"] == "owner"
 
@@ -267,44 +263,39 @@ def test_a_viewers_status_page_has_no_google_account_or_sync_details(site):
     ("post", "/api/ai/drafts"), ("post", "/api/ai/context-preview"), ("get", "/api/backups"),
     ("post", "/api/backup"), ("delete", "/api/settings/gemini-key"),
 ])
-def test_everything_else_is_refused_to_a_viewer_by_the_server(site, method, path):
-    g = guest(site)
+def test_everything_else_is_refused_to_a_viewer_by_the_server(site, seeded, method, path):
+    g = guest(site, seeded)
     reply = getattr(g, method)(path, headers=tokenised(g))
     assert reply.status_code == 403, (method, path, reply.status_code)
 
 
-def test_a_viewer_cannot_change_an_application_even_with_a_hand_made_request(site, session_factory):
-    g = guest(site)
+def test_a_viewer_cannot_change_an_application_even_with_a_hand_made_request(
+        site, seeded, session_factory):
+    g = guest(site, seeded)
     g.patch("/api/applications/a1", json={"company": "Hacked"}, headers=tokenised(g))
     g.post("/api/applications/a1/status", json={"to": "Offer"}, headers=tokenised(g))
     with session_factory() as s:
         assert s.get(Application, "a1").company == "Acme"
 
 
-def test_removing_an_address_ends_that_persons_session_at_once(
-        site, hosted, session_factory, make_sync):
-    g = guest(site)
-    cookie = g.cookies.get(auth.COOKIE)
+def test_removing_the_share_ends_the_view_at_once(site, seeded, session_factory):
+    g = guest(site, seeded)
     assert g.get("/api/dashboard", headers=tokenised(g)).status_code == 200
-    # The same site, restarted with the address taken off the list: the old cookie is dead.
-    later = build_site(dataclasses.replace(hosted, viewer_emails=frozenset({OTHER})),
-                       session_factory, make_sync)
-    later.cookies.set(auth.COOKIE, cookie, domain="preppilot-test.example", path="/")
-    assert later.get("/api/dashboard").status_code == 401
-    assert later.get("/").text.count("Sign in") >= 1
+    with session_factory() as s, s.begin():
+        s.query(Share).delete()
+    assert g.get("/api/dashboard", headers=tokenised(g)).status_code == 403
 
 
-def test_a_viewer_cookie_cannot_be_forged_or_turned_into_an_owner_cookie():
-    viewer_cookie = auth.new_session(SECRET, viewer_email=GUEST)
-    parsed = auth.parse_session(SECRET, viewer_cookie)
-    assert parsed and parsed.role == "viewer" and parsed.email == GUEST
-    expires, nonce, _who, sig = viewer_cookie.split(".")
+def test_the_older_guest_cookie_no_longer_works_and_an_owner_cookie_cannot_be_forged():
+    older = auth.new_session(SECRET, user_id="u1")
+    expires, nonce, _who, sig = older.split(".")
+    assert auth.parse_session(SECRET, f"{expires}.{nonce}.vZ3Vlc3RAZXhhbXBsZS5jb20.{sig}") is None
     assert auth.parse_session(SECRET, f"{expires}.{nonce}.owner.{sig}") is None
-    assert auth.parse_session("x" * 48, viewer_cookie) is None
+    assert auth.parse_session("x" * 48, older) is None
     owner = auth.parse_session(SECRET, auth.new_session(SECRET))
-    assert owner and owner.role == "owner" and owner.email is None
+    assert owner and owner.role == "owner"
     later = time.time() + auth.SESSION_SECONDS + 9
-    assert auth.parse_session(SECRET, viewer_cookie, now=later) is None
+    assert auth.parse_session(SECRET, older, now=later) is None
 
 
 def test_the_google_client_refuses_an_unverified_or_missing_email(session_factory):
@@ -312,4 +303,4 @@ def test_the_google_client_refuses_an_unverified_or_missing_email(session_factor
                         web_client=("an-id", "a-secret"), web_flow_factory=FakeFlow)
     FakeFlow.verified = False
     with pytest.raises(GoogleAuthError):
-        google.finish_viewer(CALLBACK, "c", "v")
+        google.finish_identity(CALLBACK, "c", "v")

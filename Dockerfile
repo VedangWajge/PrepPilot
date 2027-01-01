@@ -16,6 +16,8 @@ COPY job-tracker/backend/requirements.txt ./
 RUN pip install -r requirements.txt
 COPY job-tracker/backend/ ./
 COPY --from=frontend /build/dist /app/job-tracker/frontend/dist
+# The Gmail reader script, which the site offers to new people (app/onboarding.py).
+COPY job-tracker/apps-script/Code.js /app/job-tracker/apps-script/Code.js
 
 # No secrets are baked in: everything comes from the host's environment settings at run time.
 # The container's disk is throwaway; the data lives in the Postgres database (DATABASE_URL).

@@ -30,8 +30,15 @@ ENV_ENCRYPTION_KEY = "PREPPILOT_ENCRYPTION_KEY"
 ENV_GOOGLE_CLIENT_ID = "PREPPILOT_GOOGLE_CLIENT_ID"
 ENV_GOOGLE_CLIENT_SECRET = "PREPPILOT_GOOGLE_CLIENT_SECRET"
 # Hosted use: Google accounts (comma-separated emails) that may look but not change anything.
-ENV_VIEWER_EMAILS = "PREPPILOT_VIEWER_EMAILS"
+# Hosted use: "true" (the default) lets in only invited Google accounts; "false" lets in anyone.
+ENV_INVITE_ONLY = "PREPPILOT_INVITE_ONLY"
+# Hosted use: the owner's own Google address, so signing in with Google opens the owner's account.
+ENV_ADMIN_EMAIL = "PREPPILOT_ADMIN_EMAIL"
+# Hosted use: the link to a template copy of the tracker Sheet (with its Apps Script attached),
+# so each new person can "Make a copy" of it during set-up.
+ENV_SHEET_TEMPLATE_URL = "PREPPILOT_SHEET_TEMPLATE_URL"
 MIN_SECRET_LENGTH = 32
+SHEET_LINK = re.compile(r"^https://docs\.google\.com/spreadsheets/d/([A-Za-z0-9_-]{20,})(?:[/?#].*)?$")
 EMAIL_SHAPE = re.compile(r"^[^@\s,]+@[^@\s,]+\.[^@\s,]+$")
 
 
@@ -39,9 +46,15 @@ class ConfigError(Exception):
     """The settings are unusable. The message says how to fix them."""
 
 
-def parse_emails(text: str | None) -> frozenset[str]:
-    """A comma-separated list of email addresses, lower-cased. Blank entries are ignored."""
-    return frozenset(p.strip().lower() for p in (text or "").split(",") if p.strip())
+def parse_switch(text: str | None, default: bool) -> bool:
+    """An on/off setting from the environment. Anything it does not recognise is the default,
+    which for the invite-only switch is the safe one (on)."""
+    value = (text or "").strip().lower()
+    if value in ("1", "true", "yes", "on"):
+        return True
+    if value in ("0", "false", "no", "off"):
+        return False
+    return default
 
 
 def default_data_dir(env: Mapping[str, str] | None = None, platform: str | None = None) -> Path:
@@ -87,7 +100,9 @@ class Settings:
     encryption_key: str | None = field(default=None, repr=False)
     google_client_id: str | None = None
     google_client_secret: str | None = field(default=None, repr=False)
-    viewer_emails: frozenset[str] = frozenset()
+    invite_only: bool = True
+    admin_email: str | None = None
+    sheet_template_url: str | None = None
 
     @classmethod
     def from_env(cls, env: Mapping[str, str] | None = None) -> Settings:
@@ -106,7 +121,9 @@ class Settings:
                    encryption_key=(env.get(ENV_ENCRYPTION_KEY) or "").strip() or None,
                    google_client_id=(env.get(ENV_GOOGLE_CLIENT_ID) or "").strip() or None,
                    google_client_secret=(env.get(ENV_GOOGLE_CLIENT_SECRET) or "").strip() or None,
-                   viewer_emails=parse_emails(env.get(ENV_VIEWER_EMAILS)),
+                   invite_only=parse_switch(env.get(ENV_INVITE_ONLY), True),
+                   admin_email=(env.get(ENV_ADMIN_EMAIL) or "").strip().lower() or None,
+                   sheet_template_url=(env.get(ENV_SHEET_TEMPLATE_URL) or "").strip() or None,
                    **where)
 
     @property
@@ -146,17 +163,20 @@ class Settings:
         if len(self.encryption_key or "") < MIN_SECRET_LENGTH:
             raise ConfigError(f"{ENV_ENCRYPTION_KEY} must be at least {MIN_SECRET_LENGTH} "
                               "characters. Make one with: python -m app.hosted_setup")
-        if self.viewer_emails:
-            if not (self.google_client_id and self.google_client_secret):
-                raise ConfigError(f"{ENV_VIEWER_EMAILS} needs the Google web client "
-                                  f"({ENV_GOOGLE_CLIENT_ID} and {ENV_GOOGLE_CLIENT_SECRET}), "
-                                  "because viewers sign in with Google.")
-            if any(not EMAIL_SHAPE.match(e) for e in self.viewer_emails):
-                raise ConfigError(f"{ENV_VIEWER_EMAILS} must be email addresses, "
-                                  "separated by commas.")
+        if self.sheet_template_url and not SHEET_LINK.match(self.sheet_template_url):
+            raise ConfigError(f"{ENV_SHEET_TEMPLATE_URL} must be the link to a Google Sheet "
+                              "(https://docs.google.com/spreadsheets/d/...).")
+        if self.admin_email and not EMAIL_SHAPE.match(self.admin_email):
+            raise ConfigError(f"{ENV_ADMIN_EMAIL} must be an email address.")
         if bool(self.google_client_id) != bool(self.google_client_secret):
             raise ConfigError(f"Set both {ENV_GOOGLE_CLIENT_ID} and {ENV_GOOGLE_CLIENT_SECRET}, "
                               "or neither.")
+
+    @property
+    def sheet_copy_url(self) -> str | None:
+        """The address that asks a person to make their own copy of the template Sheet."""
+        found = SHEET_LINK.match(self.sheet_template_url or "")
+        return f"https://docs.google.com/spreadsheets/d/{found.group(1)}/copy" if found else None
 
     @property
     def uses_sqlite(self) -> bool:

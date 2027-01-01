@@ -188,12 +188,47 @@ class Owned(IdAndTimestamps):
 
 
 class User(IdAndTimestamps, Base):
-    """The owner. Phase 1 has exactly one row."""
+    """One person. The first row is the owner (the admin) and holds the data that existed before
+    there were accounts. A hosted site adds a row for each Google account that signs in."""
 
     __tablename__ = "user"
+    __table_args__ = (
+        CheckConstraint("email IS NULL OR email = lower(email)", name="email_is_lower_case"),
+    )
 
     display_name: Mapped[str] = mapped_column(String(200), default="Me")
     timezone: Mapped[str] = mapped_column(String(64), default="Asia/Kolkata")
+    email: Mapped[str | None] = mapped_column(String(320), unique=True)  # their Google address
+    is_admin: Mapped[bool] = mapped_column(Boolean, default=False)  # may invite and remove people
+    disabled_at: Mapped[datetime | None] = mapped_column(UTCDateTime)  # set: cannot sign in
+    last_login_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+
+
+class Share(IdAndTimestamps, Base):
+    """One person lets another look at their tracker, read-only (decision C13). The other person is
+    named by their Google address, so the share can exist before they have an account. This is not
+    an `Owned` table: the person being shared with must be able to read it too."""
+
+    __tablename__ = "share"
+    __table_args__ = (
+        UniqueConstraint("sharer_id", "email", name="uq_share_sharer_email"),
+        CheckConstraint("email = lower(email)", name="email_is_lower_case"),
+    )
+
+    sharer_id: Mapped[str] = mapped_column(ForeignKey("user.id"), index=True)
+    email: Mapped[str] = mapped_column(String(320), index=True)
+
+
+class Invite(IdAndTimestamps, Base):
+    """An address the admin has let in while the site is invite-only. Removed once it signs in."""
+
+    __tablename__ = "invite"
+    __table_args__ = (
+        CheckConstraint("email = lower(email)", name="email_is_lower_case"),
+    )
+
+    email: Mapped[str] = mapped_column(String(320), unique=True)
+    invited_by: Mapped[str | None] = mapped_column(ForeignKey("user.id"))
 
 
 class Resume(Owned, Base):

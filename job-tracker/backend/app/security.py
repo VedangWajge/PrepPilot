@@ -22,7 +22,7 @@ from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoin
 from starlette.requests import Request
 from starlette.responses import Response
 
-from app import auth, tenancy, viewer
+from app import auth, sharing, tenancy, viewer
 from app.config import Settings
 from app.db import get_or_create_owner
 from app.models import User
@@ -47,8 +47,8 @@ HOSTED_HEADERS = {
 # Reachable without signing in: the sign-in page itself, and the host's health check.
 # The Google callback is open because the browser arrives from Google and, with a SameSite=Strict
 # session cookie, sends none; it is guarded by its own state cookie instead (see main.py).
-OPEN_PATHS = frozenset({"/", "/login", "/login.css", "/login/viewer", "/logout", "/api/health",
-                        "/google/callback"})
+OPEN_PATHS = frozenset({"/", "/login", "/login.css", "/login/google", "/logout",
+                        "/api/health", "/google/callback"})
 
 
 def new_token() -> str:
@@ -67,14 +67,10 @@ def client_address(request: Request) -> str:
 
 
 def session_of(settings: Settings, request: Request) -> auth.Session | None:
-    """The signed-in session, or None (also when the app is not hosted). A viewer's session ends
-    the moment their address leaves PREPPILOT_VIEWER_EMAILS."""
+    """The signed-in session, or None (also when the app is not hosted)."""
     if not settings.hosted or not settings.session_secret:
         return None
-    found = auth.parse_session(settings.session_secret, request.cookies.get(auth.COOKIE))
-    if found and found.role == "viewer" and found.email not in settings.viewer_emails:
-        return None
-    return found
+    return auth.parse_session(settings.session_secret, request.cookies.get(auth.COOKIE))
 
 
 def acting_user_id(sessions: sessionmaker[DbSession], found: auth.Session) -> str | None:
@@ -83,7 +79,7 @@ def acting_user_id(sessions: sessionmaker[DbSession], found: auth.Session) -> st
     with sessions.begin() as db:
         if found.role == "user":
             user = db.get(User, found.user_id or "")
-            return user.id if user is not None else None
+            return user.id if user is not None and user.disabled_at is None else None
         return get_or_create_owner(db).id
 
 
@@ -124,7 +120,18 @@ class LocalOnlyMiddleware(BaseHTTPMiddleware):
             request.state.user_id = acting_user_id(request.app.state.sessions, session)
             if request.state.user_id is None:
                 return problem(401, "Sign in required.")
-            if session.role == "viewer" and is_api and not viewer.allowed(request.method, path):
+            view_as = request.headers.get(sharing.VIEW_AS_HEADER) if is_api else None
+            if view_as and session.role != "viewer":
+                # Looking at a tracker someone shared: their data, read-only, checked every time.
+                sharer = sharing.sharer_for(request.app.state.sessions, request.state.user_id,
+                                            view_as)
+                if sharer is None:
+                    return problem(403, "That tracker is not shared with you.")
+                request.state.role = "viewer"
+                request.state.user_id = sharer.id
+                request.state.viewing = sharer.display_name
+            if request.state.role == "viewer" and is_api \
+                    and not viewer.allowed(request.method, path):
                 return problem(403, "This is a view-only account.")
             expected = auth.session_token(self._settings.session_secret or "", session.nonce)
         else:

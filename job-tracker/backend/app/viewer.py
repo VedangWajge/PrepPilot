@@ -24,9 +24,13 @@ def allowed(method: str, path: str) -> bool:
     return method in ("GET", "HEAD") and VIEWER_API.match(path) is not None
 
 
-def system_status(owner_status: dict[str, Any]) -> dict[str, Any]:
-    """No Google account, sync history, backups or settings: only what the page needs."""
-    return {"app_version": owner_status["app_version"], "hosted": True, "role": "viewer"}
+def system_status(owner_status: dict[str, Any], viewing: str | None = None) -> dict[str, Any]:
+    """No Google account, sync history, backups or settings: only what the page needs. When the
+    viewer is looking at a tracker someone shared, it also says whose."""
+    status = {"app_version": owner_status["app_version"], "hosted": True, "role": "viewer"}
+    if viewing is not None:
+        status["viewing"] = viewing
+    return status
 
 
 def application_detail(detail: dict[str, Any]) -> dict[str, Any]:
