@@ -59,6 +59,21 @@ jobs:
       - name: Backend tests (no live Google calls)
         run: pytest job-tracker/backend -q
 
+  python-audit:
+    # Known-vulnerability check on the packages the site runs (requirements.txt, not the dev tools).
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Audit production packages
+        run: |
+          pip install pip-audit
+          pip-audit -r job-tracker/backend/requirements.txt
+
   backend-postgres:
     # The same tests against a real Postgres, because hosted use runs on one.
     runs-on: ubuntu-latest
