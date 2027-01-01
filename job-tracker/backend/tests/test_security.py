@@ -62,11 +62,11 @@ def test_the_index_page_hands_out_the_token_only_to_the_right_host(client):
 
 def test_every_response_has_the_security_headers(client):
     for r in (client.get("/api/health"), client.get("/"), client.get("/api/nope")):
-        assert r.headers["content-security-policy"] == "default-src 'self'"
+        assert r.headers["content-security-policy"].startswith("default-src 'self'; ")
         assert r.headers["x-content-type-options"] == "nosniff"
         assert r.headers["cache-control"] == "no-store"
     refused = client.get("/api/health", headers={"Host": "evil.example"})
-    assert refused.headers["content-security-policy"] == "default-src 'self'"
+    assert refused.headers["content-security-policy"].startswith("default-src 'self'; ")
 
 
 def test_there_is_no_cors_so_no_cross_origin_reads(client):
