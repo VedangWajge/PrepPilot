@@ -31,6 +31,7 @@ from app.application_writes import build_write_router
 from app.applications import build_router as build_applications_router
 from app.backup import BackupError, BackupService, ManagedBackups
 from app.communications import build_router as build_communications_router
+from app.compression import SelectiveGZip
 from app.config import Settings
 from app.contacts import build_router as build_contacts_router
 from app.dashboard import build_router as build_dashboard_router
@@ -148,6 +149,8 @@ def create_app(
                                      gemini_key or GeminiKey(secret_store), gemini_http)
     app.state.backups = backups
     app.add_middleware(LocalOnlyMiddleware, settings=settings, token=token)
+    # Outermost: shrink the big files and the API answers. Not the HTML pages (see compression.py).
+    app.add_middleware(SelectiveGZip, minimum_size=1000)
     install_problem_handlers(app)
 
     limiter = auth.LoginLimiter()

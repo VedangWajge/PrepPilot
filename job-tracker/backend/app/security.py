@@ -95,6 +95,10 @@ class LocalOnlyMiddleware(BaseHTTPMiddleware):
             response = denied if denied is not None else await call_next(request)
         for name, value in SECURITY_HEADERS.items():
             response.headers[name] = value
+        if request.url.path.startswith("/assets/") and response.status_code == 200:
+            # Built files carry a content hash in their name, so a changed file has a new name and
+            # the browser can keep these for a year. "private": only the browser stores them.
+            response.headers["Cache-Control"] = "private, max-age=31536000, immutable"
         if self._settings.hosted:
             for name, value in HOSTED_HEADERS.items():
                 response.headers[name] = value
