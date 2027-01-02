@@ -52,15 +52,16 @@ Progress is tracked with [GitHub Milestones](https://github.com/VedangWajge/Prep
 1. [What it does](#what-it-does)
 2. [How the interview works](#how-the-interview-works)
 3. [The two agents](#the-two-agents)
-4. [Repository layout](#repository-layout)
-5. [Getting started](#getting-started)
-6. [Usage](#usage)
-7. [GitHub Actions](#github-actions)
-8. [Testing](#testing)
-9. [Design decisions](#design-decisions)
-10. [Privacy and cost](#privacy-and-cost)
-11. [Roadmap](#roadmap)
-12. [Status and limitations](#status-and-limitations)
+4. [Job tracker architecture](#job-tracker-architecture)
+5. [Repository layout](#repository-layout)
+6. [Getting started](#getting-started)
+7. [Usage](#usage)
+8. [GitHub Actions](#github-actions)
+9. [Testing](#testing)
+10. [Design decisions](#design-decisions)
+11. [Privacy and cost](#privacy-and-cost)
+12. [Roadmap](#roadmap)
+13. [Status and limitations](#status-and-limitations)
 
 ---
 
@@ -142,6 +143,59 @@ Both are plain Markdown files with a short header (name, tools, model) and a pro
 | **Model** | `sonnet` | `sonnet` |
 
 The agents can only read files. The moderator writes the transcript, so an agent can never change your repo.
+
+---
+
+## Job tracker architecture
+
+A Google Apps Script turns Gmail into rows in a Google Sheet. The app reads that Sheet, keeps its own database as the source of truth, and never writes back to the Sheet.
+
+```mermaid
+flowchart TB
+    subgraph Google[Your Google account]
+        G[Gmail] --> S[Apps Script<br/>Code.js, daily]
+        S --> H[(Google Sheet)]
+        S --> E[To-do email to you]
+    end
+
+    subgraph App[PrepPilot app]
+        UI[React app<br/>browser] <-->|/api, JSON| API[FastAPI backend]
+        SY[Sheet sync<br/>background loop] --> DB[(SQLite locally<br/>Postgres hosted)]
+        API <--> DB
+        API --> SY
+    end
+
+    H -->|Sheets API, read-only| SY
+    API -.->|approved masked prompt,<br/>only if turned on| GM[Gemini API]
+    UI -.->|you copy and paste| CL[Claude]
+```
+
+### Parts
+| Part | Role | Code |
+|---|---|---|
+| **Apps Script** | Reads recent job emails (inbox, Sent and Spam), adds and updates Sheet rows, and emails you a to-do list. Spam only reaches the review list. | [`apps-script/Code.js`](job-tracker/apps-script/Code.js) |
+| **Frontend** | React, TypeScript and Vite. Dashboard, applications table and board, contacts, follow-ups, AI drafts and settings. Built files are served by the backend. | [`frontend/src/`](job-tracker/frontend/src) |
+| **API** | FastAPI routes for applications, contacts, communications, follow-ups, AI, sharing and accounts. | [`backend/app/main.py`](job-tracker/backend/app/main.py) |
+| **Sync** | Compares each Sheet row with the row as last seen and applies only what changed. A conflict with your own edit becomes a suggestion. | [`backend/app/sync.py`](job-tracker/backend/app/sync.py) |
+| **Data** | SQLAlchemy models with Alembic migrations. Local runs also make a daily SQLite backup. | [`models.py`](job-tracker/backend/app/models.py), [`backup.py`](job-tracker/backend/app/backup.py) |
+| **AI** | Builds the context, masks personal details, shows the exact prompt for approval, then uses the Claude hand-off or Gemini. | [`ai/`](job-tracker/backend/app/ai), [`ai_providers/`](job-tracker/backend/app/ai_providers) |
+
+### Local and hosted
+| | On your computer | Hosted (Render and Neon) |
+|---|---|---|
+| **Address** | `127.0.0.1:8765` only | A public `https` address |
+| **Sign-in** | None; a per-start API token guards the API | Password or Google, with a signed session cookie |
+| **Database** | SQLite outside the repo | Postgres |
+| **Secrets** | OS keyring | Encrypted in the database |
+| **Users** | One | Several, each with their own data and Sheet |
+
+### Every API request
+1. Check the `Host` header, body size and `Origin`.
+2. Hosted: require a session, then scope every database query to that person ([`tenancy.py`](job-tracker/backend/app/tenancy.py)).
+3. View-only visitors may only read the dashboard and applications ([`viewer.py`](job-tracker/backend/app/viewer.py)).
+4. Check the API token, and hosted, rate-limit the expensive actions.
+
+The app never sends an email or message for you: drafts are for you to send. Design detail is in [spec.md](spec.md).
 
 ---
 
