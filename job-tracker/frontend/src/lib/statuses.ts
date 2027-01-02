@@ -23,6 +23,9 @@ export function isStatus(value: string): value is Status {
   return (STATUSES as readonly string[]).includes(value);
 }
 
+/** Statuses where the search is over. The backend's CLOSED (app/followup_rules.py) has the same list. */
+export const CLOSED_STATUSES: readonly string[] = ["Accepted", "Rejected", "Withdrawn", "Ghosted"];
+
 export type Tone = "blue" | "violet" | "green" | "red" | "grey";
 
 /** The colour family of a status: where it sits in the search. The label always stays, so colour is never the only cue. */

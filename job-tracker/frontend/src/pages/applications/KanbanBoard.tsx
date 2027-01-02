@@ -66,7 +66,7 @@ export function KanbanBoard({ items, onOpen, onMove, movingId }: Props) {
                 }}
               >
                 <h3 id={`${base}-col${index}`} className={styles.heading}>
-                  <span className={styles.dot} style={{ background: `var(--tone-${statusTone(c.name)}-fg)` }} aria-hidden="true" />
+                  <span className={styles.dot} style={{ background: `var(--stage-${statusTone(c.name)})` }} aria-hidden="true" />
                   <span className={styles.name}>{c.name}</span>{" "}
                   <span className={styles.count}>{c.cards.length}</span>
                 </h3>

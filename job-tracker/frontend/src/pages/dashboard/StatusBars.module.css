@@ -1,27 +1,32 @@
 .card { padding: var(--space-5); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); }
 .head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
 .head h2 { margin: 0; }
+.title { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-1) var(--space-3); }
+.total, .empty { font-size: var(--text-sm); color: var(--text-muted); }
+.group { margin-top: var(--space-4); }
+.groupHead { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: var(--space-1); font-size: var(--text-sm); color: var(--text-muted); }
+.groupHead h3 { font-size: var(--text-sm); }
+.empty { margin-top: var(--space-4); }
 
 .bars { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
-.bar { display: grid; grid-template-columns: 150px minmax(0, 1fr) 84px; align-items: center; gap: 12px; min-height: 28px; color: var(--text); text-decoration: none; border-radius: var(--radius-sm); }
+.bar { display: grid; grid-template-columns: 160px minmax(0, 1fr) 84px; align-items: center; gap: 12px; min-height: 32px; color: var(--text); text-decoration: none; border-radius: var(--radius-sm); }
 .bar:hover { background: var(--sunken); }
 .name { font-size: var(--text-sm); }
-.track { display: block; height: 12px; }
+.track { display: block; height: 10px; }
 /* One hue, anchored to the baseline, rounded only at the data end. */
-.fill { display: block; height: 100%; min-width: 2px; background: var(--stage, var(--chart-bar)); border-radius: 0 6px 6px 0; }
+.fill { display: block; height: 100%; min-width: 3px; background: var(--stage, var(--chart-bar)); border-radius: 0 4px 4px 0; }
 .blue { --stage: var(--stage-blue); }
 .violet { --stage: var(--stage-violet); }
 .green { --stage: var(--stage-green); }
 .red { --stage: var(--stage-red); }
 .grey { --stage: var(--stage-grey); }
-.share { margin-left: 6px; color: var(--text-muted); }
-.value .share { display: none; }
-.bar:hover .value .share, .bar:focus-visible .value .share { display: inline; }
+.share { display: inline-block; min-width: 4ch; color: var(--text-muted); }
 .value { font-size: var(--text-sm); text-align: right; white-space: nowrap; }
 
+.key { display: inline-block; width: 8px; height: 8px; margin-right: var(--space-2); border-radius: 50%; background: var(--stage); }
 .table { width: 100%; border-collapse: collapse; font-size: var(--text-sm); }
 .table th, .table td { padding: 6px 8px; text-align: left; border-bottom: 1px solid var(--border); }
 .table td { text-align: right; }
 .table thead th:not(:first-child) { text-align: right; }
 .table tbody th { font-weight: 400; }
-@media (max-width: 599px) { .bar { grid-template-columns: 110px minmax(0, 1fr) 32px; } }
+@media (max-width: 599px) { .bar { grid-template-columns: 110px minmax(0, 1fr) 72px; } }
