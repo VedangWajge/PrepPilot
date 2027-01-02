@@ -241,15 +241,17 @@ describe("the dashboard's numbers and lists", () => {
     expect(await screen.findByRole("dialog")).toBeInTheDocument();
   });
 
-  it("draws one bar per status in pipeline order, each linking to the filtered list", async () => {
+  it("draws a bar for each status in use, in pipeline order, split into open and closed", async () => {
     setUp([app()], false, rich());
     renderDashboard();
     const chart = within(await screen.findByRole("region", { name: "By status" }));
-    const links = chart.getAllByRole("link");
-    expect(links).toHaveLength(15);
-    expect(links[0]).toHaveAccessibleName(/^Wishlist 0/);
-    expect(links[14]).toHaveAccessibleName(/^Ghosted 108/);
-    expect(links[1]).toHaveAttribute("href", "/applications?status=Applied");
+    const open = within(chart.getByRole("list", { name: "Open" })).getAllByRole("link");
+    const closed = within(chart.getByRole("list", { name: "Closed" })).getAllByRole("link");
+    expect(open[0]).toHaveAccessibleName(/^Applied 59/);
+    expect(open[0]).toHaveAttribute("href", "/applications?status=Applied");
+    expect(closed[closed.length - 1]).toHaveAccessibleName(/^Ghosted 108/);
+    expect(chart.queryByRole("link", { name: /^Wishlist/ })).not.toBeInTheDocument();
+    expect(chart.getByText(/^None yet:/)).toHaveTextContent("Wishlist");
   });
 
   it("switches the status chart to a table with counts and shares", async () => {

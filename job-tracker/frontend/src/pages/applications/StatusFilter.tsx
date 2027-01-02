@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { Icon } from "../../components/Icon";
-import { STATUSES, type Status } from "../../lib/statuses";
+import { STATUSES, type Status, statusTone } from "../../lib/statuses";
 import styles from "./StatusFilter.module.css";
 
 interface Props {
@@ -64,6 +64,7 @@ export function StatusFilter({ selected, onChange }: Props) {
               <li key={s}>
                 <label className={styles.option}>
                   <input type="checkbox" checked={selected.includes(s)} onChange={() => toggle(s)} />
+                  <span className={styles.dot} style={{ background: `var(--stage-${statusTone(s)})` }} aria-hidden="true" />
                   {s}
                 </label>
               </li>

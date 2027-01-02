@@ -4,6 +4,7 @@
   align-items: center;
   gap: 6px;
   padding: 2px 10px 2px 8px;
+  border: 1px solid var(--stage);
   border-radius: 999px;
   background: var(--tone-bg);
   color: var(--tone-fg);
@@ -12,10 +13,10 @@
   line-height: 1.5;
   white-space: nowrap;
 }
-.badge::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentcolor; }
+.badge::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--stage); }
 
-.blue { --tone-bg: var(--tone-blue-bg); --tone-fg: var(--tone-blue-fg); }
-.violet { --tone-bg: var(--tone-violet-bg); --tone-fg: var(--tone-violet-fg); }
-.green { --tone-bg: var(--tone-green-bg); --tone-fg: var(--tone-green-fg); }
-.red { --tone-bg: var(--tone-red-bg); --tone-fg: var(--tone-red-fg); }
-.grey { --tone-bg: var(--tone-grey-bg); --tone-fg: var(--tone-grey-fg); }
+.blue { --tone-bg: var(--tone-blue-bg); --tone-fg: var(--tone-blue-fg); --stage: var(--stage-blue); }
+.violet { --tone-bg: var(--tone-violet-bg); --tone-fg: var(--tone-violet-fg); --stage: var(--stage-violet); }
+.green { --tone-bg: var(--tone-green-bg); --tone-fg: var(--tone-green-fg); --stage: var(--stage-green); }
+.red { --tone-bg: var(--tone-red-bg); --tone-fg: var(--tone-red-fg); --stage: var(--stage-red); }
+.grey { --tone-bg: var(--tone-grey-bg); --tone-fg: var(--tone-grey-fg); --stage: var(--stage-grey); }
