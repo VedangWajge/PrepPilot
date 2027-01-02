@@ -2,7 +2,7 @@
 #   docker build -t preppilot .
 # Stage 1 builds the React app; stage 2 is the Python backend that serves it.
 
-FROM node:20-slim AS frontend
+FROM node:26-slim AS frontend
 WORKDIR /build
 COPY job-tracker/frontend/package.json job-tracker/frontend/package-lock.json ./
 RUN npm ci
