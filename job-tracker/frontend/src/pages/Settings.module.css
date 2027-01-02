@@ -2,8 +2,7 @@
 .page h1 { margin-bottom: 16px; }
 
 .list { margin: 0; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); }
-.row { display: grid; grid-template-columns: minmax(180px, 1fr) 2fr; gap: 8px 24px; padding: 14px 16px; }
-.row + .row { border-top: 1px solid var(--border); }
+.row { display: grid; grid-template-columns: minmax(180px, 1fr) 2fr; gap: 8px 24px; padding: var(--space-4) var(--space-5); }
 .row dt { font-weight: 600; }
 .row dd { margin: 0; }
 .hint { display: block; font-weight: 400; font-size: var(--text-sm); }

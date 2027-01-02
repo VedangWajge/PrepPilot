@@ -62,16 +62,17 @@ describe("the app shell", () => {
   });
 });
 
-describe("the theme button", () => {
-  it("cycles system, light, dark and remembers the choice", async () => {
+describe("the theme switch", () => {
+  it("offers light, dark and system and remembers the choice", async () => {
     renderAt("/");
-    const button = screen.getByRole("button", { name: /Theme: system/ });
-    await userEvent.click(button);
+    expect(screen.getByRole("radio", { name: "System" })).toBeChecked();
+    await userEvent.click(screen.getByRole("radio", { name: "Light" }));
     expect(document.documentElement).toHaveAttribute("data-theme", "light");
     expect(localStorage.getItem("preppilot-theme")).toBe("light");
-    await userEvent.click(screen.getByRole("button", { name: /Theme: light/ }));
+    await userEvent.click(screen.getByRole("radio", { name: "Dark" }));
     expect(document.documentElement).toHaveAttribute("data-theme", "dark");
-    await userEvent.click(screen.getByRole("button", { name: /Theme: dark/ }));
+    expect(screen.getByRole("radio", { name: "Dark" })).toBeChecked();
+    await userEvent.click(screen.getByRole("radio", { name: "System" }));
     expect(document.documentElement).not.toHaveAttribute("data-theme");
     expect(localStorage.getItem("preppilot-theme")).toBeNull();
   });

@@ -1,8 +1,7 @@
-.card { margin: 0 0 20px; padding: 16px 20px; background: var(--surface); border: 1px solid var(--border); border-left: 4px solid var(--accent); border-radius: var(--radius-lg); }
+.card { margin: 0 0 20px; padding: 16px 20px; background: var(--accent-soft); border: 1px solid var(--border); border-radius: var(--radius-lg); }
 .card h2 { margin: 0 0 4px; }
 .steps { margin: 12px 0; padding: 0; list-style: none; display: grid; gap: 0; counter-reset: step; }
 .steps li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 12px 0; counter-increment: step; }
-.steps li + li { border-top: 1px solid var(--border); }
 .steps li > div { flex: 1 1 22rem; }
 .steps li > div strong::before { content: counter(step) ". "; }
 .done strong { text-decoration: line-through; text-decoration-thickness: 1px; }

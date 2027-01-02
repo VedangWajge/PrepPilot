@@ -6,5 +6,4 @@
 .inline input { flex: 1 1 14rem; min-width: 0; }
 .list { margin: 0; padding: 0; list-style: none; display: grid; gap: 0; border: 1px solid var(--border); border-radius: var(--radius-lg); }
 .list li { display: grid; grid-template-columns: 1fr auto auto; gap: 8px 16px; align-items: center; padding: 10px 12px; }
-.list li + li { border-top: 1px solid var(--border); }
 @media (max-width: 600px) { .list li { grid-template-columns: 1fr auto; } }
