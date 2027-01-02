@@ -151,7 +151,7 @@ The agents can only read files. The moderator writes the transcript, so an agent
 A Google Apps Script turns Gmail into rows in a Google Sheet. The app reads that Sheet, keeps its own database as the source of truth, and never writes back to the Sheet.
 
 ```mermaid
-flowchart LR
+flowchart TB
     subgraph Google[Your Google account]
         G[Gmail] --> S[Apps Script<br/>Code.js, daily]
         S --> H[(Google Sheet)]
