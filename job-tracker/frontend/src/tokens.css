@@ -1,25 +1,34 @@
 /*
-  Design tokens: spec section 11.6 (working standard, decision C8), "classic modern" refresh.
+  Design tokens: spec section 11.6 (working standard, decision C8), "classic modern" refresh, "Sunset" colour theme.
   Light is the default. Dark follows the OS unless the user picked a theme (data-theme on <html>).
   The dark values appear twice (OS setting and manual choice); tokens.test.ts checks they match.
   Status colours are reserved for status chips and never used as decoration (decision C7).
 */
 :root {
-  /* Colour: neutral page, surface and sunken area; one muted indigo accent. */
-  --bg: #fafafa;
+  /* Colour: neutral page, surface and sunken area; one coral accent, a warm sidebar, tinted summary tiles. */
+  --bg: #fdf8f4;
   --surface: #ffffff;
-  --sunken: #f4f4f5;
-  --text: #18181b;
-  --text-muted: #55555e;
-  --border: #e4e4e7;
-  --border-strong: #d4d4d8;
-  --control-border: #85858f; /* inputs: 3:1 against the surface (WCAG 1.4.11) */
-  --accent: #4353a8;
-  --accent-hover: #35438c;
+  --sunken: #f8efe8;
+  --text: #221814;
+  --text-muted: #65554d;
+  --border: #eddfd5;
+  --border-strong: #e0cdc0;
+  --control-border: #96847a; /* inputs: 3:1 against the surface (WCAG 1.4.11) */
+  --accent: #b4431a;
+  --accent-hover: #913414;
   --on-accent: #ffffff;
-  --accent-soft: #eef0f9;
+  --accent-soft: #ffe8dc;
   --overlay: rgb(9 9 11 / 32%);
-  --glass: rgb(250 250 250 / 82%);
+  --glass: rgb(253 248 244 / 82%);
+  --sidebar: #ffeee2;
+  --tile-total-bg: #ffe4d8;
+  --tile-total-fg: #8f3210;
+  --tile-due-bg: #ffefc9;
+  --tile-due-fg: #6e4a00;
+  --tile-coming-bg: #ffe0ea;
+  --tile-coming-fg: #931f4c;
+  --tile-review-bg: #e6f4da;
+  --tile-review-fg: #33591a;
   --tone-blue-bg: #dbe7ff;
   --tone-blue-fg: #1b44b0;
   --tone-violet-bg: #e8deff;
@@ -79,20 +88,29 @@
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --bg: #09090b;
-    --surface: #151518;
-    --sunken: #0f0f12;
-    --text: #ededef;
-    --text-muted: #a1a1aa;
-    --border: #27272b;
-    --border-strong: #3a3a41;
-    --control-border: #6c6c76;
-    --accent: #a3aee6;
-    --accent-hover: #bbc3ee;
-    --on-accent: #10122a;
-    --accent-soft: #1d2033;
+    --bg: #17100d;
+    --surface: #231713;
+    --sunken: #1d1310;
+    --text: #f6eeea;
+    --text-muted: #bfaca3;
+    --border: #3a2821;
+    --border-strong: #503a30;
+    --control-border: #8a7269;
+    --accent: #ff8f66;
+    --accent-hover: #ffab8a;
+    --on-accent: #2a0e03;
+    --accent-soft: #46200f;
     --overlay: rgb(0 0 0 / 56%);
-    --glass: rgb(9 9 11 / 78%);
+    --glass: rgb(23 16 13 / 78%);
+    --sidebar: #2b160e;
+    --tile-total-bg: #57230f;
+    --tile-total-fg: #ffb89d;
+    --tile-due-bg: #4d3406;
+    --tile-due-fg: #ffd47a;
+    --tile-coming-bg: #561a30;
+    --tile-coming-fg: #ffa9c2;
+    --tile-review-bg: #27401c;
+    --tile-review-fg: #b9e795;
     --tone-blue-bg: #1b2f66;
     --tone-blue-fg: #a8c2ff;
     --tone-violet-bg: #35246b;
@@ -121,20 +139,29 @@
 }
 
 :root[data-theme="dark"] {
-  --bg: #09090b;
-  --surface: #151518;
-  --sunken: #0f0f12;
-  --text: #ededef;
-  --text-muted: #a1a1aa;
-  --border: #27272b;
-  --border-strong: #3a3a41;
-  --control-border: #6c6c76;
-  --accent: #a3aee6;
-  --accent-hover: #bbc3ee;
-  --on-accent: #10122a;
-  --accent-soft: #1d2033;
+  --bg: #17100d;
+  --surface: #231713;
+  --sunken: #1d1310;
+  --text: #f6eeea;
+  --text-muted: #bfaca3;
+  --border: #3a2821;
+  --border-strong: #503a30;
+  --control-border: #8a7269;
+  --accent: #ff8f66;
+  --accent-hover: #ffab8a;
+  --on-accent: #2a0e03;
+  --accent-soft: #46200f;
   --overlay: rgb(0 0 0 / 56%);
-  --glass: rgb(9 9 11 / 78%);
+  --glass: rgb(23 16 13 / 78%);
+  --sidebar: #2b160e;
+  --tile-total-bg: #57230f;
+  --tile-total-fg: #ffb89d;
+  --tile-due-bg: #4d3406;
+  --tile-due-fg: #ffd47a;
+  --tile-coming-bg: #561a30;
+  --tile-coming-fg: #ffa9c2;
+  --tile-review-bg: #27401c;
+  --tile-review-fg: #b9e795;
   --tone-blue-bg: #1b2f66;
   --tone-blue-fg: #a8c2ff;
   --tone-violet-bg: #35246b;
