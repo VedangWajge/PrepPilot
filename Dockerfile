@@ -9,7 +9,7 @@ RUN npm ci
 COPY job-tracker/frontend/ ./
 RUN npm run build
 
-FROM python:3.12-slim
+FROM python:3.15-slim
 ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 PIP_NO_CACHE_DIR=1
 WORKDIR /app/job-tracker/backend
 COPY job-tracker/backend/requirements.txt ./
