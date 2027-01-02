@@ -6,7 +6,7 @@ The visual and interaction rules for the job-tracker frontend (`job-tracker/fron
 
 A quiet, dense work tool, closer to Linear or a good spreadsheet than to a marketing dashboard. One person scans the same 20–200 rows daily, so the design favours scan speed, stable layout and low visual noise.
 
-- **One accent.** A muted indigo (`--accent`, refreshed 2027-01-02 on a true neutral base) marks the primary action, the selected nav item, focus and links. Nothing else is coloured.
+- **Sunset theme.** A coral accent (`--accent`) on warm neutrals (chosen 2027-01-02) marks the primary action, the selected nav item, focus and links. The sidebar has its own warm tint (`--sidebar`) and each stat tile its own colour pair (`--tile-*`). Status colours are unchanged.
 - **Stage-coloured statuses.** Status badges are tinted pills with a stage-coloured dot and border (the status filter, board and chart use the same colours), grouped by stage: blue (Applied, Referral Requested), violet (Assessment, Assessment Submitted, up to interviews), green (Offer, Accepted), red (Rejected), grey (the rest). The label always stays. These `--tone-*` tokens are separate from the reserved `--status-*` colours, which are for Needs review, overdue, errors and the chart (spec §11.6, amended 2026-12-16).
 - **Stage colours carry through.** The same five families colour the dashboard's pipeline strip (one segment per stage, each a link to its list) and the By status bars (`--stage-*` tokens, 3:1 on the surface, tested). Counts and labels are always printed, and hovering or focusing one stage quiets the others.
 - **Tiles are links.** Each stat tile opens the list behind its number.

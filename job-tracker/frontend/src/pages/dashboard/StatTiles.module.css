@@ -5,19 +5,19 @@
   flex-direction: column;
   gap: 4px;
   padding: var(--space-5);
-  color: var(--text);
+  color: var(--tile-fg);
   text-decoration: none;
-  background: var(--surface);
-  border: 1px solid var(--border);
+  background: var(--tile-bg);
+  border: 1px solid transparent;
   border-radius: var(--radius-lg);
   transition: border-color var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out);
 }
-.tile:hover { border-color: var(--control-border); }
-.label::before { content: ""; display: inline-block; width: 6px; height: 6px; margin-right: var(--space-2); border-radius: 50%; background: var(--edge, var(--accent)); vertical-align: middle; }
-.total { --edge: var(--accent); }
-.due { --edge: var(--status-serious); }
-.coming { --edge: var(--stage-violet); }
-.review { --edge: var(--status-warning); }
-.label { margin: 0; font-size: var(--text-sm); font-weight: 500; color: var(--text-muted); }
+.tile:hover { border-color: var(--tile-fg); }
+.tile :global(.muted) { color: inherit; }
+.total { --tile-bg: var(--tile-total-bg); --tile-fg: var(--tile-total-fg); }
+.due { --tile-bg: var(--tile-due-bg); --tile-fg: var(--tile-due-fg); }
+.coming { --tile-bg: var(--tile-coming-bg); --tile-fg: var(--tile-coming-fg); }
+.review { --tile-bg: var(--tile-review-bg); --tile-fg: var(--tile-review-fg); }
+.label { margin: 0; font-size: var(--text-sm); font-weight: 500; }
 .value { margin: 0; font-size: 2.25rem; font-weight: 600; line-height: 1.15; letter-spacing: var(--tracking-xl); font-variant-numeric: tabular-nums; }
 .note { min-height: 26px; display: flex; align-items: center; font-size: var(--text-sm); }
