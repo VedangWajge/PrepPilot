@@ -15,8 +15,9 @@ Conventions
 from __future__ import annotations
 
 import enum
+import threading
 import uuid
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
 from sqlalchemy import (
@@ -69,8 +70,22 @@ class UTCDateTime(TypeDecorator):
         return value.replace(tzinfo=UTC) if value.tzinfo is None else value.astimezone(UTC)
 
 
+_clock_lock = threading.Lock()
+_last_now = datetime.min.replace(tzinfo=UTC)
+
+
 def utcnow() -> datetime:
-    return datetime.now(UTC)
+    """The time now, never the same twice in one process. Rows are listed by their timestamps,
+    and Windows reports the time in steps of about 16 ms, so rows written one after another would
+    tie and fall back to the order of their random ids."""
+    global _last_now
+    with _clock_lock:
+        now = datetime.now(UTC)
+        # Nudge past a tie or a tiny step back only: follow a real clock correction.
+        if timedelta(0) <= _last_now - now < timedelta(seconds=1):
+            now = _last_now + timedelta(microseconds=1)
+        _last_now = now
+        return now
 
 
 def new_id() -> str:
