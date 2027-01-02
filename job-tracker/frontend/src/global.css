@@ -62,8 +62,8 @@ button:active:not(:disabled) { transform: scale(0.97); }
 button:disabled { opacity: 0.5; cursor: not-allowed; }
 button[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); }
 
-.btn-primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
-.btn-primary:hover:not(:disabled) { background: var(--accent-hover); border-color: var(--accent-hover); }
+.btn-primary { background: var(--highlight); color: var(--on-highlight); border-color: var(--highlight); }
+.btn-primary:hover:not(:disabled) { background: var(--highlight-hover); border-color: var(--highlight-hover); }
 
 .btn-quiet { background: transparent; border-color: transparent; color: var(--text-muted); }
 .btn-quiet:hover:not(:disabled) { color: var(--text); }

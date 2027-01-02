@@ -1,34 +1,40 @@
 /*
-  Design tokens: spec section 11.6 (working standard, decision C8), "classic modern" refresh, "Sunset" colour theme.
+  Design tokens: spec section 11.6 (working standard, decision C8), "classic modern" refresh, "Forest and orange" colour theme.
   Light is the default. Dark follows the OS unless the user picked a theme (data-theme on <html>).
   The dark values appear twice (OS setting and manual choice); tokens.test.ts checks they match.
   Status colours are reserved for status chips and never used as decoration (decision C7).
 */
 :root {
-  /* Colour: neutral page, surface and sunken area; one coral accent, a warm sidebar, tinted summary tiles. */
-  --bg: #fdf8f4;
+  /* Colour: neutral page, surface and sunken area; two main colours (forest and orange) with cream and pale supporting colours. */
+  --bg: #f3eee7;
   --surface: #ffffff;
-  --sunken: #f8efe8;
-  --text: #221814;
-  --text-muted: #65554d;
-  --border: #eddfd5;
-  --border-strong: #e0cdc0;
-  --control-border: #96847a; /* inputs: 3:1 against the surface (WCAG 1.4.11) */
-  --accent: #b4431a;
-  --accent-hover: #913414;
+  --sunken: #ebe4da;
+  --text: #1f2621;
+  --text-muted: #535e57;
+  --border: #e2d9cc;
+  --border-strong: #d2c6b5;
+  --control-border: #7d887f; /* inputs: 3:1 against the surface (WCAG 1.4.11) */
+  --accent: #2f5540;
+  --accent-hover: #223f30;
   --on-accent: #ffffff;
-  --accent-soft: #ffe8dc;
+  --accent-soft: #e2ece4;
   --overlay: rgb(9 9 11 / 32%);
-  --glass: rgb(253 248 244 / 82%);
-  --sidebar: #ffeee2;
-  --tile-total-bg: #ffe4d8;
-  --tile-total-fg: #8f3210;
-  --tile-due-bg: #ffefc9;
-  --tile-due-fg: #6e4a00;
-  --tile-coming-bg: #ffe0ea;
-  --tile-coming-fg: #931f4c;
-  --tile-review-bg: #e6f4da;
-  --tile-review-fg: #33591a;
+  --glass: rgb(243 238 231 / 82%);
+  --sidebar: #34473b;
+  --highlight: #ff6a00;
+  --highlight-hover: #ff8126;
+  --on-highlight: #231000;
+  --sidebar-text: #eef2ed;
+  --sidebar-muted: #c3cfc5;
+  --sidebar-hover: #41574a;
+  --tile-total-bg: #34473b;
+  --tile-total-fg: #ffffff;
+  --tile-due-bg: #ff6a00;
+  --tile-due-fg: #231000;
+  --tile-coming-bg: #ffd9bd;
+  --tile-coming-fg: #5a2500;
+  --tile-review-bg: #d8e5da;
+  --tile-review-fg: #23402f;
   --tone-blue-bg: #dbe7ff;
   --tone-blue-fg: #1b44b0;
   --tone-violet-bg: #e8deff;
@@ -88,29 +94,35 @@
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --bg: #17100d;
-    --surface: #231713;
-    --sunken: #1d1310;
-    --text: #f6eeea;
-    --text-muted: #bfaca3;
-    --border: #3a2821;
-    --border-strong: #503a30;
-    --control-border: #8a7269;
-    --accent: #ff8f66;
-    --accent-hover: #ffab8a;
-    --on-accent: #2a0e03;
-    --accent-soft: #46200f;
+    --bg: #141a16;
+    --surface: #1d251f;
+    --sunken: #18201a;
+    --text: #eef2ed;
+    --text-muted: #a8b5ab;
+    --border: #2c382f;
+    --border-strong: #3d4c41;
+    --control-border: #6f8274;
+    --accent: #ff9a52;
+    --accent-hover: #ffb47c;
+    --on-accent: #231000;
+    --accent-soft: #26352b;
     --overlay: rgb(0 0 0 / 56%);
-    --glass: rgb(23 16 13 / 78%);
-    --sidebar: #2b160e;
-    --tile-total-bg: #57230f;
-    --tile-total-fg: #ffb89d;
-    --tile-due-bg: #4d3406;
-    --tile-due-fg: #ffd47a;
-    --tile-coming-bg: #561a30;
-    --tile-coming-fg: #ffa9c2;
-    --tile-review-bg: #27401c;
-    --tile-review-fg: #b9e795;
+    --glass: rgb(20 26 22 / 78%);
+    --sidebar: #24332a;
+    --highlight: #ff6a00;
+    --highlight-hover: #ff8126;
+    --on-highlight: #231000;
+    --sidebar-text: #eef2ed;
+    --sidebar-muted: #b7c4ba;
+    --sidebar-hover: #31443a;
+    --tile-total-bg: #34473b;
+    --tile-total-fg: #ffffff;
+    --tile-due-bg: #ff6a00;
+    --tile-due-fg: #231000;
+    --tile-coming-bg: #4a2a14;
+    --tile-coming-fg: #ffd0ae;
+    --tile-review-bg: #22382a;
+    --tile-review-fg: #c6e3cc;
     --tone-blue-bg: #1b2f66;
     --tone-blue-fg: #a8c2ff;
     --tone-violet-bg: #35246b;
@@ -139,29 +151,35 @@
 }
 
 :root[data-theme="dark"] {
-  --bg: #17100d;
-  --surface: #231713;
-  --sunken: #1d1310;
-  --text: #f6eeea;
-  --text-muted: #bfaca3;
-  --border: #3a2821;
-  --border-strong: #503a30;
-  --control-border: #8a7269;
-  --accent: #ff8f66;
-  --accent-hover: #ffab8a;
-  --on-accent: #2a0e03;
-  --accent-soft: #46200f;
+  --bg: #141a16;
+  --surface: #1d251f;
+  --sunken: #18201a;
+  --text: #eef2ed;
+  --text-muted: #a8b5ab;
+  --border: #2c382f;
+  --border-strong: #3d4c41;
+  --control-border: #6f8274;
+  --accent: #ff9a52;
+  --accent-hover: #ffb47c;
+  --on-accent: #231000;
+  --accent-soft: #26352b;
   --overlay: rgb(0 0 0 / 56%);
-  --glass: rgb(23 16 13 / 78%);
-  --sidebar: #2b160e;
-  --tile-total-bg: #57230f;
-  --tile-total-fg: #ffb89d;
-  --tile-due-bg: #4d3406;
-  --tile-due-fg: #ffd47a;
-  --tile-coming-bg: #561a30;
-  --tile-coming-fg: #ffa9c2;
-  --tile-review-bg: #27401c;
-  --tile-review-fg: #b9e795;
+  --glass: rgb(20 26 22 / 78%);
+  --sidebar: #24332a;
+  --highlight: #ff6a00;
+  --highlight-hover: #ff8126;
+  --on-highlight: #231000;
+  --sidebar-text: #eef2ed;
+  --sidebar-muted: #b7c4ba;
+  --sidebar-hover: #31443a;
+  --tile-total-bg: #34473b;
+  --tile-total-fg: #ffffff;
+  --tile-due-bg: #ff6a00;
+  --tile-due-fg: #231000;
+  --tile-coming-bg: #4a2a14;
+  --tile-coming-fg: #ffd0ae;
+  --tile-review-bg: #22382a;
+  --tile-review-fg: #c6e3cc;
   --tone-blue-bg: #1b2f66;
   --tone-blue-fg: #a8c2ff;
   --tone-violet-bg: #35246b;
