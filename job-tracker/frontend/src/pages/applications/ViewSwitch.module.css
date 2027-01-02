@@ -1,4 +1,4 @@
 .group { display: inline-flex; padding: 2px; gap: 2px; background: var(--sunken); border-radius: var(--radius); }
 .button { min-height: 28px; border-color: transparent; background: transparent; box-shadow: none; color: var(--text-muted); padding: 0 10px; }
-.button[aria-pressed="true"] { background: var(--surface); border-color: var(--border); box-shadow: var(--shadow-sm); color: var(--text); }
+.button[aria-pressed="true"] { background: var(--surface); border-color: var(--border); color: var(--text); }
 .button[aria-pressed="true"]:hover:not(:disabled) { background: var(--surface); }

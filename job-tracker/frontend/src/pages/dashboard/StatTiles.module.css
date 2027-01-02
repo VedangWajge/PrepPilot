@@ -4,22 +4,20 @@
   display: flex;
   flex-direction: column;
   gap: 4px;
-  padding: 18px 20px 16px;
-  overflow: hidden;
+  padding: var(--space-5);
   color: var(--text);
   text-decoration: none;
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 12px;
-  box-shadow: var(--shadow-sm);
-  transition: border-color var(--dur-fast) var(--ease-out), box-shadow var(--dur) var(--ease-out), transform var(--dur) var(--ease-out);
+  border-radius: var(--radius-lg);
+  transition: border-color var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out);
 }
-.tile::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 4px; background: var(--edge, var(--accent)); }
-.tile:hover { border-color: var(--edge, var(--accent)); box-shadow: var(--shadow-md); transform: translateY(-1px); }
+.tile:hover { border-color: var(--control-border); }
+.label::before { content: ""; display: inline-block; width: 6px; height: 6px; margin-right: var(--space-2); border-radius: 50%; background: var(--edge, var(--accent)); vertical-align: middle; }
 .total { --edge: var(--accent); }
 .due { --edge: var(--status-serious); }
 .coming { --edge: var(--stage-violet); }
 .review { --edge: var(--status-warning); }
 .label { margin: 0; font-size: var(--text-sm); font-weight: 500; color: var(--text-muted); }
-.value { margin: 0; font-size: 2.5rem; font-weight: 650; line-height: 1.1; letter-spacing: -0.02em; }
+.value { margin: 0; font-size: 2.25rem; font-weight: 600; line-height: 1.15; letter-spacing: var(--tracking-xl); font-variant-numeric: tabular-nums; }
 .note { min-height: 26px; display: flex; align-items: center; font-size: var(--text-sm); }

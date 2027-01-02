@@ -55,7 +55,7 @@
   transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
 }
 .link:hover { background: var(--sunken); color: var(--text); }
-.active, .active:hover { background: var(--accent-soft); color: var(--text); font-weight: 600; box-shadow: inset 3px 0 0 var(--accent); }
+.active, .active:hover { background: var(--accent-soft); color: var(--text); font-weight: 600; }
 .active svg { color: var(--accent); }
 
 .column { min-width: 0; display: flex; flex-direction: column; }
@@ -68,10 +68,21 @@
   height: 56px;
   padding: 0 24px;
   border-bottom: 1px solid var(--border);
-  background: var(--bg);
+  position: sticky;
+  top: 0;
+  z-index: 15;
+}
+.topbar::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--glass);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
 }
 
-.main { width: 100%; max-width: 1480px; margin: 0 auto; padding: 4px 24px 40px; }
+.main { width: 100%; max-width: 1480px; margin: 0 auto; padding: var(--space-5) var(--space-6) var(--space-7); }
 .main:focus { outline: none; }
 
 @media (max-width: 1023px) {
@@ -89,7 +100,7 @@
     white-space: nowrap;
   }
   .topbar { padding: 0 16px; }
-  .main { padding: 4px 16px 32px; }
+  .main { padding: var(--space-4) var(--space-4) var(--space-6); }
 }
 
 /* The Needs Review count beside Dashboard. In the icon rail it sits on the icon's corner. */

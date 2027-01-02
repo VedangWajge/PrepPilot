@@ -28,11 +28,10 @@
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  box-shadow: var(--shadow-sm);
   cursor: grab;
-  transition: border-color var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out);
+  transition: border-color var(--dur-fast) var(--ease-out);
 }
-.card:hover { border-color: var(--control-border); box-shadow: var(--shadow-md); }
+.card:hover { border-color: var(--control-border); }
 .card[aria-busy="true"] { opacity: 0.6; }
 .card :global(.chip) { margin-top: 4px; }
 

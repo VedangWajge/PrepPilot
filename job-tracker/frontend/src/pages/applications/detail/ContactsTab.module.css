@@ -14,5 +14,5 @@
 .field input, .field select { width: 100%; }
 .actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 4px; }
 .actions [role="status"] { margin-right: auto; font-size: var(--text-sm); }
-.pick li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--border); }
+.pick li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: var(--space-2) 0; }
 .log { margin-top: 28px; }
