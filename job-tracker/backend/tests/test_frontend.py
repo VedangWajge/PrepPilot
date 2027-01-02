@@ -81,3 +81,28 @@ def test_nothing_outside_the_assets_folder_is_reachable(built, path):
 def test_assets_still_obey_the_host_check(built):
     r = built.get("/assets/app.js", headers={"host": "evil.example"})
     assert r.status_code == 403
+
+
+def test_built_files_are_cached_by_the_browser_for_a_year_but_the_page_is_not(built):
+    asset = built.get("/assets/app.js")
+    assert asset.headers["cache-control"] == "private, max-age=31536000, immutable"
+    assert built.get("/").headers["cache-control"] == "no-store"
+    missing = built.get("/assets/missing.js")
+    assert missing.status_code == 404 and missing.headers["cache-control"] == "no-store"
+
+
+def test_big_built_files_are_compressed_and_the_html_page_never_is(settings, make_google,
+                                                                    session_factory, make_sync,
+                                                                    dist):
+    (dist / "assets" / "big.js").write_text("console.log('hi');" * 500, encoding="utf-8")
+    (dist / "index.html").write_text(INDEX + "<!--" + "x" * 5000 + "-->", encoding="utf-8")
+    google, _ = make_google()
+    app = create_app(replace(settings, frontend_dist=dist), token=TOKEN, google=google,
+                     session_factory=session_factory, sync=make_sync())
+    browser = TestClient(app, base_url=settings.origin)
+    big = browser.get("/assets/big.js", headers={"Accept-Encoding": "gzip"})
+    assert big.headers["content-encoding"] == "gzip" and big.text.startswith("console.log")
+    page = browser.get("/", headers={"Accept-Encoding": "gzip"})
+    assert "content-encoding" not in page.headers  # the page holds the session token
+    assert browser.get("/assets/big.js", headers={"Accept-Encoding": "identity"}
+                       ).headers.get("content-encoding") is None
