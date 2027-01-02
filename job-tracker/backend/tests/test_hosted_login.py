@@ -179,7 +179,7 @@ def test_every_hosted_response_has_hsts_and_no_framing(site):
     for r in (site.get("/"), site.get("/api/health"), site.get("/api/dashboard")):
         assert r.headers["strict-transport-security"].startswith("max-age=")
         assert r.headers["x-frame-options"] == "DENY"
-        assert r.headers["content-security-policy"] == "default-src 'self'"
+        assert r.headers["content-security-policy"].startswith("default-src 'self'; ")
 
 
 # -- guessing ------------------------------------------------------------------------------------

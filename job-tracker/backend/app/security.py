@@ -27,11 +27,19 @@ from app.config import Settings
 from app.db import get_or_create_owner
 from app.models import User
 from app.problems import problem
+from app.ratelimit import RateLimiter, is_heavy
 
 TOKEN_HEADER = "X-PrepPilot-Token"
 
+MAX_BODY_BYTES = 2_000_000  # the biggest request any page here sends is a few kilobytes
+
 SECURITY_HEADERS = {
-    "Content-Security-Policy": "default-src 'self'",
+    # default-src covers scripts, styles, images and so on. The rest close what it does not: no
+    # plugins, no <base> tricks, and nobody may frame the page. (form-action is left out on
+    # purpose: it also blocks the redirect to Google's sign-in page in some browsers.)
+    "Content-Security-Policy": "default-src 'self'; object-src 'none'; base-uri 'none'; "
+                               "frame-ancestors 'none'",
+    "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=(), usb=()",
     "X-Content-Type-Options": "nosniff",
     # Not "no-referrer": with it some browsers send `Origin: null` on a form post (Sign out, Sign
     # in), which the Origin check rightly refuses. "same-origin" still sends nothing to other sites.
@@ -88,6 +96,7 @@ class LocalOnlyMiddleware(BaseHTTPMiddleware):
         super().__init__(app)
         self._settings = settings
         self._token = token
+        self._heavy = RateLimiter()
 
     async def dispatch(self, request: Request, call_next: RequestResponseEndpoint) -> Response:
         denied = await run_in_threadpool(self._check, request)
@@ -110,6 +119,9 @@ class LocalOnlyMiddleware(BaseHTTPMiddleware):
         health = self._settings.hosted and path == "/api/health"
         if not health and request.headers.get("host") not in self._settings.allowed_hosts:
             return problem(403, "Host not allowed.")
+        declared = request.headers.get("content-length", "")
+        if declared.isdigit() and int(declared) > MAX_BODY_BYTES:
+            return problem(413, "That request is too large.")
         origin = request.headers.get("origin")
         if origin is not None and origin != self._settings.origin:
             return problem(403, "Origin not allowed.")
@@ -144,4 +156,11 @@ class LocalOnlyMiddleware(BaseHTTPMiddleware):
             sent = request.headers.get(TOKEN_HEADER, "")
             if not hmac.compare_digest(sent.encode(), expected.encode()):
                 return problem(401, "Missing or wrong session token.")
+            if self._settings.hosted and is_heavy(request.method, path):
+                who = getattr(request.state, "user_id", None) or client_address(request)
+                wait = self._heavy.wait_for(who)
+                if wait:
+                    reply = problem(429, f"You are going too fast. Try again in {wait} seconds.")
+                    reply.headers["Retry-After"] = str(wait)
+                    return reply
         return None
