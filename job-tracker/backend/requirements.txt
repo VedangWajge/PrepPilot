@@ -1,6 +1,6 @@
 # Runtime dependencies, pinned (spec 12.2 T9). Transitive packages are resolved by pip;
 # a fully hashed lock file is a follow-up.
-fastapi==0.168.1
+fastapi==0.170.4
 uvicorn==0.57.0
 keyring==25.7.0
 cryptography>=42  # encrypts the saved secrets when hosted
